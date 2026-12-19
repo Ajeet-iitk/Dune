@@ -1,0 +1,798 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="day">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>ARRAKIS — A Living Desert of Code</title>
+  <meta name="description" content="A Dune-inspired living desert where your GitHub repositories crawl as spice harvesters. Move the cursor to shift the sand, plant thumpers, and summon Shai-Hulud. Day/night, generative drone, soundtrack slot and more." />
+  <meta name="theme-color" content="#191108" />
+  <meta property="og:title" content="ARRAKIS — A Living Desert of Code" />
+  <meta property="og:description" content="GitHub repositories as spice harvesters. Move to stir the sand. Plant a thumper and call what sleeps beneath." />
+  <meta property="og:type" content="website" />
+  <meta property="og:image" content="assets/screenshots/hero-day.png" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <link rel="icon" type="image/svg+xml" href="assets/favicon.svg" />
+  <link rel="preload" href="assets/fonts/Dune_Rise.ttf" as="font" type="font/ttf" crossorigin />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&amp;family=Space+Grotesk:wght@300;400;500;600;700&amp;display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/style.css" />
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem('arrakis:theme');
+        if (!saved) {
+          var h = new Date().getHours();
+          saved = (h >= 19 || h < 6) ? 'night' : 'day';
+        }
+        document.documentElement.dataset.theme = saved;
+      } catch (e) {
+        document.documentElement.dataset.theme = 'day';
+      }
+    })();
+  </script>
+</head>
+<body>
+
+  <!-- ============ SVG SPRITE ============ -->
+  <svg class="sprite" aria-hidden="true" focusable="false">
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2.2M12 19.8V22M2 12h2.2M19.8 12H22M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M19.1 4.9l-1.6 1.6M6.5 17.5l-1.6 1.6"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20.2 14.2A8.5 8.5 0 0 1 9.8 3.8a8.5 8.5 0 1 0 10.4 10.4Z"/></symbol>
+    <symbol id="i-volume" viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11"/></symbol>
+    <symbol id="i-mute" viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="m16 9.5 5 5m0-5-5 5"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M7.5 4.8v14.4L19.5 12z" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><rect x="6.5" y="5" width="4" height="14" rx="1" fill="currentColor" stroke="none"/><rect x="13.5" y="5" width="4" height="14" rx="1" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-github" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M12 .5C5.65.5.5 5.65.5 12c0 5.1 3.29 9.41 7.86 10.94.58.1.79-.25.79-.56v-2.17c-3.2.7-3.88-1.36-3.88-1.36-.52-1.33-1.28-1.69-1.28-1.69-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.68 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.18 1.18a11.1 11.1 0 0 1 5.79 0c2.21-1.49 3.18-1.18 3.18-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.83 1.19 3.09 0 4.41-2.69 5.38-5.26 5.67.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"/></symbol>
+    <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M18.7 5.3l-2.1 2.1M7.4 16.6l-2.1 2.1"/><circle cx="12" cy="12" r="6.5" stroke-dasharray="3 4"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+    <symbol id="i-arrow-ur" viewBox="0 0 24 24"><path d="M7 17 17 7M9 7h8v8"/></symbol>
+    <symbol id="i-arrow-down" viewBox="0 0 24 24"><path d="M12 5v14m-6-6 6 6 6-6"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 8h16M4 16h11"/></symbol>
+    <symbol id="i-thumper" viewBox="0 0 24 24"><path d="M12 21V8M8 3.5h8V9H8zM5 14.5c1.2 1 2.4 1 3.6 0s2.4-1 3.6 0M5 18.5c1.2 1 2.4 1 3.6 0s2.4-1 3.6 0"/><path d="M14.5 13.2c1.2.9 2.3.9 3.5 0M14.5 17.2c1.2.9 2.3.9 3.5 0"/></symbol>
+    <symbol id="i-worm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5 13.4 7 17 5.4M20.5 12l-3.4-1.3M17 18.6l-1.4-3.3M12 20.5 10.6 17 7 18.6M3.5 12l3.4 1.3M7 5.4l1.4 3.3"/><circle cx="12" cy="12" r="2.6"/></symbol>
+    <symbol id="i-harvester" viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="10" rx="3"/><path d="M7 4.5V7M17 4.5V7M7 17v2.5M17 17v2.5M3 10.5h18M3 13.5h18M17 8.5v5"/></symbol>
+    <symbol id="i-wind" viewBox="0 0 24 24"><path d="M3 8h11a3 3 0 1 0-3-3M3 12h16a2.5 2.5 0 1 1-2.5 2.5M3 16h8a2.5 2.5 0 1 1-2.5 2.5"/></symbol>
+    <symbol id="i-spice" viewBox="0 0 24 24"><path d="M12 2.5 14.5 9.5 21.5 12 14.5 14.5 12 21.5 9.5 14.5 2.5 12 9.5 9.5Z"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.3-4.3L4 8.5M4 4v4.5h4.5M4 13a8 8 0 0 0 14.3 4.3L20 15.5m0 4.5v-4.5h-4.5"/></symbol>
+    <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V4m-4 4 4-4 4 4M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7"/></symbol>
+    <symbol id="i-locate" viewBox="0 0 24 24"><circle cx="12" cy="12" r="5.5"/><circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></symbol>
+    <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 4.5h10.5A3.5 3.5 0 0 1 18 8v12H7.5A3.5 3.5 0 0 1 4 16.5zM4 16.5A3.5 3.5 0 0 1 7.5 13H18"/></symbol>
+    <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3M8.5 21h7"/></symbol>
+  </svg>
+
+  <!-- ============ LIVING DESERT ============ -->
+  <canvas id="desert-canvas" class="desert" aria-hidden="true"></canvas>
+  <div class="scene-fx" aria-hidden="true">
+    <div class="scene-fx__grain"></div>
+    <div class="scene-fx__scan"></div>
+  </div>
+
+  <div class="cursor" id="cursor" aria-hidden="true">
+    <span class="cursor__ticks"></span>
+    <span class="cursor__ring"></span>
+    <span class="cursor__dot"></span>
+    <span class="cursor__label">PLANT</span>
+  </div>
+
+  <!-- ============ NAV ============ -->
+  <header class="nav" id="nav">
+    <a class="brand" href="#desert" aria-label="Arrakis Field Terminal — back to the desert">
+      <svg class="brand__mark" viewBox="0 0 44 44" aria-hidden="true">
+        <circle cx="22" cy="22" r="19" fill="none" stroke="currentColor" stroke-width="1.2" stroke-dasharray="2 5"/>
+        <circle cx="22" cy="22" r="13" fill="none" stroke="currentColor" stroke-width="1.4"/>
+        <g fill="currentColor">
+          <path d="M22 9l2.3 5.2L21 15.5 18.6 13z"/><path d="M35 22l-5.2 2.3-1.3-3.3L31 18.6z"/><path d="M22 35l-2.3-5.2 3.3-1.3L25.4 31z"/><path d="M9 22l5.2-2.3 1.3 3.3L13 25.4z"/>
+        </g>
+        <circle cx="22" cy="22" r="4.2" fill="none" stroke="currentColor" stroke-width="1.2"/>
+        <circle cx="22" cy="22" r="1.4" fill="currentColor"/>
+      </svg>
+      <span class="brand__text">
+        <span class="brand__word">ARRAKIS</span>
+        <span class="brand__sub">FIELD TERMINAL</span>
+      </span>
+    </a>
+
+    <nav class="nav__links" aria-label="Primary">
+      <a class="nav__link is-active" href="#desert" data-nav="desert"><span>01</span>Desert</a>
+      <a class="nav__link" href="#harvest" data-nav="harvest"><span>02</span>Harvest</a>
+      <a class="nav__link" href="#explore" data-nav="explore"><span>03</span>Explore</a>
+      <a class="nav__link" href="#transmission" data-nav="transmission"><span>04</span>Transmission</a>
+    </nav>
+
+    <div class="nav__actions">
+      <button class="btn-icon" id="theme-toggle" type="button" aria-label="Switch to night mode" title="Day / Night (N)">
+        <svg class="icon icon--sun"><use href="#i-sun" /></svg>
+        <svg class="icon icon--moon"><use href="#i-moon" /></svg>
+      </button>
+      <button class="btn-icon" id="sound-toggle" type="button" aria-label="Play sound" title="Sound (M)">
+        <svg class="icon icon--on"><use href="#i-volume" /></svg>
+        <svg class="icon icon--off"><use href="#i-mute" /></svg>
+      </button>
+      <button class="btn-icon" id="settings-open" type="button" aria-label="GitHub call sign settings" title="GitHub settings">
+        <svg class="icon"><use href="#i-github" /></svg>
+      </button>
+      <button class="btn-icon nav__burger" id="menu-open" type="button" aria-label="Open menu" aria-expanded="false">
+        <svg class="icon"><use href="#i-menu" /></svg>
+      </button>
+    </div>
+  </header>
+
+  <main id="top">
+    <!-- ============ HERO / DESERT ============ -->
+    <section class="hero" id="desert" aria-label="The living desert of Arrakis">
+      <div class="hero__scrim" aria-hidden="true"></div>
+
+      <div class="hero__copy">
+        <p class="eyebrow"><span class="eyebrow__line"></span>YEAR 10,191 · THE IMPERIAL BASIN</p>
+        <h1 class="hero__title">
+          <span class="hero__title-main">ARRAKIS</span>
+          <span class="hero__title-echo" aria-hidden="true">ARRAKIS</span>
+        </h1>
+        <p class="hero__kicker">A LIVING DESERT <span>OF CODE</span></p>
+        <p class="hero__lede">
+          Your GitHub repositories crawl the dunes as spice harvesters. Move to read the wind,
+          plant a thumper, and call what sleeps beneath the sand.
+        </p>
+        <div class="hero__cta">
+          <button class="btn btn--primary" id="hero-arm" type="button">
+            <svg class="icon"><use href="#i-thumper" /></svg>
+            Plant a thumper
+          </button>
+          <a class="btn btn--ghost" href="#harvest">
+            Meet the harvesters
+            <svg class="icon"><use href="#i-arrow-down" /></svg>
+          </a>
+        </div>
+        <p class="hero__hint">
+          <span class="kbd">MOVE</span> to shift the sand
+          <span class="hero__hint-sep">/</span>
+          <span class="kbd">ARM</span> then click the dunes
+          <span class="hero__hint-sep">/</span>
+          <span class="kbd">DRAG</span> for a gust
+        </p>
+      </div>
+
+      <div class="seal" aria-hidden="true">
+        <svg class="seal__ring" viewBox="0 0 160 160">
+          <defs>
+            <path id="seal-path" d="M80,80 m-59,0 a59,59 0 1,1 118,0 a59,59 0 1,1 -118,0" />
+          </defs>
+          <circle cx="80" cy="80" r="75" fill="none" stroke="currentColor" stroke-width="0.8" />
+          <circle cx="80" cy="80" r="46" fill="none" stroke="currentColor" stroke-width="0.8" stroke-dasharray="1 4" />
+          <text class="seal__text">
+            <textPath href="#seal-path" startOffset="0">THE SPICE MUST FLOW · HOUSE ATREIDES · ARRAKIS ·</textPath>
+          </text>
+        </svg>
+        <svg class="seal__center" viewBox="0 0 80 80">
+          <circle cx="40" cy="40" r="24" fill="none" stroke="currentColor" stroke-width="1.5"/>
+          <circle cx="40" cy="40" r="9" fill="none" stroke="currentColor" stroke-width="1.5"/>
+          <circle cx="40" cy="40" r="3" fill="currentColor"/>
+          <g fill="currentColor">
+            <path d="M40 12l4 12-4 4-4-4z"/><path d="M68 40l-12 4-4-4 4-4z"/><path d="M40 68l-4-12 4-4 4 4z"/><path d="M12 40l12-4 4 4-4 4z"/>
+          </g>
+        </svg>
+        <span class="seal__caption">SPICE<br />BLESSING</span>
+      </div>
+
+      <aside class="telemetry" aria-label="Desert telemetry">
+        <header class="telemetry__head">
+          <span>FIELD TELEMETRY</span>
+          <span class="live"><i></i>LIVE</span>
+        </header>
+        <div class="telemetry__grid">
+          <div class="stat">
+            <span class="stat__label">SPICE HARVESTED</span>
+            <strong class="stat__value" id="stat-spice">0000</strong>
+            <span class="stat__unit">TITHE UNITS</span>
+          </div>
+          <div class="stat">
+            <span class="stat__label">HARVESTERS</span>
+            <strong class="stat__value" id="stat-harvesters">00</strong>
+            <span class="stat__unit">REPO CRAWLERS</span>
+          </div>
+          <div class="stat">
+            <span class="stat__label">SHAI-HULUD</span>
+            <strong class="stat__value" id="stat-worms">06</strong>
+            <span class="stat__unit"><b id="stat-lured">0</b> LURED</span>
+          </div>
+          <div class="stat">
+            <span class="stat__label">THUMPERS</span>
+            <strong class="stat__value" id="stat-thumpers">0/3</strong>
+            <span class="stat__unit">ACTIVE DRUMS</span>
+          </div>
+        </div>
+        <div class="telemetry__wind">
+          <div class="telemetry__wind-head"><span>WIND</span><b id="stat-wind">26</b><span>KM/H</span></div>
+          <div class="wind-bar"><i id="wind-fill"></i><span></span><span></span><span></span><span></span></div>
+        </div>
+        <div class="telemetry__coords">
+          <span>28°41′N</span><span>12°09′E</span><span id="stat-coords">X:0000 Y:0000</span>
+        </div>
+      </aside>
+
+      <div class="hero__foot">
+        <div class="hero__coords">
+          <span class="hero__coords-dot"></span>
+          ARRAKIS <span>/</span> IMPERIAL BASIN <span>/</span> SECTOR 4-7
+        </div>
+        <a class="scroll-cue" href="#harvest" aria-label="Scroll to the harvest section">
+          <span class="scroll-cue__line"><i></i></span>
+          SCROLL TO DESCEND
+        </a>
+        <div class="hero__live"><i></i>DESERT SIMULATION ONLINE</div>
+      </div>
+    </section>
+
+    <!-- ============ HARVEST ============ -->
+    <section class="section section--harvest" id="harvest">
+      <div class="section__inner">
+        <header class="section__head reveal">
+          <div class="section__head-main">
+            <p class="section__index"><span>02</span> THE HARVEST</p>
+            <h2 class="section__title">SPICE <span class="title-outline">HARVESTERS</span></h2>
+          </div>
+          <div class="section__head-side">
+            <p class="section__lede">
+              Every public repository is rebuilt as a crawler and set loose on the spice blooms.
+              Language paints its livery, footprint sets its size, stars spice its yield.
+            </p>
+            <div class="sync">
+              <span class="sync__dot" id="sync-dot"></span>
+              <span class="sync__label" id="sync-label">SYNCING GITHUB…</span>
+              <button class="btn-chip" id="sync-btn" type="button" title="Fetch fresh repositories from GitHub">
+                <svg class="icon"><use href="#i-refresh" /></svg>Resync
+              </button>
+            </div>
+          </div>
+        </header>
+
+        <div class="harvest__bar reveal">
+          <div class="filters" id="lang-filters" role="group" aria-label="Filter harvesters by language"></div>
+          <p class="harvest__legend">
+            <span><i class="legend-dot legend-dot--lang"></i>LIVERY = LANGUAGE</span>
+            <span><i class="legend-dot legend-dot--spice"></i>HOPPER = SPICE</span>
+            <span><i class="legend-dot legend-dot--size"></i>SIZE = REPO FOOTPRINT</span>
+          </p>
+        </div>
+
+        <div class="repo-grid" id="repo-grid" aria-live="polite"></div>
+        <p class="harvest__empty" id="harvest-empty" hidden>No harvesters match that livery. Try another language.</p>
+
+        <div class="harvest__foot reveal">
+          <p>
+            <span class="mono">TIP //</span> Hover a card to light its locator beacon in the desert above.
+            Click <em>Locate</em> to jump back to the sand and follow it. Click any harvester in the dunes to open its manifest.
+          </p>
+          <a class="btn btn--ghost btn--sm" href="#desert">
+            <svg class="icon"><use href="#i-arrow-ur" /></svg>
+            Back to the desert
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ EXPLORE ============ -->
+    <section class="section section--explore" id="explore">
+      <div class="section__inner">
+        <header class="section__head reveal">
+          <div class="section__head-main">
+            <p class="section__index"><span>03</span> THE FIELD NOTES</p>
+            <h2 class="section__title">EXPLORE <span class="title-outline">THE SAND</span></h2>
+          </div>
+          <div class="section__head-side">
+            <p class="section__lede">
+              Eight small mechanisms hide in this desert. Each note below is a door — pull one
+              and something on the page answers. Nothing here is a video; it is all made of wind, code and spite.
+            </p>
+          </div>
+        </header>
+
+        <div class="notes-grid">
+          <article class="note reveal" data-tone="wind">
+            <div class="note__top"><span class="note__num">01</span><svg class="icon note__icon"><use href="#i-wind" /></svg></div>
+            <h3 class="note__title">CURSOR WIND</h3>
+            <p class="note__copy">Your pointer is a desert wind. Move slowly and the grains lean away from you; drag fast and a gust carries the dune with it. The sand settles. Nothing is forgotten.</p>
+            <button class="note__action" type="button" data-action="gust"><span>Stir a gust</span><svg class="icon"><use href="#i-arrow-ur" /></svg></button>
+          </article>
+
+          <article class="note reveal" data-tone="thumper">
+            <div class="note__top"><span class="note__num">02</span><svg class="icon note__icon"><use href="#i-thumper" /></svg></div>
+            <h3 class="note__title">THUMPER PROTOCOL</h3>
+            <p class="note__copy">The Fremen call it a thumper: a spring-loaded drum hammered into the sand. Arm one, click the dunes, and let rhythm do the talking. Up to three drums can sing at once.</p>
+            <button class="note__action" type="button" data-action="arm"><span>Arm a thumper</span><svg class="icon"><use href="#i-arrow-ur" /></svg></button>
+          </article>
+
+          <article class="note reveal" data-tone="worm">
+            <div class="note__top"><span class="note__num">03</span><svg class="icon note__icon"><use href="#i-worm" /></svg></div>
+            <h3 class="note__title">SHAI-HULUD</h3>
+            <p class="note__copy">Six great worms circle beneath the dunes, day and night. They follow vibration. Get close enough and a maw opens under your thumper - then a spice bloom grows where the drum used to be.</p>
+            <button class="note__action" type="button" data-action="summon"><span>Call a worm</span><svg class="icon"><use href="#i-arrow-ur" /></svg></button>
+          </article>
+
+          <article class="note reveal" data-tone="night">
+            <div class="note__top"><span class="note__num">04</span><svg class="icon note__icon"><use href="#i-moon" /></svg></div>
+            <h3 class="note__title">NIGHTFALL ON ARRAKIS</h3>
+            <p class="note__copy">Switch to night and watch the palette turn: two moons over indigo dunes, stars bleeding through the sand, spice glowing warmer against the dark. The whole interface follows.</p>
+            <button class="note__action" type="button" data-action="theme"><span>Toggle nightfall</span><svg class="icon"><use href="#i-arrow-ur" /></svg></button>
+          </article>
+
+          <article class="note reveal" data-tone="harvest">
+            <div class="note__top"><span class="note__num">05</span><svg class="icon note__icon"><use href="#i-harvester" /></svg></div>
+            <h3 class="note__title">THE HARVEST</h3>
+            <p class="note__copy">Nine GitHub repositories, rebuilt as crawlers. Each seeks a spice bloom, fills its hopper, and carries its language stripe across the sand. Open a manifest to read the real repo.</p>
+            <button class="note__action" type="button" data-action="harvest"><span>Open the harvest</span><svg class="icon"><use href="#i-arrow-ur" /></svg></button>
+          </article>
+
+          <article class="note reveal" data-tone="sound">
+            <div class="note__top"><span class="note__num">06</span><svg class="icon note__icon"><use href="#i-mic" /></svg></div>
+            <h3 class="note__title">RESONANCE &amp; OST SLOT</h3>
+            <p class="note__copy">A four-oscillator generative drone holds the silence — wind, low fifth, slow beating — until your soundtrack arrives. The slot accepts a local audio file; every thump and rumble is synthesised live.</p>
+            <button class="note__action" type="button" data-action="audio"><span>Play the drone</span><svg class="icon"><use href="#i-arrow-ur" /></svg></button>
+          </article>
+
+          <article class="note reveal" data-tone="archive">
+            <div class="note__top"><span class="note__num">07</span><svg class="icon note__icon"><use href="#i-github" /></svg></div>
+            <h3 class="note__title">SEISMIC ARCHIVE</h3>
+            <p class="note__copy">Repositories are read live from the public GitHub API and cached for thirty minutes. Rate-limited, offline or out of luck? A curated archive takes over without breaking the scene.</p>
+            <button class="note__action" type="button" data-action="sync"><span>Sync GitHub</span><svg class="icon"><use href="#i-arrow-ur" /></svg></button>
+          </article>
+
+          <article class="note reveal" data-tone="manual">
+            <div class="note__top"><span class="note__num">08</span><svg class="icon note__icon"><use href="#i-book" /></svg></div>
+            <h3 class="note__title">FIELD MANUAL</h3>
+            <p class="note__copy">Shortcuts for the desert-wise: <span class="kbd">T</span> arms a thumper, <span class="kbd">W</span> wakes a worm, <span class="kbd">G</span> gusts, <span class="kbd">N</span> turns night, <span class="kbd">M</span> mutes, <span class="kbd">SPACE</span> plays. The full codex waits inside.</p>
+            <button class="note__action" type="button" data-action="manual"><span>Open the manual</span><svg class="icon"><use href="#i-arrow-ur" /></svg></button>
+          </article>
+        </div>
+
+        <div class="explore__quote reveal">
+          <span class="explore__quote-mark">“</span>
+          <p>He who controls the spice controls the universe. <span>He who controls the sand controls the story.</span></p>
+          <span class="explore__quote-src">— PRINCESS IRULAN, PRIVATE TRANSMISSION</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ TRANSMISSION ============ -->
+    <section class="section section--transmission" id="transmission">
+      <div class="section__inner">
+        <header class="section__head reveal">
+          <div class="section__head-main">
+            <p class="section__index"><span>04</span> TRANSMISSION</p>
+            <h2 class="section__title">SOUND OF <span class="title-outline">THE SANDS</span></h2>
+          </div>
+          <div class="section__head-side">
+            <p class="section__lede">
+              A soundtrack slot waits for the desert. Until you drop in your own OST, a generative
+              drone — four oscillators and a slow wind of filtered noise — keeps the silence company.
+            </p>
+          </div>
+        </header>
+
+        <div class="transmission-grid">
+          <!-- AUDIO CONSOLE -->
+          <article class="panel console reveal">
+            <header class="panel__head">
+              <span class="panel__label"><i class="panel__dot"></i>DUNE // AUDIO CONSOLE</span>
+              <span class="chip" id="audio-status">STANDBY</span>
+            </header>
+
+            <div class="console__now">
+              <div class="console__art" aria-hidden="true">
+                <span class="ring ring--1"></span>
+                <span class="ring ring--2"></span>
+                <span class="ring ring--3"></span>
+                <span class="console__core"></span>
+              </div>
+              <div class="console__meta">
+                <p class="console__overline" id="console-overline">NOW QUEUED</p>
+                <p class="console__title" id="console-title">ARRAKIS RESONANCE</p>
+                <p class="console__sub" id="console-sub">GENERATIVE DRONE · 4 OSCILLATORS</p>
+              </div>
+              <button class="play-big" id="console-play" type="button" aria-label="Play or pause audio">
+                <svg class="icon icon--play"><use href="#i-play" /></svg>
+                <svg class="icon icon--pause"><use href="#i-pause" /></svg>
+              </button>
+            </div>
+
+            <div class="viz-wrap">
+              <canvas id="viz-main" class="viz" aria-hidden="true"></canvas>
+              <div class="viz__timeline">
+                <span id="time-current">00:00</span>
+                <div class="progress"><i id="progress-fill"></i></div>
+                <span id="time-total">--:--</span>
+              </div>
+            </div>
+
+            <div class="console__controls">
+              <button class="btn-icon btn-icon--panel" id="console-mute" type="button" aria-label="Mute or unmute">
+                <svg class="icon icon--on"><use href="#i-volume" /></svg>
+                <svg class="icon icon--off"><use href="#i-mute" /></svg>
+              </button>
+              <label class="volume" for="console-volume">
+                <span>VOLUME</span>
+                <input id="console-volume" type="range" min="0" max="100" value="70" step="1" />
+                <output id="console-volume-out">70</output>
+              </label>
+              <span class="console__engine" id="console-engine">ENGINE: IDLE</span>
+            </div>
+
+            <div class="tracklist" role="group" aria-label="Audio tracks">
+              <button class="track" type="button" data-track="drone" id="track-drone">
+                <span class="track__num">01</span>
+                <span class="track__body">
+                  <span class="track__name">ARRAKIS RESONANCE</span>
+                  <span class="track__sub">GENERATIVE DRONE · NO ASSET NEEDED</span>
+                </span>
+                <span class="track__eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+                <span class="track__tag">PLAY</span>
+              </button>
+              <button class="track" type="button" data-track="ost" id="track-ost">
+                <span class="track__num">02</span>
+                <span class="track__body">
+                  <span class="track__name">YOUR SOUNDTRACK</span>
+                  <span class="track__sub" id="track-ost-sub">OST SLOT · EMPTY — LOAD AN AUDIO FILE</span>
+                </span>
+                <span class="track__eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+                <span class="track__tag" id="track-ost-tag">EMPTY</span>
+              </button>
+            </div>
+          </article>
+
+          <!-- SIDE PANELS -->
+          <div class="transmission-side">
+            <article class="panel slot reveal" id="slot">
+              <header class="panel__head">
+                <span class="panel__label"><i class="panel__dot panel__dot--spice"></i>SOUNDTRACK SLOT // 02</span>
+                <span class="chip chip--spice" id="slot-status">AWAITING TRANSMISSION</span>
+              </header>
+
+              <div class="dropzone" id="ost-drop" role="button" tabindex="0" aria-label="Load a soundtrack audio file from your device">
+                <div class="dropzone__icon"><svg class="icon"><use href="#i-upload" /></svg></div>
+                <p class="dropzone__title">DROP YOUR DUNE OST HERE</p>
+                <p class="dropzone__sub">or click to choose an audio file · MP3, WAV, OGG, M4A, FLAC</p>
+                <input type="file" id="ost-file" accept="audio/*,.mp3,.wav,.ogg,.m4a,.flac" hidden />
+              </div>
+
+              <div class="slot__loaded" id="slot-loaded" hidden>
+                <div class="slot__wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+                <div class="slot__meta">
+                  <span class="slot__overline">LOADED IN SLOT 02</span>
+                  <strong id="slot-name">—</strong>
+                  <span id="slot-sub">LOCAL FILE · STAYS IN YOUR BROWSER</span>
+                </div>
+                <div class="slot__actions">
+                  <button class="btn-chip" id="slot-replace" type="button">Replace</button>
+                  <button class="btn-chip btn-chip--danger" id="slot-clear" type="button">Eject</button>
+                </div>
+              </div>
+
+              <div class="slot__note">
+                <p><span class="mono">PERMANENT SLOT //</span> place your track at <code>assets/audio/soundtrack.mp3</code> and set <code>CONFIG.music.src</code> in <code>js/config.js</code>.</p>
+                <p><span class="mono">PRIVACY //</span> files picked here never leave this browser tab.</p>
+              </div>
+            </article>
+
+            <article class="panel sync-panel reveal" id="archive">
+              <header class="panel__head">
+                <span class="panel__label"><i class="panel__dot"></i>SEISMIC ARCHIVE // GITHUB</span>
+                <span class="chip" id="archive-chip">IDLE</span>
+              </header>
+              <p class="sync-panel__copy">
+                The harvesters answer to a GitHub username. Point the desert at your own account,
+                and every public repository becomes part of the crawl.
+              </p>
+              <form class="sync-form" id="github-form" autocomplete="off">
+                <label class="sr-only" for="github-input">GitHub username</label>
+                <span class="sync-form__at">@</span>
+                <input id="github-input" name="username" type="text" placeholder="GitHub username" maxlength="39" spellcheck="false" autocapitalize="off" />
+                <button class="btn btn--primary btn--sm" type="submit">Sync</button>
+              </form>
+              <div class="sync-panel__status">
+                <p id="archive-source">NOT YET SYNCED</p>
+                <p id="archive-time">—</p>
+              </div>
+              <div class="sync-panel__links">
+                <a id="archive-profile" class="text-link" href="https://github.com/Ajeet-iitk" target="_blank" rel="noopener">
+                  <svg class="icon"><use href="#i-github" /></svg>
+                  <span>github.com/Ajeet-iitk</span>
+                  <svg class="icon icon--tiny"><use href="#i-arrow-ur" /></svg>
+                </a>
+                <button class="text-link" id="archive-refresh" type="button">
+                  <svg class="icon"><use href="#i-refresh" /></svg>
+                  <span>Force resync</span>
+                </button>
+              </div>
+            </article>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ============ FOOTER ============ -->
+  <footer class="footer">
+    <div class="footer__inner">
+      <div class="footer__mega">
+        <p class="footer__overline">LONG LIVE THE FIGHTERS</p>
+        <p class="footer__title">THE SPICE <span>MUST FLOW</span></p>
+      </div>
+      <div class="footer__cols">
+        <div class="footer__col">
+          <p class="footer__col-head">THE DESERT</p>
+          <a href="#desert">Living sand</a>
+          <a href="#harvest">Spice harvesters</a>
+          <a href="#explore">Field notes</a>
+          <a href="#transmission">Transmission bay</a>
+        </div>
+        <div class="footer__col">
+          <p class="footer__col-head">THE ARCHIVE</p>
+          <a id="footer-github" href="https://github.com/Ajeet-iitk" target="_blank" rel="noopener">GitHub profile ↗</a>
+          <button type="button" data-footer-action="manual">Field manual (?)</button>
+          <button type="button" data-footer-action="settings">Change call sign</button>
+          <button type="button" data-footer-action="top">Return to orbit ↑</button>
+        </div>
+        <div class="footer__col footer__col--note">
+          <p class="footer__col-head">A FAN-MADE TRANCE</p>
+          <p>Vanilla HTML, CSS and JavaScript. Canvas 2D sand physics. Web Audio synthesis. Public GitHub API with an offline archive. No frameworks, no build step, no engines.</p>
+          <p class="footer__credit">Display face: <strong>Dune Rise</strong> by Jesta Designs / Fontswan, SIL Open Font License. Not affiliated with Legendary Pictures or the Dune franchise.</p>
+        </div>
+      </div>
+      <div class="footer__legal">
+        <span>© <span id="year">2026</span> ARRAKIS FIELD TERMINAL</span>
+        <span>BUILT FOR THE SANDS · <a href="https://github.com/Ajeet-iitk" target="_blank" rel="noopener">@Ajeet-iitk</a></span>
+      </div>
+    </div>
+  </footer>
+
+  <!-- ============ FIXED UI ============ -->
+
+  <!-- Thumper armed banner -->
+  <div class="arm-banner" id="arm-banner" role="status" aria-live="polite">
+    <span class="arm-banner__pulse"></span>
+    <span class="arm-banner__text"><b>THUMPER ARMED</b><span>Click the desert to plant · one drum per click</span></span>
+    <button class="arm-banner__cancel" id="arm-cancel" type="button">CANCEL <kbd>ESC</kbd></button>
+  </div>
+
+  <!-- Worm sign flash -->
+  <div class="worm-sign" id="worm-sign" aria-hidden="true">
+    <span class="worm-sign__line"></span>
+    <span class="worm-sign__text" id="worm-sign-text">WORM SIGN</span>
+    <span class="worm-sign__line"></span>
+  </div>
+
+  <!-- Harvester hover tip -->
+  <div class="repo-tip" id="repo-tip" aria-hidden="true">
+    <strong id="repo-tip-name">—</strong>
+    <span id="repo-tip-meta">—</span>
+  </div>
+
+  <!-- Toasts -->
+  <div class="toasts" id="toasts" aria-live="polite" aria-atomic="false"></div>
+
+  <!-- Audio dock -->
+  <div class="audio-dock" id="audio-dock" aria-label="Audio controls">
+    <button class="dock__play" id="dock-play" type="button" aria-label="Play generative drone">
+      <svg class="icon icon--play"><use href="#i-play" /></svg>
+      <svg class="icon icon--pause"><use href="#i-pause" /></svg>
+    </button>
+    <div class="dock__body">
+      <p class="dock__title" id="dock-title">ARRAKIS RESONANCE</p>
+      <p class="dock__sub" id="dock-sub">TAP PLAY · GENERATIVE DRONE</p>
+      <canvas class="dock__viz" id="viz-dock" aria-hidden="true"></canvas>
+    </div>
+    <div class="dock__controls">
+      <button class="dock__mini" id="dock-mute" type="button" aria-label="Mute or unmute">
+        <svg class="icon icon--on"><use href="#i-volume" /></svg>
+        <svg class="icon icon--off"><use href="#i-mute" /></svg>
+      </button>
+      <input class="dock__vol" id="dock-volume" type="range" min="0" max="100" value="70" step="1" aria-label="Volume" />
+      <button class="dock__mini" id="dock-open" type="button" aria-label="Open transmission bay">
+        <svg class="icon"><use href="#i-arrow-ur" /></svg>
+      </button>
+    </div>
+  </div>
+
+  <!-- Repo drawer -->
+  <aside class="repo-drawer" id="repo-drawer" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="drawer-title">
+    <div class="repo-drawer__scrim" data-close-drawer></div>
+    <div class="repo-drawer__panel">
+      <header class="repo-drawer__head">
+        <span class="mono" id="drawer-id">HARVESTER H-01</span>
+        <button class="btn-icon" type="button" data-close-drawer aria-label="Close manifest">
+          <svg class="icon"><use href="#i-close" /></svg>
+        </button>
+      </header>
+      <div class="repo-drawer__body">
+        <p class="drawer-eyebrow">HARVESTER MANIFEST</p>
+        <h2 class="drawer-title" id="drawer-title">repo</h2>
+        <p class="drawer-desc" id="drawer-desc"></p>
+        <div class="chips" id="drawer-topics"></div>
+
+        <div class="blueprint" aria-hidden="true">
+          <svg viewBox="0 0 400 176" class="blueprint__svg">
+            <defs>
+              <pattern id="bp-grid" width="16" height="16" patternUnits="userSpaceOnUse">
+                <path d="M16 0H0V16" fill="none" stroke="currentColor" stroke-width="0.5" opacity="0.25"/>
+              </pattern>
+            </defs>
+            <rect x="0" y="0" width="400" height="176" fill="url(#bp-grid)" />
+            <g class="bp-lines" fill="none" stroke="currentColor" stroke-width="1.3">
+              <!-- top-down crawler blueprint -->
+              <g transform="translate(128 24)">
+                <rect x="0" y="38" width="144" height="22" rx="8" />
+                <rect x="0" y="88" width="144" height="22" rx="8" />
+                <rect x="10" y="46" width="124" height="56" rx="16" />
+                <rect x="0" y="58" width="34" height="32" rx="7" />
+                <rect x="112" y="54" width="34" height="40" rx="9" />
+                <circle cx="150" cy="74" r="11" />
+                <circle cx="150" cy="74" r="3.5" />
+                <path d="M36 74h68" stroke-dasharray="3 4" />
+                <!-- treads ticks -->
+                <path d="M12 38v22M30 38v22M48 38v22M66 38v22M84 38v22M102 38v22M120 38v22M132 38v22" opacity="0.55"/>
+                <path d="M12 88v22M30 88v22M48 88v22M66 88v22M84 88v22M102 88v22M120 88v22M132 88v22" opacity="0.55"/>
+                <!-- hopper fill -->
+                <rect id="bp-livery" x="0" y="58" width="34" height="32" rx="7" fill="#f1e05a" fill-opacity="0.28" stroke="none" />
+                <path d="M46 62h56M46 68h38" opacity="0.5" />
+              </g>
+              <!-- dimensions -->
+              <g opacity="0.6">
+                <path d="M128 168h144" />
+                <path d="M128 162v12M272 162v12" />
+                <path d="M292 62v82" />
+                <path d="M286 62h12M286 144h12" />
+              </g>
+            </g>
+            <g class="bp-text" fill="currentColor" font-family="IBM Plex Mono, monospace" font-size="8" letter-spacing="1">
+              <text x="128" y="22">FIG. 01 // CRAWLER, TOP VIEW</text>
+              <text x="200" y="162" text-anchor="middle">4.8 M</text>
+              <text x="300" y="106">2.6 M</text>
+              <text x="10" y="60" id="bp-label-livery">LIVERY</text>
+              <text x="200" y="52" text-anchor="end">HOPPER</text>
+              <text x="200" y="132" text-anchor="end">INTAKE</text>
+              <path d="M46 66l-16 0M198 50h-42M198 128h-32" fill="none" stroke="currentColor" stroke-width="0.7" opacity="0.6"/>
+            </g>
+          </svg>
+        </div>
+
+        <dl class="specs">
+          <div><dt>SPICE (STARS)</dt><dd id="drawer-stars">0</dd></div>
+          <div><dt>FORKS</dt><dd id="drawer-forks">0</dd></div>
+          <div><dt>FOOTPRINT</dt><dd id="drawer-size">0 KB</dd></div>
+          <div><dt>LAST PUSH</dt><dd id="drawer-updated">—</dd></div>
+          <div><dt>LIVERY</dt><dd id="drawer-language">—</dd></div>
+          <div><dt>CRAWLER CLASS</dt><dd id="drawer-class">—</dd></div>
+        </dl>
+
+        <div class="yield">
+          <div class="yield__head"><span>EST. SPICE YIELD</span><span id="drawer-yield-label">—</span></div>
+          <div class="yield__track"><i id="drawer-yield-fill"></i></div>
+        </div>
+
+        <div class="drawer-actions">
+          <a class="btn btn--primary" id="drawer-link" href="#" target="_blank" rel="noopener">
+            <svg class="icon"><use href="#i-github" /></svg>
+            Open on GitHub
+            <svg class="icon"><use href="#i-arrow-ur" /></svg>
+          </a>
+          <button class="btn btn--ghost" id="drawer-locate" type="button">
+            <svg class="icon"><use href="#i-locate" /></svg>
+            Locate in desert
+          </button>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Settings modal -->
+  <div class="modal" id="settings-modal" aria-hidden="true">
+    <div class="modal__scrim" data-close-modal></div>
+    <div class="modal__panel" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+      <button class="btn-icon modal__close" type="button" data-close-modal aria-label="Close settings">
+        <svg class="icon"><use href="#i-close" /></svg>
+      </button>
+      <p class="modal__eyebrow">SIGNAL CONFIGURATION</p>
+      <h2 class="modal__title" id="settings-title">GITHUB CALLSIGN</h2>
+      <p class="modal__copy">
+        Every public repository under this username is summoned as a spice harvester.
+        Change it to point the desert at another account — live data comes from the public GitHub API.
+      </p>
+      <form id="settings-form" autocomplete="off">
+        <label for="settings-username">GITHUB USERNAME</label>
+        <div class="input-row">
+          <span>@</span>
+          <input id="settings-username" name="username" type="text" maxlength="39" spellcheck="false" autocapitalize="off" placeholder="username" />
+        </div>
+        <p class="form-hint" id="settings-hint">Currently harvesting <b>@Ajeet-iitk</b>. Cached locally for 30 minutes.</p>
+        <div class="modal__actions">
+          <button class="btn btn--ghost btn--sm" type="button" id="settings-reset">Reset to @Ajeet-iitk</button>
+          <button class="btn btn--primary btn--sm" type="submit">
+            <svg class="icon"><use href="#i-refresh" /></svg>
+            Sync harvesters
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Manual modal -->
+  <div class="modal modal--manual" id="manual-modal" aria-hidden="true">
+    <div class="modal__scrim" data-close-modal></div>
+    <div class="modal__panel modal__panel--wide" role="dialog" aria-modal="true" aria-labelledby="manual-title">
+      <button class="btn-icon modal__close" type="button" data-close-modal aria-label="Close field manual">
+        <svg class="icon"><use href="#i-close" /></svg>
+      </button>
+      <p class="modal__eyebrow">FREMEN FIELD MANUAL // EDITION 10,191</p>
+      <h2 class="modal__title" id="manual-title">HOW TO READ THE SAND</h2>
+
+      <div class="manual-grid">
+        <div class="manual-block">
+          <h3>KEYBOARD CODEX</h3>
+          <dl class="shortcuts">
+            <div><dt><kbd>T</kbd></dt><dd>Arm / disarm thumper placement</dd></div>
+            <div><dt><kbd>W</kbd></dt><dd>Wake a worm at random</dd></div>
+            <div><dt><kbd>G</kbd></dt><dd>Send a gust across the dunes</dd></div>
+            <div><dt><kbd>N</kbd></dt><dd>Toggle day / nightfall</dd></div>
+            <div><dt><kbd>M</kbd></dt><dd>Mute / unmute all sound</dd></div>
+            <div><dt><kbd>SPACE</kbd></dt><dd>Play / pause music (when not in a field)</dd></div>
+            <div><dt><kbd>?</kbd></dt><dd>Open this field manual</dd></div>
+            <div><dt><kbd>ESC</kbd></dt><dd>Disarm, close drawers and dialogs</dd></div>
+          </dl>
+        </div>
+        <div class="manual-block">
+          <h3>THE RITES</h3>
+          <ol class="rites">
+            <li><b>Walk softly.</b> Moving the pointer pushes sand grains outward and draws ripples. Fast drags throw a gust of dust.</li>
+            <li><b>Plant the drum.</b> Arm a thumper, then click (or tap) anywhere in the desert. Up to three pulse together. They sink after about 30 seconds.</li>
+            <li><b>Listen for the worm.</b> A worm within 560 m of a thumper turns toward it. When it arrives, the maw opens, the thumper is taken, and a spice bloom grows in its place.</li>
+            <li><b>Read the harvesters.</b> Harvesters crawl to spice blooms. Hover one in the desert to see its repo, click it for the full manifest. Use the cards below the desert to locate them.</li>
+            <li><b>Night is a different desert.</b> Toggle nightfall for two moons, indigo dunes and stars. The palette interpolates smoothly instead of jumping.</li>
+            <li><b>Mind the soundtrack.</b> The generative drone needs no file. Drop your own OST into the slot, or set a permanent path in <code>js/config.js</code>.</li>
+          </ol>
+        </div>
+      </div>
+
+      <div class="manual-foot">
+        <span class="mono">BENE GESSERIT NOTE //</span> Reduced-motion preferences lower the grain count and stop spontaneous worm breaches. All controls still work.
+      </div>
+    </div>
+  </div>
+
+  <!-- Mobile menu -->
+  <div class="mobile-menu" id="mobile-menu" aria-hidden="true">
+    <div class="mobile-menu__scrim" id="menu-scrim"></div>
+    <div class="mobile-menu__panel">
+      <div class="mobile-menu__head">
+        <span class="mono">ARRAKIS // NAVIGATION</span>
+        <button class="btn-icon" id="menu-close" type="button" aria-label="Close menu">
+          <svg class="icon"><use href="#i-close" /></svg>
+        </button>
+      </div>
+      <nav class="mobile-menu__links" aria-label="Mobile">
+        <a href="#desert" data-menu-link><span>01</span>Desert</a>
+        <a href="#harvest" data-menu-link><span>02</span>Harvest</a>
+        <a href="#explore" data-menu-link><span>03</span>Explore</a>
+        <a href="#transmission" data-menu-link><span>04</span>Transmission</a>
+      </nav>
+      <div class="mobile-menu__actions">
+        <button class="btn btn--ghost" type="button" id="menu-arm">
+          <svg class="icon"><use href="#i-thumper" /></svg>
+          Plant a thumper
+        </button>
+        <button class="btn btn--ghost" type="button" id="menu-theme">
+          <svg class="icon"><use href="#i-moon" /></svg>
+          Toggle nightfall
+        </button>
+        <button class="btn btn--ghost" type="button" id="menu-manual">
+          <svg class="icon"><use href="#i-book" /></svg>
+          Field manual
+        </button>
+      </div>
+      <p class="mobile-menu__note">Move your finger across the desert to stir the sand. Tap <b>Plant a thumper</b>, then tap the dunes.</p>
+    </div>
+  </div>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

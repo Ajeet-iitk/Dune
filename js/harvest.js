@@ -1,0 +1,662 @@
+import { CONFIG } from './config.js';
+import { fetchRepos, getFallbackRepos, relativeTime } from './github.js';
+
+/* ============================================================
+   ARRAKIS FIELD TERMINAL — harvesters, archive sync, manifests
+   ============================================================ */
+
+const $ = (id) => document.getElementById(id);
+const USER_RE = /^[a-z\d](?:[a-z\d-]{0,38})$/i;
+const STORE_USER = 'arrakis:username';
+
+const esc = (value = '') =>
+  String(value).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+const pad = (n, len = 2) => String(Math.max(0, Math.floor(Number(n) || 0))).padStart(len, '0');
+const clamp = (v, min, max) => Math.min(max, Math.max(min, v));
+
+function storeGet(key) {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function storeSet(key, value) {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    /* storage can be blocked; the desert still turns */
+  }
+}
+
+function cleanUser(value) {
+  return String(value || '').trim().replace(/^@+/, '');
+}
+
+function fmtSize(kb) {
+  if (!Number.isFinite(kb)) return '0 KB';
+  if (kb >= 1024) return `${(kb / 1024).toFixed(1)} MB`;
+  return `${Math.round(kb)} KB`;
+}
+
+function crawlerClass(kb) {
+  if (kb < 1000) return 'SCOUT CLASS';
+  if (kb < 12000) return 'CRAWLER CLASS';
+  if (kb < 45000) return 'HEAVY CRAWLER';
+  return 'CITY-CLASS';
+}
+
+function yieldScore(repo) {
+  const footprint = clamp((Math.log10(1 + (repo.size || 0)) - 2) / 3.2, 0, 1);
+  const score = 10 + footprint * 62 + (repo.stars || 0) * 14;
+  return Math.round(clamp(score, 8, 100));
+}
+
+function glyphSvg(color) {
+  return `<svg class="repo-card__glyph" viewBox="0 0 58 36" aria-hidden="true" style="color:${esc(color)}">
+    <g fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="6" y="17" width="46" height="8" rx="4"/>
+      <rect x="14" y="10" width="26" height="15" rx="5"/>
+      <rect x="40" y="9" width="14" height="18" rx="4"/>
+      <circle cx="47" cy="18" r="3.2"/>
+      <path d="M20 10V6h10v4M10 25v5M18 25v5M26 25v5M34 25v5M42 25v5M50 25v5"/>
+    </g>
+  </svg>`;
+}
+
+function cardHTML(repo, idx) {
+  const color = repo.color || '#ff7a2f';
+  const lang = repo.language || 'Unknown';
+  const label = repo.updatedLabel || relativeTime(repo.updated);
+  return `<article class="repo-card reveal" tabindex="0" role="group" aria-label="${esc(repo.name)} · GitHub repository harvester" data-repo="${esc(repo.name)}" style="--card-accent:${esc(color)}">
+    <div class="repo-card__top">
+      <span class="repo-card__id">H-<b>${pad(idx + 1)}</b> // ${esc(lang)}</span>
+      ${glyphSvg(color)}
+    </div>
+    <button class="repo-card__title" type="button" data-open>${esc(repo.name)}</button>
+    <p class="repo-card__desc">${esc(repo.description || 'Undocumented manifest. The desert keeps its secrets.')}</p>
+    <div class="repo-card__meta">
+      <span class="lang-chip" style="--lang:${esc(color)}"><i></i>${esc(lang)}</span>
+      <span class="repo-card__stat repo-card__stat--spice" title="Stars">★ ${Number(repo.stars) || 0}</span>
+      <span class="repo-card__stat" title="Forks">FORKS ${Number(repo.forks) || 0}</span>
+      <span class="repo-card__stat" title="Last push">${esc(label)}</span>
+    </div>
+    <div class="repo-card__actions">
+      <a class="repo-card__open" href="${esc(repo.url)}" target="_blank" rel="noopener">GitHub <svg class="icon"><use href="#i-arrow-ur"/></svg></a>
+      <button class="repo-card__locate" type="button" data-locate="${esc(repo.name)}" title="Show this harvester in the desert">
+        <svg class="icon"><use href="#i-locate"/></svg>Locate
+      </button>
+    </div>
+  </article>`;
+}
+
+export function initHarvest({
+  engine,
+  audio,
+  toast,
+  sfx,
+  openModal,
+  closeModal,
+  updateBodyLock,
+  locate,
+  smooth = 'smooth',
+  observeReveal = () => {},
+}) {
+  const grid = $('repo-grid');
+  const empty = $('harvest-empty');
+  const filtersEl = $('lang-filters');
+
+  const syncWrap = document.querySelector('.sync');
+  const syncBtn = $('sync-btn');
+  const syncDot = $('sync-dot');
+  const syncLabel = $('sync-label');
+
+  const archiveChip = $('archive-chip');
+  const archiveSource = $('archive-source');
+  const archiveTime = $('archive-time');
+  const archiveProfile = $('archive-profile');
+  const archiveRefresh = $('archive-refresh');
+  const footerGithub = $('footer-github');
+  const githubForm = $('github-form');
+  const githubInput = $('github-input');
+
+  const settingsModal = $('settings-modal');
+  const settingsForm = $('settings-form');
+  const settingsUsername = $('settings-username');
+  const settingsHint = $('settings-hint');
+  const settingsReset = $('settings-reset');
+
+  const drawer = $('repo-drawer');
+  const drawerScrim = drawer.querySelector('.repo-drawer__scrim');
+  const drawerCloseBtn = drawer.querySelector('.repo-drawer__head .btn-icon');
+  const d = {
+    id: $('drawer-id'),
+    title: $('drawer-title'),
+    desc: $('drawer-desc'),
+    topics: $('drawer-topics'),
+    livery: $('bp-livery'),
+    liveryLabel: $('bp-label-livery'),
+    stars: $('drawer-stars'),
+    forks: $('drawer-forks'),
+    size: $('drawer-size'),
+    updated: $('drawer-updated'),
+    language: $('drawer-language'),
+    klass: $('drawer-class'),
+    yieldLabel: $('drawer-yield-label'),
+    yieldFill: $('drawer-yield-fill'),
+    link: $('drawer-link'),
+    locate: $('drawer-locate'),
+  };
+
+  const initialUser = cleanUser(storeGet(STORE_USER) || CONFIG.githubUsername);
+  const state = {
+    repos: [],
+    filter: 'all',
+    source: 'archive',
+    username: USER_RE.test(initialUser) ? initialUser : CONFIG.githubUsername,
+    drawerRepo: null,
+    syncSeq: 0,
+  };
+  let lastError = '';
+  let drawerReturnFocus = null;
+  let drawerFocusTimer = 0;
+
+  /* ---------------- archive status ---------------- */
+
+  function setChip(el, label, cls) {
+    el.textContent = label;
+    el.className = cls ? `chip ${cls}` : 'chip';
+  }
+
+  function setProfileLinks(user) {
+    const url = `https://github.com/${user}`;
+    archiveProfile.href = url;
+    const span = archiveProfile.querySelector('span');
+    if (span) span.textContent = `github.com/${user}`;
+    footerGithub.href = url;
+  }
+
+  function setSyncBusy(user) {
+    syncWrap.classList.add('is-busy');
+    syncDot.className = 'sync__dot';
+    syncLabel.textContent = `SYNCING @${String(user).toUpperCase()}…`;
+    syncBtn.disabled = true;
+    archiveRefresh.disabled = true;
+    setChip(archiveChip, 'SYNCING', 'is-warn');
+    archiveSource.textContent = `CONTACTING GITHUB API · @${user}`;
+    archiveTime.textContent = 'PLEASE STAND BY';
+    archiveTime.removeAttribute('title');
+    archiveSource.removeAttribute('title');
+  }
+
+  function setSyncState(kind, extra = {}) {
+    const count = extra.count ?? state.repos.length;
+    const user = extra.user || state.username;
+    const noun = `HARVESTER${count === 1 ? '' : 'S'}`;
+
+    syncWrap.classList.remove('is-busy');
+    syncBtn.disabled = false;
+    archiveRefresh.disabled = false;
+    archiveTime.removeAttribute('title');
+    archiveSource.removeAttribute('title');
+
+    if (kind === 'live') {
+      syncDot.className = 'sync__dot is-live';
+      syncLabel.textContent = `LIVE GITHUB · ${count} ${noun}`;
+      setChip(archiveChip, 'LIVE', 'is-live');
+      archiveSource.textContent = `LIVE FROM @${user} · ${count} PUBLIC REPO${count === 1 ? '' : 'S'}`;
+      archiveTime.textContent = extra.fetchedAt
+        ? `SYNCED ${relativeTime(new Date(extra.fetchedAt).toISOString())}`
+        : 'JUST NOW';
+    } else if (kind === 'cache') {
+      syncDot.className = 'sync__dot is-live';
+      syncLabel.textContent = `CACHED GITHUB · ${count} ${noun}`;
+      setChip(archiveChip, 'CACHED', 'is-live');
+      archiveSource.textContent = `LOCAL CACHE · @${user} · ${count} REPO${count === 1 ? '' : 'S'}`;
+      archiveTime.textContent = extra.fetchedAt
+        ? `FETCHED ${relativeTime(new Date(extra.fetchedAt).toISOString())}`
+        : 'FROM CACHE';
+    } else if (kind === 'error') {
+      syncDot.className = 'sync__dot is-error';
+      syncLabel.textContent = `ARCHIVE FALLBACK · ${count} ${noun}`;
+      setChip(archiveChip, 'FALLBACK', 'is-error');
+      archiveSource.textContent = `CACHED REPOS HOLDING · @${user}`;
+      archiveTime.textContent = 'GITHUB UNREACHABLE';
+      if (extra.error) {
+        archiveTime.title = extra.error;
+        archiveSource.title = extra.error;
+      }
+    } else if (kind === 'archive') {
+      syncDot.className = 'sync__dot';
+      syncLabel.textContent = `OFFLINE ARCHIVE · ${count} ${noun}`;
+      setChip(archiveChip, 'ARCHIVE', 'is-warn');
+      archiveSource.textContent = `OFFLINE ARCHIVE SERVING · @${extra.archiveUser || CONFIG.githubUsername}`;
+      archiveTime.textContent = 'AWAITING SYNC';
+    } else {
+      syncDot.className = 'sync__dot';
+      syncLabel.textContent = 'ARCHIVE READY · AWAITING SYNC';
+      setChip(archiveChip, 'IDLE', '');
+      archiveSource.textContent = 'NOT YET SYNCED';
+      archiveTime.textContent = '—';
+    }
+
+    setProfileLinks(user);
+    if (document.activeElement !== githubInput) githubInput.value = state.username;
+  }
+
+  /* ---------------- filters + cards ---------------- */
+
+  function renderFilters() {
+    const counts = new Map();
+    for (const repo of state.repos) {
+      const lang = repo.language || 'Unknown';
+      counts.set(lang, (counts.get(lang) || 0) + 1);
+    }
+    const langs = Array.from(counts.keys()).sort(
+      (a, b) => counts.get(b) - counts.get(a) || a.localeCompare(b)
+    );
+
+    const make = (value, label, count) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `filter${state.filter === value ? ' is-active' : ''}`;
+      btn.dataset.lang = value;
+      btn.setAttribute('aria-pressed', state.filter === value ? 'true' : 'false');
+      btn.innerHTML = `${esc(label)}<span class="filter__count">${count}</span>`;
+      return btn;
+    };
+
+    filtersEl.textContent = '';
+    filtersEl.appendChild(make('all', 'ALL', state.repos.length));
+    for (const lang of langs) {
+      filtersEl.appendChild(make(lang, String(lang).toUpperCase(), counts.get(lang)));
+    }
+  }
+
+  function renderCards() {
+    const list = state.repos.filter(
+      (repo) => state.filter === 'all' || (repo.language || 'Unknown') === state.filter
+    );
+    empty.hidden = list.length > 0;
+    if (!list.length) {
+      grid.innerHTML = '';
+      return;
+    }
+    grid.innerHTML = list
+      .map((repo) => cardHTML(repo, state.repos.indexOf(repo)))
+      .join('');
+    observeReveal(grid);
+  }
+
+  function applyRepos(repos, kind, extra = {}) {
+    state.repos = repos;
+    state.source = kind;
+    if (
+      state.filter !== 'all' &&
+      !repos.some((repo) => (repo.language || 'Unknown') === state.filter)
+    ) {
+      state.filter = 'all';
+    }
+    engine.setRepos(repos);
+    renderFilters();
+    renderCards();
+    setSyncState(kind, { ...extra, count: repos.length, user: extra.user || state.username });
+
+    if (state.drawerRepo) {
+      const still = repos.find((repo) => repo.name === state.drawerRepo.name);
+      if (still) fillDrawer(still);
+      else closeDrawer(false);
+    }
+    updateSettingsHint();
+  }
+
+  /* ---------------- GitHub sync ---------------- */
+
+  async function sync(rawUser, { force = false, announce = false } = {}) {
+    const clean = cleanUser(rawUser);
+    if (!USER_RE.test(clean)) {
+      lastError = 'That callsign does not look like a GitHub username.';
+      if (announce) toast(lastError, 'warn');
+      return false;
+    }
+
+    const seq = ++state.syncSeq;
+    setSyncBusy(clean);
+
+    try {
+      const result = await fetchRepos(clean, { force });
+      if (seq !== state.syncSeq) return false;
+      const repos = result.repos || [];
+      if (!repos.length) throw new Error(`No public repositories found for @${clean}.`);
+
+      state.username = clean;
+      storeSet(STORE_USER, clean);
+      lastError = '';
+      applyRepos(repos, result.source === 'live' ? 'live' : 'cache', {
+        fetchedAt: result.fetchedAt,
+        user: clean,
+      });
+
+      if (result.source === 'live') {
+        toast(
+          `GITHUB SYNC COMPLETE · ${repos.length} HARVESTER${repos.length === 1 ? '' : 'S'} UNLEASHED`,
+          'success'
+        );
+        if (announce) sfx('spice');
+      } else if (announce) {
+        toast(`LOCAL CACHE LOADED · ${repos.length} HARVESTERS · @${clean}`, 'info');
+      }
+      return true;
+    } catch (error) {
+      if (seq !== state.syncSeq) return false;
+      lastError = (error && error.message) || 'GitHub could not be reached.';
+
+      if (!state.repos.length) {
+        state.username = CONFIG.githubUsername;
+        applyRepos(getFallbackRepos(), 'archive', { archiveUser: CONFIG.githubUsername });
+      } else {
+        setSyncState('error', { error: lastError, count: state.repos.length, user: state.username });
+      }
+      updateSettingsHint();
+      toast(`${lastError} The archive holds the dunes.`, 'danger');
+      return false;
+    }
+  }
+
+  $('sync-btn').addEventListener('click', () => {
+    audio.unlock();
+    sync(state.username, { force: true, announce: true });
+  });
+
+  archiveRefresh.addEventListener('click', () => {
+    audio.unlock();
+    sync(state.username, { force: true, announce: true });
+  });
+
+  githubForm.addEventListener('submit', (event) => {
+    event.preventDefault();
+    audio.unlock();
+    const next = cleanUser(githubInput.value);
+    if (!USER_RE.test(next)) {
+      toast('THAT CALLSIGN DOES NOT LOOK LIKE A GITHUB USERNAME.', 'warn');
+      githubInput.focus();
+      return;
+    }
+    githubInput.blur();
+    sync(next, { force: true, announce: true }).then((ok) => {
+      if (ok) githubInput.value = state.username;
+    });
+  });
+
+  filtersEl.addEventListener('click', (event) => {
+    const btn = event.target.closest('.filter');
+    if (!btn) return;
+    state.filter = btn.dataset.lang || 'all';
+    renderFilters();
+    renderCards();
+    sfx('tick');
+    const active = filtersEl.querySelector('.filter.is-active');
+    if (active) active.focus({ preventScroll: true });
+  });
+
+  /* ---------------- card interactions ---------------- */
+
+  function findRepo(name) {
+    return state.repos.find((repo) => repo.name === name) || null;
+  }
+
+  grid.addEventListener('mouseover', (event) => {
+    const card = event.target.closest('.repo-card');
+    if (card && card.dataset.repo) engine.setHighlight(card.dataset.repo, 4200);
+  });
+
+  grid.addEventListener('focusin', (event) => {
+    const card = event.target.closest('.repo-card');
+    if (card && card.dataset.repo) engine.setHighlight(card.dataset.repo, 5200);
+  });
+
+  grid.addEventListener('click', (event) => {
+    const card = event.target.closest('.repo-card');
+    if (!card) return;
+    const name = card.dataset.repo;
+    if (event.target.closest('[data-locate]')) {
+      locate(name);
+      return;
+    }
+    if (event.target.closest('a')) return; // let GitHub links open
+    const repo = findRepo(name);
+    if (repo) {
+      sfx('tick');
+      openDrawer(repo);
+    }
+  });
+
+  grid.addEventListener('keydown', (event) => {
+    if (event.key !== 'Enter' && event.key !== ' ') return;
+    const card = event.target.closest('.repo-card');
+    if (!card || event.target !== card) return;
+    event.preventDefault();
+    const repo = findRepo(card.dataset.repo);
+    if (repo) {
+      sfx('tick');
+      openDrawer(repo);
+    }
+  });
+
+  /* ---------------- harvester manifest drawer ---------------- */
+
+  function fitDrawerTitle() {
+    const el = d.title;
+    const avail = el.clientWidth;
+    if (!avail || !el.textContent) return;
+    const previous = el.style.cssText;
+    el.style.whiteSpace = 'nowrap';
+    el.style.fontSize = '100px';
+    const width100 = el.scrollWidth || 1;
+    el.style.cssText = previous;
+    if (width100 <= avail) return;
+    const ideal = Math.min(43.2, (100 * avail) / width100);
+    // Dune Rise is a wide display face: shrink long repo names so they stay on one line.
+    if (ideal >= 17) {
+      el.style.fontSize = `${(Math.floor(ideal * 100) / 100).toFixed(2)}px`;
+      el.style.whiteSpace = 'nowrap';
+    } else {
+      el.style.fontSize = '17px';
+      el.style.whiteSpace = '';
+    }
+  }
+
+  function fillDrawer(repo) {
+    const idx = state.repos.indexOf(repo);
+    const color = repo.color || '#ff7a2f';
+    const lang = repo.language || 'Unknown';
+    const score = yieldScore(repo);
+
+    d.id.textContent = `HARVESTER H-${pad(idx + 1)} // ${String(lang).toUpperCase()}`;
+    d.title.textContent = repo.name;
+    d.title.style.cssText = '';
+    fitDrawerTitle();
+    d.desc.textContent = repo.description || 'Undocumented manifest. The desert keeps its secrets.';
+    d.link.href = repo.url || '#';
+
+    d.topics.textContent = '';
+    const topics = Array.isArray(repo.topics) ? repo.topics.slice(0, 6) : [];
+    const topicList = topics.length ? topics : ['no topics filed'];
+    for (const topic of topicList) {
+      const chip = document.createElement('span');
+      chip.className = 'chip chip--tag';
+      chip.textContent = topic;
+      d.topics.appendChild(chip);
+    }
+
+    d.livery.setAttribute('fill', color);
+    d.livery.setAttribute('fill-opacity', '0.36');
+    d.liveryLabel.textContent = String(lang).toUpperCase().slice(0, 14);
+    d.liveryLabel.setAttribute('fill', color);
+
+    d.stars.textContent = String(Number(repo.stars) || 0);
+    d.forks.textContent = String(Number(repo.forks) || 0);
+    d.size.textContent = fmtSize(repo.size);
+    d.updated.textContent = relativeTime(repo.updated);
+    d.updated.title = repo.updated ? new Date(repo.updated).toUTCString() : '';
+    d.language.textContent = lang;
+    d.klass.textContent = crawlerClass(repo.size);
+    d.yieldLabel.textContent = `${score}% EST. YIELD`;
+
+    d.yieldFill.style.transition = 'none';
+    d.yieldFill.style.width = '0%';
+    requestAnimationFrame(() => {
+      d.yieldFill.style.transition = '';
+      d.yieldFill.style.width = `${score}%`;
+    });
+
+    d.locate.dataset.repo = repo.name;
+  }
+
+  function openDrawer(repo, { keepFocus = false } = {}) {
+    if (!repo) return;
+    const wasOpen = drawer.classList.contains('is-open');
+    state.drawerRepo = repo;
+    fillDrawer(repo);
+
+    if (!wasOpen) {
+      drawerReturnFocus = document.activeElement;
+      drawer.classList.add('is-open');
+      drawer.setAttribute('aria-hidden', 'false');
+      updateBodyLock();
+    }
+    // Re-fit once fonts/metrics settle (Dune Rise may finish loading after boot).
+    window.requestAnimationFrame(() => {
+      if (state.drawerRepo === repo) fitDrawerTitle();
+    });
+    if (document.fonts && document.fonts.ready) {
+      document.fonts.ready.then(() => {
+        if (state.drawerRepo === repo) fitDrawerTitle();
+      });
+    }
+    if (!keepFocus) {
+      window.clearTimeout(drawerFocusTimer);
+      drawerFocusTimer = window.setTimeout(() => {
+        if (drawer.classList.contains('is-open')) drawerCloseBtn.focus({ preventScroll: true });
+      }, 60);
+    }
+  }
+
+  function closeDrawer(restoreFocus = true) {
+    if (!drawer.classList.contains('is-open')) return;
+    window.clearTimeout(drawerFocusTimer);
+    drawer.classList.remove('is-open');
+    drawer.setAttribute('aria-hidden', 'true');
+    state.drawerRepo = null;
+    updateBodyLock();
+    if (restoreFocus && drawerReturnFocus && typeof drawerReturnFocus.focus === 'function') {
+      drawerReturnFocus.focus({ preventScroll: true });
+    }
+    if (restoreFocus) drawerReturnFocus = null;
+  }
+
+  drawerScrim.addEventListener('click', () => closeDrawer());
+
+  window.addEventListener(
+    'resize',
+    () => {
+      if (state.drawerRepo && drawer.classList.contains('is-open')) fitDrawerTitle();
+    },
+    { passive: true }
+  );
+
+  d.locate.addEventListener('click', () => {
+    const name = d.locate.dataset.repo;
+    closeDrawer(false);
+    if (name) locate(name);
+  });
+
+  /* ---------------- settings modal ---------------- */
+
+  function defaultSettingsHint() {
+    return `Currently harvesting <b>@${esc(state.username)}</b>. Cached locally for 30 minutes.`;
+  }
+
+  function setSettingsHint(html, isError = false) {
+    settingsHint.innerHTML = html;
+    settingsHint.classList.toggle('is-error', Boolean(isError));
+  }
+
+  function updateSettingsHint() {
+    if (!settingsModal.classList.contains('is-open')) return;
+    if (lastError) {
+      setSettingsHint(
+        `Still harvesting <b>@${esc(state.username)}</b>. ${esc(lastError)}`,
+        true
+      );
+    } else {
+      setSettingsHint(defaultSettingsHint(), false);
+    }
+  }
+
+  function openSettings() {
+    settingsUsername.value = state.username;
+    setSettingsHint(defaultSettingsHint(), false);
+    openModal(settingsModal);
+  }
+
+  settingsUsername.addEventListener('input', () => {
+    const typed = cleanUser(settingsUsername.value);
+    if (!typed) {
+      setSettingsHint(defaultSettingsHint(), false);
+      return;
+    }
+    setSettingsHint(
+      `Press <b>Sync harvesters</b> to summon <b>@${esc(typed)}</b>. Currently harvesting <b>@${esc(state.username)}</b>.`,
+      false
+    );
+  });
+
+  settingsReset.addEventListener('click', () => {
+    settingsUsername.value = CONFIG.githubUsername;
+    setSettingsHint(`Set to <b>@${esc(CONFIG.githubUsername)}</b>. Press Sync harvesters to reload.`, false);
+    settingsUsername.focus();
+  });
+
+  settingsForm.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    audio.unlock();
+    const next = cleanUser(settingsUsername.value);
+    if (!USER_RE.test(next)) {
+      setSettingsHint(
+        'That callsign does not look like a GitHub username. Use letters, digits and hyphens.',
+        true
+      );
+      settingsUsername.focus();
+      return;
+    }
+    settingsUsername.value = next;
+    setSettingsHint(`Contacting GitHub for <b>@${esc(next)}</b>…`, false);
+    const submit = settingsForm.querySelector('button[type="submit"]');
+    if (submit) submit.disabled = true;
+    const ok = await sync(next, { force: true, announce: true });
+    if (submit) submit.disabled = false;
+    if (ok) {
+      setSettingsHint(`Now harvesting <b>@${esc(state.username)}</b>.`, false);
+      closeModal(settingsModal);
+    } else {
+      updateSettingsHint();
+    }
+  });
+
+  /* ---------------- boot ---------------- */
+
+  const boot = getFallbackRepos();
+  applyRepos(boot, 'archive', { archiveUser: CONFIG.githubUsername, user: state.username });
+  sync(state.username, { force: false, announce: false });
+
+  return {
+    openDrawer,
+    closeDrawer,
+    sync,
+    openSettings,
+    getUsername: () => state.username,
+    isDrawerOpen: () => drawer.classList.contains('is-open'),
+  };
+}

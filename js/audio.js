@@ -1,0 +1,587 @@
+import { CONFIG } from './config.js';
+
+/* ============================================================
+   AudioEngine
+   - generative Arrakis drone (Web Audio, no assets needed)
+   - soundtrack slot (local file or URL)
+   - synthesised desert SFX: thumper, worm, spice, wind
+   ============================================================ */
+
+const STORE = {
+  volume: 'arrakis:volume',
+  muted: 'arrakis:muted',
+};
+
+function readNumber(key, fallback) {
+  try {
+    const value = Number(localStorage.getItem(key));
+    return Number.isFinite(value) ? value : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+function readBool(key, fallback) {
+  try {
+    const value = localStorage.getItem(key);
+    return value === null ? fallback : value === '1';
+  } catch {
+    return fallback;
+  }
+}
+
+export class AudioEngine extends EventTarget {
+  constructor() {
+    super();
+    this.ctx = null;
+    this.master = null;
+    this.analyser = null;
+    this.compressor = null;
+    this.droneBus = null;
+    this.droneBuilt = false;
+    this.droneNodes = [];
+    this.playing = false;
+    this.mode = 'drone'; // 'drone' | 'ost'
+    this.volume = Math.min(1, Math.max(0, readNumber(STORE.volume, 0.7)));
+    this.muted = readBool(STORE.muted, false);
+
+    this.ost = null;
+    this.ostSource = null;
+    this.ostRouted = false;
+    this.ostUrl = null;
+    this.ostTitle = '';
+    this.ostArtist = '';
+    this.loadedOst = false;
+
+    this._freqData = null;
+    this._lastEmit = 0;
+  }
+
+  /* ---------------- context ---------------- */
+
+  ensureContext() {
+    if (this.ctx) {
+      if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+      return this.ctx;
+    }
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) return null;
+
+    this.ctx = new Ctx();
+    this.master = this.ctx.createGain();
+    this.master.gain.value = this.muted ? 0 : this.volume;
+
+    this.compressor = this.ctx.createDynamicsCompressor();
+    this.compressor.threshold.value = -18;
+    this.compressor.knee.value = 24;
+    this.compressor.ratio.value = 4;
+    this.compressor.attack.value = 0.01;
+    this.compressor.release.value = 0.4;
+
+    this.analyser = this.ctx.createAnalyser();
+    this.analyser.fftSize = 256;
+    this.analyser.smoothingTimeConstant = 0.82;
+    this._freqData = new Uint8Array(this.analyser.frequencyBinCount);
+
+    this.master.connect(this.compressor);
+    this.compressor.connect(this.analyser);
+    this.analyser.connect(this.ctx.destination);
+
+    if (this.ost) this._routeOst();
+
+    return this.ctx;
+  }
+
+  unlock() {
+    const ctx = this.ensureContext();
+    if (ctx && ctx.state === 'suspended') ctx.resume().catch(() => {});
+  }
+
+  /* ---------------- master controls ---------------- */
+
+  setVolume(value) {
+    this.volume = Math.min(1, Math.max(0, Number(value) || 0));
+    if (this.master) {
+      this.master.gain.setTargetAtTime(
+        this.muted ? 0 : this.volume,
+        this.ctx.currentTime,
+        0.05
+      );
+    }
+    if (this.ost && !this.ostRouted) this.ost.volume = this.volume;
+    try {
+      localStorage.setItem(STORE.volume, String(this.volume));
+    } catch {
+      /* noop */
+    }
+    this.emit();
+  }
+
+  setMuted(muted) {
+    this.muted = Boolean(muted);
+    if (this.master) {
+      this.master.gain.setTargetAtTime(
+        this.muted ? 0 : this.volume,
+        this.ctx.currentTime,
+        0.08
+      );
+    }
+    if (this.ost && !this.ostRouted) this.ost.muted = this.muted;
+    try {
+      localStorage.setItem(STORE.muted, this.muted ? '1' : '0');
+    } catch {
+      /* noop */
+    }
+    this.emit();
+  }
+
+  toggleMute() {
+    this.setMuted(!this.muted);
+  }
+
+  /* ---------------- drone ---------------- */
+
+  _buildDrone() {
+    if (this.droneBuilt || !this.ctx) return;
+    const ctx = this.ctx;
+
+    const bus = ctx.createGain();
+    bus.gain.value = 0;
+
+    const lowpass = ctx.createBiquadFilter();
+    lowpass.type = 'lowpass';
+    lowpass.frequency.value = 460;
+    lowpass.Q.value = 0.7;
+
+    lowpass.connect(bus);
+    bus.connect(this.master);
+
+    // a wide, dusty tail
+    const delay = ctx.createDelay(1.2);
+    delay.delayTime.value = 0.47;
+    const feedback = ctx.createGain();
+    feedback.gain.value = 0.28;
+    const damp = ctx.createBiquadFilter();
+    damp.type = 'lowpass';
+    damp.frequency.value = 1200;
+    const wet = ctx.createGain();
+    wet.gain.value = 0.22;
+    bus.connect(delay);
+    delay.connect(damp);
+    damp.connect(feedback);
+    feedback.connect(delay);
+    delay.connect(wet);
+    wet.connect(this.master);
+
+    // four voices: D1, A1, D2, F2 — a low, open fifth
+    const voices = [
+      { freq: 36.71, type: 'sine', gain: 0.55, detune: 0 },
+      { freq: 55.0, type: 'sine', gain: 0.22, detune: 4 },
+      { freq: 73.42, type: 'triangle', gain: 0.1, detune: -3 },
+      { freq: 110.0, type: 'sine', gain: 0.045, detune: 7 },
+    ];
+
+    voices.forEach((voice, index) => {
+      const osc = ctx.createOscillator();
+      osc.type = voice.type;
+      osc.frequency.value = voice.freq;
+      osc.detune.value = voice.detune;
+
+      const gain = ctx.createGain();
+      gain.gain.value = voice.gain;
+
+      // slow drift so the drone never sits still
+      const lfo = ctx.createOscillator();
+      lfo.type = 'sine';
+      lfo.frequency.value = 0.035 + index * 0.017;
+      const lfoGain = ctx.createGain();
+      lfoGain.gain.value = 3.5 + index * 2;
+      lfo.connect(lfoGain);
+      lfoGain.connect(osc.detune);
+
+      osc.connect(gain);
+      gain.connect(lowpass);
+      osc.start();
+      lfo.start();
+      this.droneNodes.push(osc, lfo);
+    });
+
+    // wind: looped brown noise through a moving band
+    const noiseBuffer = this._noiseBuffer(5);
+    const noise = ctx.createBufferSource();
+    noise.buffer = noiseBuffer;
+    noise.loop = true;
+    const band = ctx.createBiquadFilter();
+    band.type = 'bandpass';
+    band.frequency.value = 380;
+    band.Q.value = 0.65;
+    const noiseGain = ctx.createGain();
+    noiseGain.gain.value = 0.055;
+    const windLfo = ctx.createOscillator();
+    windLfo.frequency.value = 0.061;
+    const windDepth = ctx.createGain();
+    windDepth.gain.value = 160;
+    windLfo.connect(windDepth);
+    windDepth.connect(band.frequency);
+    noise.connect(band);
+    band.connect(noiseGain);
+    noiseGain.connect(lowpass);
+    noise.start();
+    windLfo.start();
+    this.droneNodes.push(noise, windLfo);
+
+    this.droneBus = bus;
+    this.droneBuilt = true;
+  }
+
+  _noiseBuffer(seconds = 3) {
+    const ctx = this.ctx;
+    const length = Math.floor(ctx.sampleRate * seconds);
+    const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    let last = 0;
+    for (let i = 0; i < length; i += 1) {
+      const white = Math.random() * 2 - 1;
+      last = (last + 0.02 * white) / 1.02;
+      data[i] = last * 3.2;
+    }
+    return buffer;
+  }
+
+  startDrone() {
+    if (!this.ensureContext()) return;
+    this._pauseOst();
+    this._buildDrone();
+    const now = this.ctx.currentTime;
+    this.droneBus.gain.cancelScheduledValues(now);
+    this.droneBus.gain.setValueAtTime(this.droneBus.gain.value, now);
+    this.droneBus.gain.linearRampToValueAtTime(0.62, now + 2.4);
+    this.playing = true;
+    this.mode = 'drone';
+    this.emit();
+  }
+
+  stopDrone(immediate = false) {
+    if (!this.droneBus || !this.ctx) return;
+    const now = this.ctx.currentTime;
+    this.droneBus.gain.cancelScheduledValues(now);
+    this.droneBus.gain.setValueAtTime(this.droneBus.gain.value, now);
+    this.droneBus.gain.linearRampToValueAtTime(0, now + (immediate ? 0.25 : 0.8));
+  }
+
+  /* ---------------- soundtrack slot ---------------- */
+
+  async loadOstFromFile(file) {
+    if (!file) throw new Error('No file selected.');
+    if (!/^audio\//.test(file.type) && !/\.(mp3|ogg|wav|m4a|aac|flac)$/i.test(file.name)) {
+      throw new Error('That is not an audio file the desert can read.');
+    }
+    if (this.ostUrl) URL.revokeObjectURL(this.ostUrl);
+    this.ostUrl = URL.createObjectURL(file);
+    const title = file.name.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' ');
+    this._setOst(this.ostUrl, title, 'LOCAL OST · STORED IN YOUR BROWSER');
+    return this.ostTitle;
+  }
+
+  async loadOstFromUrl(url, title, artist = '') {
+    this._setOst(url, title || CONFIG.music.title, artist || CONFIG.music.artist);
+    return this.ostTitle;
+  }
+
+  _setOst(url, title, artist) {
+    this._pauseOst();
+    if (this.ostSource) {
+      try {
+        this.ostSource.disconnect();
+      } catch {
+        /* noop */
+      }
+      this.ostSource = null;
+      this.ostRouted = false;
+    }
+    this.ost = new Audio();
+    this.ost.preload = 'metadata';
+    this.ost.loop = true;
+    this.ost.src = url;
+    this.ost.volume = this.volume;
+    this.ost.muted = this.muted;
+    this.ostTitle = title;
+    this.ostArtist = artist;
+    this.loadedOst = true;
+    this.mode = 'ost';
+    this.playing = false;
+    this.stopDrone(true);
+    this.emit();
+  }
+
+  _routeOst() {
+    if (!this.ctx || !this.ost || this.ostRouted) return;
+    try {
+      this.ostSource = this.ctx.createMediaElementSource(this.ost);
+      this.ostSource.connect(this.master);
+      this.ost.volume = 1;
+      this.ost.muted = false;
+      this.ostRouted = true;
+    } catch {
+      // Fall back to the element's own volume control.
+      this.ost.volume = this.muted ? 0 : this.volume;
+      this.ostRouted = false;
+    }
+  }
+
+  async playOst() {
+    if (!this.ost) return false;
+    if (!this.ensureContext()) return false;
+    this._routeOst();
+    this.stopDrone(true);
+    try {
+      await this.ost.play();
+      this.playing = true;
+      this.mode = 'ost';
+      this.emit();
+      return true;
+    } catch {
+      this.playing = false;
+      this.emit();
+      return false;
+    }
+  }
+
+  _pauseOst() {
+    if (this.ost && !this.ost.paused) {
+      this.ost.pause();
+    }
+    if (this.mode === 'ost') this.playing = false;
+  }
+
+  pause() {
+    if (this.mode === 'ost') this._pauseOst();
+    else this.stopDrone();
+    this.playing = false;
+    this.emit();
+  }
+
+  async play() {
+    if (this.mode === 'ost' && this.ost) return this.playOst();
+    this.startDrone();
+    return true;
+  }
+
+  async toggle() {
+    if (this.playing) this.pause();
+    else await this.play();
+  }
+
+  async selectTrack(mode) {
+    if (mode === 'ost') {
+      if (!this.ost) return false;
+      return this.playOst();
+    }
+    this.startDrone();
+    return true;
+  }
+
+  clearOst() {
+    this._pauseOst();
+    if (this.ostSource) {
+      try {
+        this.ostSource.disconnect();
+      } catch {
+        /* noop */
+      }
+      this.ostSource = null;
+    }
+    if (this.ostUrl) URL.revokeObjectURL(this.ostUrl);
+    this.ost = null;
+    this.ostUrl = null;
+    this.ostTitle = '';
+    this.ostArtist = '';
+    this.loadedOst = false;
+    this.ostRouted = false;
+    this.mode = 'drone';
+    this.playing = false;
+    this.emit();
+  }
+
+  /* ---------------- effects ---------------- */
+
+  _sfxReady() {
+    return this.ctx && !this.muted && this.ctx.state === 'running';
+  }
+
+  _env(gain, when, peak, attack, decay) {
+    gain.gain.setValueAtTime(0.0001, when);
+    gain.gain.exponentialRampToValueAtTime(Math.max(0.0002, peak), when + attack);
+    gain.gain.exponentialRampToValueAtTime(0.0001, when + attack + decay);
+  }
+
+  sfx(name) {
+    if (!this._sfxReady()) return;
+    const ctx = this.ctx;
+    const now = ctx.currentTime;
+
+    if (name === 'thump') {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(92, now);
+      osc.frequency.exponentialRampToValueAtTime(36, now + 0.42);
+      this._env(gain, now, 0.55, 0.008, 0.5);
+      osc.connect(gain);
+      gain.connect(this.master);
+      osc.start(now);
+      osc.stop(now + 0.6);
+
+      const noise = ctx.createBufferSource();
+      noise.buffer = this._noiseBuffer(0.35);
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.value = 240;
+      const ng = ctx.createGain();
+      this._env(ng, now, 0.25, 0.004, 0.24);
+      noise.connect(lp);
+      lp.connect(ng);
+      ng.connect(this.master);
+      noise.start(now);
+      noise.stop(now + 0.35);
+      return;
+    }
+
+    if (name === 'rumble' || name === 'breach') {
+      const duration = name === 'breach' ? 2.4 : 1.4;
+      const noise = ctx.createBufferSource();
+      noise.buffer = this._noiseBuffer(duration);
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.setValueAtTime(name === 'breach' ? 900 : 160, now);
+      lp.frequency.exponentialRampToValueAtTime(55, now + duration);
+      lp.Q.value = 1.4;
+      const g = ctx.createGain();
+      this._env(g, now, name === 'breach' ? 0.6 : 0.32, 0.05, duration * 0.9);
+      noise.connect(lp);
+      lp.connect(g);
+      g.connect(this.master);
+      noise.start(now);
+      noise.stop(now + duration + 0.1);
+
+      const sub = ctx.createOscillator();
+      const sg = ctx.createGain();
+      sub.type = 'sine';
+      sub.frequency.setValueAtTime(name === 'breach' ? 58 : 42, now);
+      sub.frequency.exponentialRampToValueAtTime(24, now + duration);
+      this._env(sg, now, 0.4, 0.06, duration * 0.8);
+      sub.connect(sg);
+      sg.connect(this.master);
+      sub.start(now);
+      sub.stop(now + duration + 0.1);
+      return;
+    }
+
+    if (name === 'spice') {
+      [1046.5, 1318.5, 1568].forEach((freq, i) => {
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.value = freq;
+        const t = now + i * 0.045;
+        this._env(g, t, 0.07, 0.005, 0.32);
+        osc.connect(g);
+        g.connect(this.master);
+        osc.start(t);
+        osc.stop(t + 0.4);
+      });
+      return;
+    }
+
+    if (name === 'whoosh') {
+      const noise = ctx.createBufferSource();
+      noise.buffer = this._noiseBuffer(1.2);
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(280, now);
+      bp.frequency.exponentialRampToValueAtTime(1500, now + 0.8);
+      bp.Q.value = 0.6;
+      const g = ctx.createGain();
+      this._env(g, now, 0.2, 0.18, 0.7);
+      noise.connect(bp);
+      bp.connect(g);
+      g.connect(this.master);
+      noise.start(now);
+      noise.stop(now + 1.1);
+      return;
+    }
+
+    if (name === 'tick') {
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'square';
+      osc.frequency.value = 1180;
+      this._env(g, now, 0.025, 0.003, 0.05);
+      osc.connect(g);
+      g.connect(this.master);
+      osc.start(now);
+      osc.stop(now + 0.08);
+      return;
+    }
+
+    if (name === 'drop') {
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(160, now);
+      osc.frequency.exponentialRampToValueAtTime(50, now + 0.25);
+      this._env(g, now, 0.3, 0.005, 0.3);
+      osc.connect(g);
+      g.connect(this.master);
+      osc.start(now);
+      osc.stop(now + 0.35);
+    }
+  }
+
+  /* ---------------- state ---------------- */
+
+  getAnalyser() {
+    return this.analyser;
+  }
+
+  getLevels() {
+    if (!this.analyser || !this._freqData) return null;
+    this.analyser.getByteFrequencyData(this._freqData);
+    return this._freqData;
+  }
+
+  getState() {
+    const current = this.ost && !this.ost.paused ? this.ost.currentTime : 0;
+    const duration = this.ost && Number.isFinite(this.ost.duration) ? this.ost.duration : 0;
+    return {
+      playing: this.playing,
+      mode: this.mode,
+      muted: this.muted,
+      volume: this.volume,
+      loadedOst: this.loadedOst,
+      title:
+        this.mode === 'ost' && this.loadedOst
+          ? this.ostTitle
+          : CONFIG.music.generatedTitle,
+      subtitle:
+        this.mode === 'ost' && this.loadedOst
+          ? this.ostArtist || 'OST SLOT · LOCAL FILE'
+          : CONFIG.music.generatedSub,
+      currentTime: current,
+      duration,
+    };
+  }
+
+  emit() {
+    this.dispatchEvent(new CustomEvent('change', { detail: this.getState() }));
+  }
+
+  updateFromMedia() {
+    // Called by the UI clock; emits only when meaningful values move.
+    const now = performance.now();
+    if (now - this._lastEmit > 500) {
+      this._lastEmit = now;
+      if (this.mode === 'ost') this.emit();
+    }
+  }
+}

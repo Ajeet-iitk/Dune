@@ -1,0 +1,2018 @@
+/* ============================================================
+   ARRAKIS — living desert engine
+   Canvas 2D · sand grains · dune light · spice · harvesters
+   Shai-Hulud · thumpers · wind · day/night palette
+   ============================================================ */
+
+import { CONFIG } from './config.js';
+
+const TAU = Math.PI * 2;
+const clamp = (v, min, max) => Math.min(max, Math.max(min, v));
+const lerp = (a, b, t) => a + (b - a) * t;
+const rand = (a, b) => a + Math.random() * (b - a);
+const pick = (list) => list[(Math.random() * list.length) | 0];
+const dist = (x1, y1, x2, y2) => Math.hypot(x2 - x1, y2 - y1);
+const angleDiff = (a, b) => {
+  let d = (b - a) % TAU;
+  if (d > Math.PI) d -= TAU;
+  if (d < -Math.PI) d += TAU;
+  return d;
+};
+const rgba = (c, a = 1) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
+
+const DAY = {
+  skyTop: [246, 229, 194],
+  skyBot: [206, 165, 108],
+  duneLight: [252, 238, 203],
+  duneMid: [224, 193, 143],
+  duneDark: [166, 123, 74],
+  grain: [
+    [252, 239, 208],
+    [235, 210, 165],
+    [201, 166, 115],
+    [151, 113, 69],
+  ],
+  shadow: [84, 55, 28],
+  accent: [255, 115, 38],
+  accentSoft: [255, 176, 102],
+  ink: [36, 23, 12],
+  glow: [255, 196, 118],
+  moon: [255, 247, 222],
+  haze: [255, 228, 178],
+};
+
+const NIGHT = {
+  skyTop: [8, 8, 17],
+  skyBot: [36, 27, 45],
+  duneLight: [117, 98, 130],
+  duneMid: [66, 53, 78],
+  duneDark: [28, 22, 38],
+  grain: [
+    [138, 116, 146],
+    [103, 85, 116],
+    [64, 52, 78],
+    [39, 32, 51],
+  ],
+  shadow: [5, 4, 10],
+  accent: [255, 133, 63],
+  accentSoft: [255, 186, 120],
+  ink: [235, 221, 198],
+  glow: [255, 154, 86],
+  moon: [206, 220, 255],
+  haze: [87, 105, 168],
+};
+
+const REDUCED = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+function mix(a, b, t) {
+  return [
+    Math.round(lerp(a[0], b[0], t)),
+    Math.round(lerp(a[1], b[1], t)),
+    Math.round(lerp(a[2], b[2], t)),
+  ];
+}
+
+function roundRect(ctx, x, y, w, h, r) {
+  const radius = Math.min(r, w / 2, h / 2);
+  ctx.beginPath();
+  ctx.moveTo(x + radius, y);
+  ctx.lineTo(x + w - radius, y);
+  ctx.quadraticCurveTo(x + w, y, x + w, y + radius);
+  ctx.lineTo(x + w, y + h - radius);
+  ctx.quadraticCurveTo(x + w, y + h, x + w - radius, y + h);
+  ctx.lineTo(x + radius, y + h);
+  ctx.quadraticCurveTo(x, y + h, x, y + h - radius);
+  ctx.lineTo(x, y + radius);
+  ctx.quadraticCurveTo(x, y, x + radius, y);
+  ctx.closePath();
+}
+
+export class DesertEngine {
+  constructor(canvas, options = {}) {
+    this.canvas = canvas;
+    this.ctx = canvas.getContext('2d', { alpha: false });
+    this.onSelectRepo = options.onSelectRepo || (() => {});
+    this.onToast = options.onToast || (() => {});
+    this.onStats = options.onStats || (() => {});
+    this.onHover = options.onHover || (() => {});
+    this.onModeChange = options.onModeChange || (() => {});
+    this.onWormSign = options.onWormSign || (() => {});
+    this.audio = options.audio || null;
+
+    this.w = 0;
+    this.h = 0;
+    this.dpr = 1;
+    this.time = 0;
+    this.last = 0;
+    this.running = true;
+    this.sceneVisible = true;
+
+    this.repos = [];
+    this.harvesters = [];
+    this.worms = [];
+    this.thumpers = [];
+    this.spicePatches = [];
+    this.grains = [];
+    this.particles = [];
+    this.ripples = [];
+    this.stars = [];
+    this.dunes = [];
+
+    this.pointer = {
+      x: -999,
+      y: -999,
+      inside: false,
+      speed: 0,
+      downX: 0,
+      downY: 0,
+      moved: 0,
+    };
+    this.armed = false;
+    this.hoverRepo = null;
+    this.highlight = { name: '', until: 0 };
+    this.shake = 0;
+    this.flash = 0;
+    this.wind = 10;
+    this.spiceHarvested = 0;
+    this.spiceBursts = 0;
+    this.nightT = 0;
+    this.nightTarget = 0;
+    this.pal = this._palette(0);
+    this.palT = -1;
+    this.breachTimer = rand(4, 8);
+    this.thumperSeq = 0;
+    this.lastThumpSfx = 0;
+    this.lastSpiceSfx = 0;
+    this.lastRipple = 0;
+    this.ambientDust = 0;
+    this.statsTimer = 0;
+    this.tooltipCooldown = 0;
+
+    this._onResize = this._debounce(() => this.resize(), 180);
+    this._onVisibility = () => {
+      if (document.hidden) {
+        this.running = false;
+        cancelAnimationFrame(this._raf);
+      } else if (!this.running) {
+        this.running = true;
+        this.last = performance.now();
+        this._raf = requestAnimationFrame(this._frame);
+      }
+    };
+
+    this._bind();
+    this.resize();
+    this._seedStars();
+    this._seedSpice();
+    this._seedWorms();
+    this._raf = requestAnimationFrame(this._frame);
+  }
+
+  /* ------------------------------------------------------------
+     setup
+     ------------------------------------------------------------ */
+
+  _bind() {
+    window.addEventListener('resize', this._onResize, { passive: true });
+    document.addEventListener('visibilitychange', this._onVisibility);
+
+    window.addEventListener(
+      'pointermove',
+      (e) => {
+        const p = this.pointer;
+        const dx = e.clientX - p.x;
+        const dy = e.clientY - p.y;
+        p.moved = Math.hypot(dx, dy);
+        if (p.inside) {
+          p.speed = Math.min(90, p.speed * 0.72 + p.moved * 0.9);
+          this._stir(e.clientX, e.clientY, dx, dy);
+        } else {
+          p.speed = 0;
+        }
+        p.x = e.clientX;
+        p.y = e.clientY;
+        p.inside = true;
+        this.tooltipCooldown = 0.05;
+      },
+      { passive: true }
+    );
+
+    window.addEventListener('pointerdown', (e) => {
+      const p = this.pointer;
+      p.downX = e.clientX;
+      p.downY = e.clientY;
+      p.moved = 0;
+      p.inside = true;
+      p.x = e.clientX;
+      p.y = e.clientY;
+      if (this.audio) this.audio.unlock();
+    });
+
+    window.addEventListener(
+      'pointerup',
+      (e) => {
+        if (e.button !== undefined && e.button > 0) return;
+        const moved = Math.hypot(e.clientX - this.pointer.downX, e.clientY - this.pointer.downY);
+        if (moved > 16) return;
+        const target = e.target;
+        if (
+          target &&
+          target.closest &&
+          target.closest(
+            'a,button,input,select,textarea,label,[role="button"],.repo-card,.modal,.repo-drawer,.nav,.audio-dock,.arm-banner,.mobile-menu'
+          )
+        ) {
+          return;
+        }
+
+        if (this.armed) {
+          if (window.scrollY > this.h * 0.9) {
+            this.onToast('Return to the desert to plant a thumper.', 'warn');
+            return;
+          }
+          this.placeThumper(e.clientX, e.clientY);
+          return;
+        }
+
+        if (window.scrollY < this.h * 0.85) {
+          const hit = this._hitHarvester(e.clientX, e.clientY);
+          if (hit) this.onSelectRepo(hit.repo);
+        }
+      },
+      { passive: true }
+    );
+
+    window.addEventListener('pointerleave', () => {
+      this.pointer.inside = false;
+    });
+
+    window.addEventListener(
+      'scroll',
+      () => {
+        this.sceneVisible = window.scrollY < this.h * 0.82;
+        if (!this.sceneVisible && this.hoverRepo) {
+          this.hoverRepo = null;
+          this.onHover(null);
+        }
+      },
+      { passive: true }
+    );
+  }
+
+  _debounce(fn, wait) {
+    let timer;
+    return (...args) => {
+      clearTimeout(timer);
+      timer = setTimeout(() => fn(...args), wait);
+    };
+  }
+
+  resize() {
+    this.w = window.innerWidth;
+    this.h = window.innerHeight;
+    const mobile = this.w < 760;
+    this.dpr = Math.min(window.devicePixelRatio || 1, mobile ? 1.4 : 1.6);
+    this.canvas.width = Math.floor(this.w * this.dpr);
+    this.canvas.height = Math.floor(this.h * this.dpr);
+    this.canvas.style.width = `${this.w}px`;
+    this.canvas.style.height = `${this.h}px`;
+    this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+    this.sceneVisible = window.scrollY < this.h * 0.82;
+
+    this._buildDunes();
+    this._seedGrains();
+    this._seedStars();
+
+    const margin = 40;
+    this.harvesters.forEach((h) => {
+      h.x = clamp(h.x, margin, this.w - margin);
+      h.y = clamp(h.y, margin, this.h - margin);
+    });
+    this.worms.forEach((w) => {
+      w.x = clamp(w.x, margin, this.w - margin);
+      w.y = clamp(w.y, margin, this.h - margin);
+    });
+    this.spicePatches.forEach((s) => {
+      s.x = clamp(s.x, margin, this.w - margin);
+      s.y = clamp(s.y, margin, this.h - margin);
+    });
+    this.thumpers.forEach((t) => {
+      t.x = clamp(t.x, margin, this.w - margin);
+      t.y = clamp(t.y, margin, this.h - margin);
+    });
+  }
+
+  _buildDunes() {
+    const count = Math.ceil(this.h / 26) + 10;
+    this.dunes = Array.from({ length: count }, (_, i) => ({
+      y: (i / count) * (this.h + 80) - 40 + rand(-14, 14),
+      amp: rand(7, 24),
+      freq: rand(0.0014, 0.0058),
+      phase: rand(0, TAU),
+      drift: rand(0.035, 0.15) * (Math.random() > 0.5 ? 1 : -1),
+      width: rand(1, 2.8),
+      alpha: rand(0.045, 0.15),
+      tone: Math.random(),
+      big: Math.random() > 0.78,
+    }));
+  }
+
+  _seedGrains() {
+    const mobile = this.w < 760;
+    const base = REDUCED ? 800 : mobile ? 1300 : 2700;
+    const count = Math.floor(base * Math.min(1.4, (this.w * this.h) / (1440 * 900)) + 300);
+    this.grains = Array.from({ length: count }, () => ({
+      x: rand(0, this.w),
+      y: rand(0, this.h),
+      vx: 0,
+      vy: 0,
+      hot: 0,
+      shade: Math.random() < 0.16 ? 0 : Math.random() < 0.46 ? 1 : Math.random() < 0.82 ? 2 : 3,
+      size: Math.random() < 0.78 ? 1.2 : 2,
+      spark: Math.random() < 0.055,
+    }));
+  }
+
+  _seedStars() {
+    this.stars = Array.from({ length: 150 }, () => ({
+      x: Math.random(),
+      y: Math.random() * 0.72,
+      r: rand(0.4, 1.5),
+      phase: rand(0, TAU),
+      bright: rand(0.3, 1),
+    }));
+  }
+
+  _seedSpice() {
+    this.spicePatches = [];
+    const count = this.w < 760 ? 7 : 11;
+    for (let i = 0; i < count; i += 1) {
+      this.spicePatches.push(
+        this._makeSpice(
+          rand(this.w * 0.06, this.w * 0.94),
+          rand(this.h * 0.12, this.h * 0.94),
+          rand(0.7, 1.25)
+        )
+      );
+    }
+  }
+
+  _makeSpice(x, y, scale = 1) {
+    const r = rand(38, 78) * scale;
+    return {
+      x,
+      y,
+      r,
+      amount: 1,
+      cooldown: 0,
+      phase: rand(0, TAU),
+      dots: Array.from({ length: Math.round(22 + r * 0.25) }, () => ({
+        a: rand(0, TAU),
+        d: Math.pow(Math.random(), 0.62) * r,
+        s: rand(0.8, 2.6),
+        p: rand(0, TAU),
+        hot: Math.random() < 0.3,
+      })),
+    };
+  }
+
+  _seedWorms() {
+    this.worms = Array.from({ length: CONFIG.wormCount }, (_, i) => {
+      const x = rand(this.w * 0.12, this.w * 0.88);
+      const y = rand(this.h * 0.18, this.h * 0.9);
+      const heading = rand(0, TAU);
+      const worm = {
+        x,
+        y,
+        heading,
+        speed: rand(56, 96),
+        baseSpeed: rand(56, 96),
+        radius: rand(12, 17),
+        seed: rand(0, 100),
+        state: 'roam',
+        stateT: 0,
+        cooldown: rand(1, 6),
+        lure: null,
+        targetThumper: null,
+        maw: 0,
+        mawTarget: 0,
+        history: [],
+        trail: [],
+        trailTimer: 0,
+        sprayTimer: 0,
+        index: i,
+        warned: false,
+        diveHeading: heading,
+      };
+      for (let j = 0; j < 38; j += 1) {
+        worm.history.push({
+          x: x - Math.cos(heading) * j * 5.2,
+          y: y - Math.sin(heading) * j * 5.2,
+        });
+      }
+      return worm;
+    });
+  }
+
+  /* ------------------------------------------------------------
+     public controls
+     ------------------------------------------------------------ */
+
+  setRepos(repos) {
+    this.repos = repos;
+    const old = new Map(this.harvesters.map((h) => [h.repo.name, h]));
+    const startX = this.w < 760 ? this.w * 0.25 : this.w * 0.4;
+
+    this.harvesters = repos.map((repo, i) => {
+      const prev = old.get(repo.name);
+      const size = clamp(0.84 + Math.log10(1 + (repo.size || 0)) / 5.4, 0.84, 1.28);
+      return {
+        repo,
+        index: i,
+        x: prev ? prev.x : rand(startX, this.w * 0.94),
+        y: prev ? prev.y : rand(this.h * 0.16, this.h * 0.9),
+        heading: prev ? prev.heading : rand(0, TAU),
+        speed: 0,
+        size,
+        phase: rand(0, TAU),
+        seed: rand(0, 100),
+        target: null,
+        harvestT: 0,
+        panic: 0,
+        drum: rand(0, TAU),
+        spice: 0,
+        history: [],
+        pingT: rand(0, 2),
+      };
+    });
+  }
+
+  setTheme(theme) {
+    this.nightTarget = theme === 'night' ? 1 : 0;
+  }
+
+  setArmed(armed) {
+    this.armed = Boolean(armed);
+    if (this.armed) {
+      this.ripples.push({
+        x: this.pointer.x,
+        y: this.pointer.y,
+        r: 0,
+        max: 70,
+        life: 1,
+        decay: 1.6,
+        color: this.pal.accent,
+        width: 1,
+      });
+    }
+    this.onModeChange(this.armed);
+  }
+
+  setHighlight(name, ms = 5000) {
+    this.highlight = { name, until: performance.now() + ms };
+  }
+
+  placeThumper(x, y) {
+    x = clamp(x, 46, this.w - 46);
+    y = clamp(y, 96, this.h - 36);
+
+    if (this.thumpers.length >= CONFIG.maxThumpers) {
+      const oldest = this.thumpers.shift();
+      this._burst(oldest.x, oldest.y, 18, [this.pal.duneMid, this.pal.duneLight], 70);
+      this.onToast('Oldest thumper reclaimed by the sand.', 'warn');
+    }
+
+    this.thumperSeq += 1;
+    const thumper = {
+      id: this.thumperSeq,
+      x,
+      y,
+      t: 0,
+      life: CONFIG.thumperLifetime / 1000,
+      phase: rand(0, 1),
+      warned: false,
+      hover: false,
+    };
+    this.thumpers.push(thumper);
+    this._ring(x, y, 150, this.pal.accentSoft, 1.4);
+    this._burst(x, y, 28, [this.pal.duneLight, this.pal.duneMid, this.pal.accentSoft], 110);
+    this.shake = Math.max(this.shake, 4);
+    if (this.audio) {
+      this.audio.sfx('thump');
+      this.audio.sfx('drop');
+    }
+    this.onToast(`THUMPER ${String(thumper.id).padStart(2, '0')} PLANTED · VIBRATION ONLINE`, 'success');
+    this.setArmed(false);
+    this._emitStats(true);
+    return thumper;
+  }
+
+  placeThumperRandom() {
+    const x = rand(this.w * 0.2, this.w * 0.8);
+    const y = rand(this.h * 0.25, this.h * 0.78);
+    return this.placeThumper(x, y);
+  }
+
+  summonWorm() {
+    const worm = pick(this.worms);
+    if (!worm) return;
+    const x = rand(this.w * 0.32, this.w * 0.82);
+    const y = rand(this.h * 0.3, this.h * 0.82);
+    worm.x = x;
+    worm.y = y;
+    worm.heading = rand(0, TAU);
+    worm.history = [];
+    for (let j = 0; j < 38; j += 1) {
+      worm.history.push({
+        x: x - Math.cos(worm.heading) * j * 5.2,
+        y: y - Math.sin(worm.heading) * j * 5.2,
+      });
+    }
+    worm.trail = [];
+    worm.state = 'surface';
+    worm.stateT = 0;
+    worm.cooldown = 0;
+    worm.mawTarget = 1;
+    worm.lure = null;
+    this.shake = 10;
+    this._ring(x, y, 220, this.pal.accent, 2.2);
+    this._burst(x, y, 70, [this.pal.duneMid, this.pal.duneLight, this.pal.accentSoft], 180);
+    if (this.audio) this.audio.sfx('breach');
+    this.onWormSign('SURFACE BREACH');
+    this.onToast('SHAI-HULUD RISING · DO NOT APPROACH', 'danger');
+    this._emitStats(true);
+  }
+
+  gust() {
+    const dir = Math.random() > 0.5 ? 1 : -1;
+    for (let i = 0; i < 120; i += 1) {
+      this.particles.push({
+        x: rand(-50, this.w * 0.3),
+        y: rand(0, this.h),
+        vx: dir * rand(160, 460),
+        vy: rand(-60, 60),
+        life: rand(0.8, 2.4),
+        maxLife: 2.4,
+        size: rand(1, 3.4),
+        color: pick(this.pal.grain),
+        drag: 0.55,
+        glow: false,
+      });
+    }
+    this.shake = Math.max(this.shake, 2);
+    if (this.audio) this.audio.sfx('whoosh');
+    this.onToast('WIND READ · THE DUNES SHIFT', 'info');
+  }
+
+  destroy() {
+    this.running = false;
+    cancelAnimationFrame(this._raf);
+    window.removeEventListener('resize', this._onResize);
+    document.removeEventListener('visibilitychange', this._onVisibility);
+  }
+
+  /* ------------------------------------------------------------
+     input → sand
+     ------------------------------------------------------------ */
+
+  _stir(x, y, dx, dy) {
+    const speed = Math.hypot(dx, dy);
+    if (speed < 0.5) return;
+    const radius = 150 + Math.min(170, speed * 2.4);
+    const r2 = radius * radius;
+    const push = Math.min(560, 120 + speed * 11);
+    const tx = dx / speed;
+    const ty = dy / speed;
+    const grains = this.grains;
+
+    for (let i = 0; i < grains.length; i += 1) {
+      const g = grains[i];
+      const gx = g.x - x;
+      const gy = g.y - y;
+      const d2 = gx * gx + gy * gy;
+      if (d2 > r2) continue;
+      const d = Math.sqrt(d2) || 0.001;
+      const f = 1 - d / radius;
+      const nx = gx / d;
+      const ny = gy / d;
+      // sweep grains along the pointer path, with an outward curl around the cursor
+      g.vx += (tx * 0.9 + nx * 0.42 - ny * 0.24) * push * f * 0.42;
+      g.vy += (ty * 0.9 + ny * 0.42 + nx * 0.24) * push * f * 0.42;
+      g.hot = Math.min(1, Math.max(g.hot, 0.35 + f * 0.85));
+    }
+
+    if (speed > 8) {
+      const count = Math.min(13, 2 + Math.floor(speed / 7));
+      for (let i = 0; i < count; i += 1) {
+        const along = rand(2.4, 7.5);
+        this.particles.push({
+          x: x + rand(-14, 14),
+          y: y + rand(-14, 14),
+          vx: dx * along + rand(-52, 52),
+          vy: dy * along + rand(-52, 52),
+          life: rand(0.45, 1.3),
+          maxLife: 1.3,
+          size: rand(1, 3),
+          color: Math.random() < 0.3 ? this.pal.glow : Math.random() < 0.6 ? this.pal.duneLight : pick(this.pal.grain),
+          drag: 0.76,
+          glow: Math.random() < 0.22,
+        });
+      }
+      if (this.particles.length > 1200) this.particles.splice(0, this.particles.length - 1200);
+    }
+
+    const now = performance.now();
+    if (speed > 5 && now - this.lastRipple > 75) {
+      this.lastRipple = now;
+      this._ring(x, y, 42 + speed * 1.8, this.pal.duneLight, 1.05, 0.7);
+    }
+  }
+
+  _ring(x, y, max, color, duration = 1, width = 1.4) {
+    if (this.ripples.length > 90) this.ripples.shift();
+    this.ripples.push({
+      x,
+      y,
+      r: 0,
+      max,
+      life: 1,
+      decay: 1 / duration,
+      color,
+      width,
+    });
+  }
+
+  _burst(x, y, count, colors, speed = 120) {
+    for (let i = 0; i < count; i += 1) {
+      const angle = rand(0, TAU);
+      const s = rand(speed * 0.2, speed);
+      this.particles.push({
+        x,
+        y,
+        vx: Math.cos(angle) * s,
+        vy: Math.sin(angle) * s,
+        life: rand(0.4, 1.5),
+        maxLife: 1.5,
+        size: rand(0.8, 3.2),
+        color: pick(colors),
+        drag: 0.55,
+        glow: Math.random() < 0.16,
+      });
+    }
+    if (this.particles.length > 1000) this.particles.splice(0, this.particles.length - 1000);
+  }
+
+  _emitSpice(x, y, amount = 1) {
+    for (let i = 0; i < amount; i += 1) {
+      const angle = rand(0, TAU);
+      this.particles.push({
+        x,
+        y,
+        vx: Math.cos(angle) * rand(8, 55),
+        vy: Math.sin(angle) * rand(8, 55),
+        life: rand(0.6, 1.7),
+        maxLife: 1.7,
+        size: rand(0.8, 2.2),
+        color: Math.random() < 0.5 ? this.pal.accent : this.pal.accentSoft,
+        drag: 0.6,
+        glow: true,
+      });
+    }
+  }
+
+  _hitHarvester(x, y) {
+    let best = null;
+    let bestD = Infinity;
+    for (const h of this.harvesters) {
+      const d = dist(x, y, h.x, h.y);
+      if (d < 36 * h.size + 8 && d < bestD) {
+        best = h;
+        bestD = d;
+      }
+    }
+    return best;
+  }
+
+  _updateHover() {
+    if (!this.sceneVisible || !this.pointer.inside || this.armed) {
+      if (this.hoverRepo) {
+        this.hoverRepo = null;
+        this.onHover(null);
+      }
+      return;
+    }
+    const hit = this._hitHarvester(this.pointer.x, this.pointer.y);
+    const repo = hit ? hit.repo : null;
+    if (repo !== this.hoverRepo) {
+      this.hoverRepo = repo;
+      this.onHover(repo);
+    }
+  }
+
+  /* ------------------------------------------------------------
+     update
+     ------------------------------------------------------------ */
+
+  _palette(t) {
+    if (Math.abs(t - this.palT) < 0.002 && this.pal) return this.pal;
+    this.palT = t;
+    return {
+      skyTop: mix(DAY.skyTop, NIGHT.skyTop, t),
+      skyBot: mix(DAY.skyBot, NIGHT.skyBot, t),
+      duneLight: mix(DAY.duneLight, NIGHT.duneLight, t),
+      duneMid: mix(DAY.duneMid, NIGHT.duneMid, t),
+      duneDark: mix(DAY.duneDark, NIGHT.duneDark, t),
+      grain: DAY.grain.map((c, i) => mix(c, NIGHT.grain[i], t)),
+      shadow: mix(DAY.shadow, NIGHT.shadow, t),
+      accent: mix(DAY.accent, NIGHT.accent, t),
+      accentSoft: mix(DAY.accentSoft, NIGHT.accentSoft, t),
+      ink: mix(DAY.ink, NIGHT.ink, t),
+      glow: mix(DAY.glow, NIGHT.glow, t),
+      moon: mix(DAY.moon, NIGHT.moon, t),
+      haze: mix(DAY.haze, NIGHT.haze, t),
+    };
+  }
+
+  _updateTheme(dt) {
+    if (Math.abs(this.nightT - this.nightTarget) > 0.0005) {
+      this.nightT = lerp(this.nightT, this.nightTarget, 1 - Math.pow(0.0018, dt));
+      this.pal = this._palette(this.nightT);
+    }
+    this.wind = 10 + Math.sin(this.time * 0.17) * 5 + Math.sin(this.time * 0.041 + 1.2) * 4;
+  }
+
+  _updateGrains(dt) {
+    const windX = this.wind * 1.1;
+    const windY = Math.sin(this.time * 0.22) * 2.2;
+    const p = this.pointer;
+    // Sand stirs under the pointer anywhere on the page, not just in the hero.
+    const active = p.inside;
+    p.speed *= Math.pow(0.02, dt);
+    const aura = 190;
+    const aura2 = aura * aura;
+    const damp = Math.pow(0.14, dt);
+    const w = this.w;
+    const h = this.h;
+
+    for (let i = 0; i < this.grains.length; i += 1) {
+      const g = this.grains[i];
+
+      if (active) {
+        const dx = g.x - p.x;
+        const dy = g.y - p.y;
+        const d2 = dx * dx + dy * dy;
+        if (d2 < aura2 && d2 > 1) {
+          const d = Math.sqrt(d2);
+          const f = 1 - d / aura;
+          g.vx += (dx / d) * 520 * f * f * dt;
+          g.vy += (dy / d) * 520 * f * f * dt;
+          if (f > 0.18) g.hot = Math.max(g.hot, 0.28 + f * 0.8);
+        }
+      }
+
+      g.hot *= Math.pow(0.16, dt);
+
+      const sp2 = g.vx * g.vx + g.vy * g.vy;
+      if (sp2 > 250000) {
+        const k = 500 / Math.sqrt(sp2);
+        g.vx *= k;
+        g.vy *= k;
+      }
+      g.vx *= damp;
+      g.vy *= damp;
+      g.x += (g.vx + windX) * dt;
+      g.y += (g.vy + windY) * dt;
+
+      if (g.x < -8) g.x = w + 8;
+      else if (g.x > w + 8) g.x = -8;
+      if (g.y < -8) g.y = h + 8;
+      else if (g.y > h + 8) g.y = -8;
+    }
+
+    // a little airborne dust so the desert always breathes
+    this.ambientDust += dt;
+    if (this.ambientDust > (REDUCED ? 1.6 : 0.24)) {
+      this.ambientDust = 0;
+      const fromLeft = Math.random() > 0.35;
+      this.particles.push({
+        x: fromLeft ? rand(-20, w * 0.25) : rand(0, w),
+        y: rand(0, h),
+        vx: rand(20, 80),
+        vy: rand(-14, 14),
+        life: rand(0.8, 2.2),
+        maxLife: 2.2,
+        size: rand(0.7, 2.4),
+        color: pick(this.pal.grain),
+        drag: 0.7,
+        glow: false,
+      });
+      if (this.particles.length > 1000) this.particles.shift();
+    }
+  }
+
+  _updateParticles(dt) {
+    const particles = this.particles;
+    for (let i = particles.length - 1; i >= 0; i -= 1) {
+      const p = particles[i];
+      p.life -= dt;
+      if (p.life <= 0) {
+        particles.splice(i, 1);
+        continue;
+      }
+      const drag = Math.pow(p.drag, dt * 60);
+      p.vx *= drag;
+      p.vy *= drag;
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+    }
+  }
+
+  _updateRipples(dt) {
+    for (let i = this.ripples.length - 1; i >= 0; i -= 1) {
+      const r = this.ripples[i];
+      r.life -= r.decay * dt;
+      r.r = r.max * (1 - Math.max(0, r.life));
+      if (r.life <= 0) this.ripples.splice(i, 1);
+    }
+  }
+
+  _updateSpice(dt) {
+    for (const s of this.spicePatches) {
+      s.phase += dt * 0.5;
+      if (s.amount <= 0) {
+        s.cooldown -= dt;
+        if (s.cooldown <= 0) {
+          s.amount = 0.4;
+          this._ring(s.x, s.y, s.r * 1.6, this.pal.accentSoft, 1.2, 0.8);
+        }
+      }
+    }
+  }
+
+  _updateHarvesters(dt) {
+    const wormsDanger = this.worms.filter((w) => w.maw > 0.15 || w.state === 'rise');
+
+    for (const h of this.harvesters) {
+      h.phase += dt;
+      h.panic = Math.max(0, h.panic - dt);
+      h.pingT -= dt;
+
+      let target = null;
+      let bestD = Infinity;
+      for (const s of this.spicePatches) {
+        if (s.amount < 0.12) continue;
+        const d = dist(h.x, h.y, s.x, s.y);
+        if (d < bestD) {
+          bestD = d;
+          target = s;
+        }
+      }
+
+      for (const w of wormsDanger) {
+        if (dist(h.x, h.y, w.x, w.y) < 190) {
+          h.panic = Math.max(h.panic, 2.4);
+        }
+      }
+
+      let desired = h.heading;
+      let targetSpeed = 34;
+
+      if (h.panic > 0) {
+        let threat = null;
+        let td = Infinity;
+        for (const w of this.worms) {
+          const d = dist(h.x, h.y, w.x, w.y);
+          if (d < td) {
+            td = d;
+            threat = w;
+          }
+        }
+        if (threat) desired = Math.atan2(h.y - threat.y, h.x - threat.x);
+        targetSpeed = 118;
+        h.harvestT = 0;
+      } else if (target && bestD < 340) {
+        h.target = target;
+        desired = Math.atan2(target.y - h.y, target.x - h.x);
+        targetSpeed = 32;
+        if (bestD < target.r * 0.5 + 10) {
+          targetSpeed = 0;
+          h.harvestT += dt;
+          target.amount -= dt * 0.115;
+          this.spiceHarvested += dt * (1.2 + h.repo.stars * 0.4);
+          h.drum += dt * 8;
+          if (Math.random() < dt * 9) {
+            this._emitSpice(target.x + rand(-10, 10), target.y + rand(-10, 10), 1);
+          }
+          if (this.audio && h.pingT <= 0) {
+            h.pingT = rand(1.8, 3.8);
+            this.audio.sfx('spice');
+          }
+          if (target.amount <= 0) {
+            target.cooldown = rand(18, 34);
+            h.target = null;
+            this.spiceBursts += 1;
+            this._burst(target.x, target.y, 24, [this.pal.accent, this.pal.accentSoft], 80);
+            if (this.audio) this.audio.sfx('spice');
+            this.onToast(`SPICE BLOWN · ${h.repo.name.toUpperCase()}`, 'info');
+          }
+        }
+      } else {
+        // wander with a slow, organic curve
+        desired =
+          h.heading +
+          Math.sin(this.time * 0.35 + h.seed) * 0.9 * dt +
+          Math.sin(this.time * 0.13 + h.seed * 2) * 0.5 * dt;
+        targetSpeed = 36;
+
+        if (h.x < 90) desired = lerp(desired, 0, 0.08);
+        if (h.x > this.w - 90) desired = lerp(desired, Math.PI, 0.08);
+        if (h.y < 120) desired = lerp(desired, Math.PI / 2, 0.08);
+        if (h.y > this.h - 70) desired = lerp(desired, -Math.PI / 2, 0.08);
+      }
+
+      const diff = angleDiff(h.heading, desired);
+      h.heading += clamp(diff, -1.7 * dt, 1.7 * dt);
+      h.speed = lerp(h.speed, targetSpeed, 1 - Math.pow(0.02, dt));
+
+      if (h.speed > 1) {
+        h.x += Math.cos(h.heading) * h.speed * dt;
+        h.y += Math.sin(h.heading) * h.speed * dt;
+      }
+
+      h.x = clamp(h.x, 44, this.w - 44);
+      h.y = clamp(h.y, 90, this.h - 34);
+
+      if (Math.random() < dt * 5) {
+        h.history.push({ x: h.x, y: h.y, angle: h.heading, life: 1 });
+        if (h.history.length > 26) h.history.shift();
+      }
+      for (const p of h.history) p.life -= dt * 0.055;
+    }
+
+    this._updateHover();
+  }
+
+  _updateWorms(dt) {
+    for (const w of this.worms) {
+      w.stateT += dt;
+      w.cooldown = Math.max(0, w.cooldown - dt);
+
+      const prevX = w.x;
+      const prevY = w.y;
+      let desired = w.heading;
+      let targetSpeed = w.baseSpeed;
+
+      if (w.state === 'roam') {
+        // faster, curvier patrolling with a slow surge in speed
+        desired =
+          w.heading +
+          Math.sin(this.time * 0.33 + w.seed) * 2.4 * dt +
+          Math.sin(this.time * 0.14 + w.seed * 3.1) * 1.4 * dt;
+        targetSpeed = w.baseSpeed * (0.86 + 0.3 * Math.sin(this.time * 0.6 + w.seed * 1.7));
+
+        // every so often a roaming worm decides to surface on its own
+        if (w.cooldown <= 0 && Math.random() < dt * 0.045) {
+          w.state = 'surface';
+          w.stateT = 0;
+          w.cooldown = 6;
+          w.mawTarget = 1;
+          this.shake = Math.max(this.shake, 5);
+          this.onWormSign('DEEP VIBRATION');
+          if (this.audio) this.audio.sfx('rumble');
+        }
+
+        if (w.cooldown <= 0) {
+          let lure = null;
+          let lureD = 560;
+          for (const t of this.thumpers) {
+            const d = dist(w.x, w.y, t.x, t.y);
+            if (d < lureD) {
+              lureD = d;
+              lure = t;
+            }
+          }
+          if (lure) {
+            w.state = 'lure';
+            w.stateT = 0;
+            w.lure = lure;
+            if (!lure.warned) {
+              lure.warned = true;
+              this.onWormSign('SHAI-HULUD APPROACHING');
+              this.onToast('WORM SIGN · SOMETHING HEARD THE THUMPER', 'danger');
+              if (this.audio) this.audio.sfx('rumble');
+              this.onStats();
+            }
+          }
+        }
+
+        if (w.x < 150) desired = lerp(desired, 0, 0.22);
+        if (w.x > this.w - 150) desired = lerp(desired, Math.PI, 0.22);
+        if (w.y < 140) desired = lerp(desired, Math.PI / 2, 0.22);
+        if (w.y > this.h - 100) desired = lerp(desired, -Math.PI / 2, 0.22);
+      } else if (w.state === 'lure') {
+        const t = w.lure;
+        if (!t || !this.thumpers.includes(t)) {
+          w.state = 'roam';
+          w.lure = null;
+          w.cooldown = 1.2;
+        } else {
+          desired = Math.atan2(t.y - w.y, t.x - w.x);
+          targetSpeed = 136;
+          const d = dist(w.x, w.y, t.x, t.y);
+          if (d < 34) {
+            w.state = 'rise';
+            w.stateT = 0;
+            w.targetThumper = t;
+            w.mawTarget = 1;
+            w.speed = 0;
+            this.onWormSign('THUMPER TAKEN');
+            if (this.audio) this.audio.sfx('breach');
+            this.shake = Math.max(this.shake, 9);
+            this._ring(t.x, t.y, 260, this.pal.accent, 1.6, 2);
+          }
+        }
+      } else if (w.state === 'rise') {
+        targetSpeed = 0;
+        w.mawTarget = 1;
+        w.sprayTimer -= dt;
+        if (w.sprayTimer <= 0) {
+          w.sprayTimer = 0.045;
+          this._burst(
+            w.x + rand(-18, 18),
+            w.y + rand(-18, 18),
+            2,
+            [this.pal.duneLight, this.pal.duneMid, this.pal.accentSoft],
+            150
+          );
+        }
+        if (w.stateT > 1.25 && w.targetThumper) {
+          const t = w.targetThumper;
+          if (this.thumpers.includes(t)) {
+            this.thumpers = this.thumpers.filter((x) => x !== t);
+            this._burst(t.x, t.y, 90, [this.pal.duneLight, this.pal.duneMid, this.pal.accent, this.pal.accentSoft], 260);
+            this._ring(t.x, t.y, 300, this.pal.accent, 2, 2.4);
+            this.shake = 18;
+            this.flash = 1;
+            this.spiceHarvested += 18;
+            this.spicePatches.push(this._makeSpice(t.x, t.y, 1.25));
+            if (this.audio) this.audio.sfx('breach');
+            this.onToast('THUMPER CONSUMED · SHAI-HULUD FED', 'danger');
+            this.onWormSign('THUMPER LOST');
+            this.onStats();
+          }
+          w.targetThumper = null;
+          w.state = 'dive';
+          w.stateT = 0;
+          w.diveHeading = w.heading;
+          w.cooldown = rand(5, 9);
+          w.mawTarget = 0;
+        }
+      } else if (w.state === 'surface') {
+        targetSpeed = 0;
+        w.mawTarget = 1;
+        w.sprayTimer -= dt;
+        if (w.sprayTimer <= 0) {
+          w.sprayTimer = 0.04;
+          this._burst(
+            w.x + rand(-22, 22),
+            w.y + rand(-22, 22),
+            2,
+            [this.pal.duneLight, this.pal.duneMid, this.pal.accentSoft],
+            170
+          );
+        }
+        w.pulseTimer = (w.pulseTimer || 0) - dt;
+        if (w.pulseTimer <= 0) {
+          w.pulseTimer = 0.5;
+          this._ring(w.x, w.y, 92 + w.radius * 3.2, this.pal.duneLight, 1.2, 0.8);
+        }
+        if (w.stateT > 2.6) {
+          w.state = 'dive';
+          w.stateT = 0;
+          w.mawTarget = 0;
+          w.diveHeading = w.heading;
+          w.cooldown = rand(5, 10);
+        }
+      } else if (w.state === 'dive') {
+        w.mawTarget = 0;
+        desired = w.diveHeading + Math.sin(w.stateT * 2) * 0.12;
+        targetSpeed = 100;
+        if (w.stateT > 1.8) {
+          w.state = 'roam';
+          w.stateT = 0;
+          w.cooldown = Math.max(w.cooldown, 2);
+        }
+      }
+
+      if (w.state !== 'rise' && w.state !== 'surface') {
+        const diff = angleDiff(w.heading, desired);
+        const turn = w.state === 'lure' ? 3.2 : 1.7;
+        w.heading += clamp(diff, -turn * dt, turn * dt);
+        w.speed = lerp(w.speed, targetSpeed, 1 - Math.pow(0.05, dt));
+        w.x += Math.cos(w.heading) * w.speed * dt;
+        w.y += Math.sin(w.heading) * w.speed * dt;
+        w.x = clamp(w.x, 40, this.w - 40);
+        w.y = clamp(w.y, 80, this.h - 30);
+      }
+
+      w.maw = lerp(w.maw, w.mawTarget, 1 - Math.pow(0.02, dt));
+
+      // keep a smooth ridge history
+      const moved = dist(prevX, prevY, w.x, w.y);
+      if (moved > 2.8 || w.history.length === 0) {
+        w.history.unshift({ x: w.x, y: w.y });
+        if (w.history.length > 34) w.history.pop();
+      }
+
+      // persistent disturbed trail
+      w.trailTimer += dt;
+      if (w.trailTimer > 0.16 && w.speed > 6) {
+        w.trailTimer = 0;
+        w.trail.unshift({ x: w.x, y: w.y });
+        if (w.trail.length > 150) w.trail.pop();
+      }
+    }
+
+    if (!REDUCED && this.thumpers.length === 0) {
+      this.breachTimer -= dt;
+      if (this.breachTimer <= 0) {
+        this.breachTimer = rand(9, 16);
+        const candidates = this.worms.filter((w) => w.state === 'roam' && w.cooldown <= 0);
+        if (candidates.length) {
+          const w = pick(candidates);
+          w.state = 'surface';
+          w.stateT = 0;
+          w.cooldown = 6;
+          w.mawTarget = 1;
+          this.shake = Math.max(this.shake, 5);
+          this.onWormSign('DEEP VIBRATION');
+          if (this.audio) this.audio.sfx('rumble');
+        }
+      }
+    }
+  }
+
+  _updateThumpers(dt) {
+    for (let i = this.thumpers.length - 1; i >= 0; i -= 1) {
+      const t = this.thumpers[i];
+      t.t += dt;
+      t.phase += dt / 1.45;
+      t.hover = this.pointer.inside && dist(this.pointer.x, this.pointer.y, t.x, t.y) < 46;
+
+      if (t.phase >= 1) {
+        t.phase -= 1;
+        this._ring(t.x, t.y, 95, this.pal.accentSoft, 1.15, 1);
+        this._burst(t.x, t.y + 2, 5, [this.pal.duneLight, this.pal.duneMid], 60);
+        if (this.audio && this.time - this.lastThumpSfx > 0.4) {
+          this.lastThumpSfx = this.time;
+          this.audio.sfx('thump');
+        }
+      }
+
+      if (t.t > t.life) {
+        this.thumpers.splice(i, 1);
+        this._burst(t.x, t.y, 14, [this.pal.duneMid, this.pal.duneLight], 50);
+        this.onToast('A THUMPER SINKS BENEATH THE SAND.', 'info');
+        this.onStats();
+      }
+    }
+  }
+
+  _updateCamera(dt) {
+    this.shake *= Math.pow(0.02, dt);
+    if (this.shake < 0.05) this.shake = 0;
+    this.flash *= Math.pow(0.06, dt);
+  }
+
+  _emitStats(force = false) {
+    this.statsTimer += 0.016;
+    if (!force && this.statsTimer < 0.22) return;
+    this.statsTimer = 0;
+    this.onStats({
+      spice: Math.floor(this.spiceHarvested),
+      harvesters: this.harvesters.length,
+      worms: this.worms.length,
+      thumpers: this.thumpers.length,
+      maxThumpers: CONFIG.maxThumpers,
+      lured: this.worms.filter((w) => w.state === 'lure' || w.state === 'rise').length,
+      wind: Math.round(this.wind * 2.6),
+      armed: this.armed,
+      night: this.nightT > 0.5,
+      x: Math.round(this.pointer.x),
+      y: Math.round(this.pointer.y),
+    });
+  }
+
+  /* ------------------------------------------------------------
+     draw
+     ------------------------------------------------------------ */
+
+  _draw() {
+    const ctx = this.ctx;
+    const p = this.pal;
+    const w = this.w;
+    const h = this.h;
+
+    ctx.save();
+    if (this.shake > 0.1) {
+      ctx.translate(rand(-this.shake, this.shake), rand(-this.shake, this.shake));
+    }
+
+    const gradKey = w + 'x' + h + ':' + Math.round(this.nightT * 80);
+    if (this._gradKey !== gradKey) {
+      this._gradKey = gradKey;
+      const bg = ctx.createLinearGradient(0, 0, w * 0.35, h);
+      bg.addColorStop(0, rgba(p.skyTop));
+      bg.addColorStop(0.55, rgba(mix(p.skyTop, p.skyBot, 0.6)));
+      bg.addColorStop(1, rgba(p.skyBot));
+      this._bgGrad = bg;
+      const vignette = ctx.createRadialGradient(w * 0.5, h * 0.45, Math.min(w, h) * 0.25, w * 0.5, h * 0.5, Math.max(w, h) * 0.72);
+      vignette.addColorStop(0, 'rgba(0,0,0,0)');
+      vignette.addColorStop(1, rgba(p.shadow, 0.34));
+      this._vignetteGrad = vignette;
+    }
+    ctx.fillStyle = this._bgGrad;
+    ctx.fillRect(-40, -40, w + 80, h + 80);
+
+    this._drawSky(ctx);
+    this._drawDunes(ctx);
+    this._drawGrains(ctx);
+    this._drawSpice(ctx);
+    this._drawWormTrails(ctx);
+    this._drawHarvesterTracks(ctx);
+    this._drawThumperGround(ctx);
+    this._drawHarvesters(ctx);
+    this._drawWorms(ctx);
+    this._drawThumpers(ctx);
+    this._drawParticles(ctx);
+    this._drawRipples(ctx);
+    this._drawPointerWake(ctx);
+    this._drawArmedGhost(ctx);
+
+    if (this.flash > 0.02) {
+      ctx.fillStyle = rgba(p.accentSoft, this.flash * 0.1);
+      ctx.fillRect(0, 0, w, h);
+    }
+
+    ctx.restore();
+
+    // subtle edge light (screen-space, unaffected by shake)
+    ctx.fillStyle = this._vignetteGrad;
+    ctx.fillRect(0, 0, w, h);
+  }
+
+  _drawSky(ctx) {
+    const p = this.pal;
+    const w = this.w;
+    const h = this.h;
+
+    // night stars
+    if (this.nightT > 0.03) {
+      for (const s of this.stars) {
+        const tw = 0.55 + 0.45 * Math.sin(this.time * 1.3 + s.phase);
+        ctx.fillStyle = rgba(p.moon, this.nightT * s.bright * tw * 0.55);
+        ctx.fillRect(s.x * w, s.y * h, s.r, s.r);
+      }
+    }
+
+    const cx = w * 0.79;
+    const cy = h * 0.17;
+    const dayGlow = 1 - this.nightT;
+
+    if (dayGlow > 0.01) {
+      const sun = ctx.createRadialGradient(cx, cy, 0, cx, cy, Math.max(w, h) * 0.42);
+      sun.addColorStop(0, rgba(p.haze, 0.62 * dayGlow));
+      sun.addColorStop(0.25, rgba(p.haze, 0.22 * dayGlow));
+      sun.addColorStop(1, rgba(p.haze, 0));
+      ctx.fillStyle = sun;
+      ctx.fillRect(0, 0, w, h);
+
+      ctx.beginPath();
+      ctx.arc(cx, cy, Math.min(w, h) * 0.048, 0, TAU);
+      ctx.fillStyle = rgba([255, 249, 230], 0.55 * dayGlow);
+      ctx.fill();
+    }
+
+    if (this.nightT > 0.01) {
+      const moonGlow = ctx.createRadialGradient(cx, cy, 0, cx, cy, Math.max(w, h) * 0.5);
+      moonGlow.addColorStop(0, rgba(p.moon, 0.3 * this.nightT));
+      moonGlow.addColorStop(0.3, rgba(p.haze, 0.12 * this.nightT));
+      moonGlow.addColorStop(1, rgba(p.haze, 0));
+      ctx.fillStyle = moonGlow;
+      ctx.fillRect(0, 0, w, h);
+
+      // Arrakis' two moons
+      ctx.beginPath();
+      ctx.arc(cx, cy, Math.min(w, h) * 0.042, 0, TAU);
+      ctx.fillStyle = rgba(p.moon, 0.8 * this.nightT);
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.arc(cx + Math.min(w, h) * 0.085, cy + Math.min(w, h) * 0.052, Math.min(w, h) * 0.016, 0, TAU);
+      ctx.fillStyle = rgba(p.moon, 0.42 * this.nightT);
+      ctx.fill();
+    }
+  }
+
+  _drawDunes(ctx) {
+    const p = this.pal;
+    const w = this.w;
+    const t = this.time;
+
+    for (const d of this.dunes) {
+      ctx.beginPath();
+      for (let x = -20; x <= w + 20; x += 22) {
+        const y =
+          d.y +
+          Math.sin(x * d.freq + d.phase + t * d.drift) * d.amp +
+          Math.sin(x * d.freq * 2.6 + d.phase * 1.4 - t * d.drift * 0.7) * d.amp * 0.34;
+        if (x === -20) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      const shade = d.tone > 0.45 ? p.duneLight : p.duneDark;
+      ctx.strokeStyle = rgba(shade, d.alpha);
+      ctx.lineWidth = d.width;
+      ctx.stroke();
+
+      if (d.big) {
+        ctx.strokeStyle = rgba(p.duneLight, d.alpha * 0.5);
+        ctx.lineWidth = d.width * 2.4;
+        ctx.stroke();
+      }
+    }
+  }
+
+  _drawGrains(ctx) {
+    const p = this.pal;
+    const buckets = [[], [], [], []];
+    const hotLow = [];
+    const hotHigh = [];
+    for (const g of this.grains) {
+      if (g.hot > 0.05) {
+        // grains kicked up by the pointer (or a worm) glow and grow slightly
+        if (g.hot > 0.45) hotHigh.push(g);
+        else hotLow.push(g);
+      } else {
+        buckets[g.shade].push(g);
+      }
+    }
+
+    // cold grains, batched by shade (4 fillStyle changes total)
+    for (let i = 0; i < buckets.length; i += 1) {
+      const bucket = buckets[i];
+      if (!bucket.length) continue;
+      ctx.fillStyle = rgba(p.grain[i], i === 0 ? 0.85 : 0.6);
+      for (const g of bucket) {
+        if (g.spark) {
+          ctx.fillStyle = rgba(p.glow, 0.6);
+          ctx.fillRect(g.x, g.y, 2, 2);
+          ctx.fillStyle = rgba(p.grain[i], 0.6);
+        } else {
+          ctx.fillRect(g.x, g.y, g.size, g.size);
+        }
+      }
+    }
+
+    // warm grains: 2 batches instead of one style switch per grain
+    if (hotLow.length) {
+      ctx.fillStyle = rgba(p.duneLight, 0.66);
+      for (const g of hotLow) {
+        const s = g.size + g.hot * 1.5;
+        const o = g.hot * 1.5;
+        ctx.fillRect(g.x - o, g.y - o, s, s);
+      }
+    }
+    if (hotHigh.length) {
+      ctx.fillStyle = rgba(p.glow, 0.92);
+      for (const g of hotHigh) {
+        const s = g.size + g.hot * 1.9;
+        const o = g.hot * 1.9;
+        ctx.fillRect(g.x - o, g.y - o, s, s);
+      }
+    }
+  }
+
+  _drawSpice(ctx) {
+    const p = this.pal;
+    for (const s of this.spicePatches) {
+      if (s.amount <= 0.01) continue;
+      const pulse = 0.72 + 0.28 * Math.sin(this.time * 1.7 + s.phase);
+      const a = s.amount * pulse;
+
+      const glow = ctx.createRadialGradient(s.x, s.y, 0, s.x, s.y, s.r * 1.7);
+      glow.addColorStop(0, rgba(p.accent, 0.2 * a));
+      glow.addColorStop(0.5, rgba(p.accent, 0.09 * a));
+      glow.addColorStop(1, rgba(p.accent, 0));
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, s.r * 1.7, 0, TAU);
+      ctx.fill();
+
+      for (const dot of s.dots) {
+        const angle = dot.a + this.time * 0.04;
+        const x = s.x + Math.cos(angle) * dot.d;
+        const y = s.y + Math.sin(angle) * dot.d * 0.72;
+        const flick = 0.55 + 0.45 * Math.sin(this.time * 2.2 + dot.p);
+        ctx.fillStyle = rgba(dot.hot ? p.accentSoft : p.accent, a * flick * 0.85);
+        ctx.beginPath();
+        ctx.arc(x, y, dot.s, 0, TAU);
+        ctx.fill();
+      }
+    }
+  }
+
+  _drawWormTrails(ctx) {
+    const p = this.pal;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    for (const w of this.worms) {
+      if (w.trail.length < 4) continue;
+      ctx.beginPath();
+      ctx.moveTo(w.trail[0].x, w.trail[0].y);
+      for (let i = 1; i < w.trail.length; i += 2) {
+        ctx.lineTo(w.trail[i].x, w.trail[i].y);
+      }
+      ctx.strokeStyle = rgba(p.shadow, 0.17);
+      ctx.lineWidth = 28;
+      ctx.stroke();
+
+      ctx.strokeStyle = rgba(p.duneLight, 0.11);
+      ctx.lineWidth = 9;
+      ctx.stroke();
+    }
+  }
+
+  _drawHarvesterTracks(ctx) {
+    const p = this.pal;
+    ctx.lineCap = 'round';
+    for (const h of this.harvesters) {
+      if (h.history.length < 3) continue;
+      ctx.beginPath();
+      ctx.moveTo(h.history[0].x, h.history[0].y);
+      for (let i = 1; i < h.history.length; i += 2) {
+        ctx.lineTo(h.history[i].x, h.history[i].y);
+      }
+      ctx.strokeStyle = rgba(p.shadow, 0.07);
+      ctx.lineWidth = 10 * h.size;
+      ctx.stroke();
+      ctx.strokeStyle = rgba(p.duneLight, 0.035);
+      ctx.lineWidth = 3 * h.size;
+      ctx.stroke();
+    }
+  }
+
+  _drawThumperGround(ctx) {
+    const p = this.pal;
+    for (const t of this.thumpers) {
+      const remaining = 1 - t.t / t.life;
+      ctx.save();
+      ctx.translate(t.x, t.y);
+
+      // life ring
+      ctx.beginPath();
+      ctx.arc(0, 4, 18, -Math.PI / 2, -Math.PI / 2 + TAU * remaining);
+      ctx.strokeStyle = rgba(p.accent, 0.6);
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+
+      if (t.hover || this.armed) {
+        ctx.setLineDash([3, 10]);
+        ctx.beginPath();
+        ctx.arc(0, 0, 560, 0, TAU);
+        ctx.strokeStyle = rgba(p.accentSoft, 0.16);
+        ctx.lineWidth = 1;
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        ctx.font = '500 9px "IBM Plex Mono", monospace';
+        ctx.fillStyle = rgba(p.accentSoft, 0.7);
+        ctx.textAlign = 'center';
+        ctx.fillText('LURE RADIUS 560', 0, -58);
+      }
+      ctx.restore();
+    }
+  }
+
+  _drawHarvesters(ctx) {
+    const p = this.pal;
+    for (const h of this.harvesters) {
+      const size = h.size;
+      const harvesting = h.speed < 6 && h.target;
+      const highlighted =
+        this.highlight.name === h.repo.name && performance.now() < this.highlight.until;
+      const hovered = this.hoverRepo === h.repo;
+
+      if (highlighted) {
+        const pulse = 0.5 + 0.5 * Math.sin(this.time * 4);
+        ctx.beginPath();
+        ctx.arc(h.x, h.y, (52 + pulse * 16) * size, 0, TAU);
+        ctx.strokeStyle = rgba(p.accent, 0.4 + pulse * 0.3);
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(h.x, h.y, 34 * size, 0, TAU);
+        ctx.strokeStyle = rgba(p.accentSoft, 0.18);
+        ctx.lineWidth = 8;
+        ctx.stroke();
+      }
+
+      ctx.save();
+      ctx.translate(h.x, h.y);
+      ctx.rotate(h.heading);
+      ctx.scale(size, size);
+
+      // shadow
+      ctx.save();
+      ctx.translate(5, 7);
+      ctx.fillStyle = rgba(p.shadow, 0.26);
+      roundRect(ctx, -24, -17, 50, 34, 10);
+      ctx.fill();
+      ctx.restore();
+
+      // tracks
+      ctx.fillStyle = rgba(p.shadow, 0.72);
+      roundRect(ctx, -23, -18, 45, 8, 3);
+      ctx.fill();
+      roundRect(ctx, -23, 10, 45, 8, 3);
+      ctx.fill();
+
+      const tread = (h.phase * (h.speed * 0.35 + 6)) % 5;
+      ctx.strokeStyle = rgba(p.duneLight, 0.22);
+      ctx.lineWidth = 0.9;
+      for (let x = -20 + tread; x < 20; x += 5) {
+        ctx.beginPath();
+        ctx.moveTo(x, -17.5);
+        ctx.lineTo(x, -10.5);
+        ctx.moveTo(x, 10.5);
+        ctx.lineTo(x, 17.5);
+        ctx.stroke();
+      }
+
+      // body
+      const body = ctx.createLinearGradient(0, -13, 0, 13);
+      body.addColorStop(0, rgba(mix(p.duneLight, p.duneMid, 0.35)));
+      body.addColorStop(0.55, rgba(mix(p.duneMid, p.duneDark, 0.55)));
+      body.addColorStop(1, rgba(mix(p.duneDark, p.shadow, 0.35)));
+      ctx.fillStyle = body;
+      roundRect(ctx, -20, -12, 41, 24, 7);
+      ctx.fill();
+      ctx.strokeStyle = rgba(p.shadow, 0.5);
+      ctx.lineWidth = 1;
+      ctx.stroke();
+
+      // language livery stripe
+      ctx.fillStyle = h.repo.color;
+      roundRect(ctx, -18, -1.8, 32, 3.6, 1.8);
+      ctx.fill();
+
+      // spice hopper (rear)
+      const hopper = ctx.createLinearGradient(-22, 0, -6, 0);
+      hopper.addColorStop(0, rgba(p.accent, 0.55));
+      hopper.addColorStop(0.5, rgba(p.accentSoft, 0.92));
+      hopper.addColorStop(1, rgba(p.accent, 0.4));
+      ctx.fillStyle = hopper;
+      roundRect(ctx, -22, -9, 11, 18, 4);
+      ctx.fill();
+      ctx.strokeStyle = rgba(p.shadow, 0.45);
+      ctx.stroke();
+
+      const fill = 0.35 + 0.55 * Math.min(1, h.spice + (harvesting ? 0.5 : 0));
+      ctx.fillStyle = rgba(p.accentSoft, 0.95);
+      ctx.fillRect(-20, 7 - 13 * fill, 7, 13 * fill);
+
+      // cab
+      ctx.fillStyle = rgba(mix(p.duneDark, p.shadow, 0.55), 0.95);
+      roundRect(ctx, 9, -8, 10, 16, 3);
+      ctx.fill();
+      ctx.fillStyle = rgba(p.glow, 0.55);
+      ctx.fillRect(11, -5.5, 6, 3);
+
+      // intake drum
+      ctx.save();
+      ctx.translate(23, 0);
+      ctx.rotate(h.drum);
+      ctx.beginPath();
+      ctx.arc(0, 0, 5.6, 0, TAU);
+      ctx.fillStyle = rgba(mix(p.duneMid, p.shadow, 0.5));
+      ctx.fill();
+      ctx.strokeStyle = rgba(p.duneLight, 0.55);
+      ctx.lineWidth = 1;
+      for (let i = 0; i < 5; i += 1) {
+        const a = (i / 5) * TAU;
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(a) * 1.5, Math.sin(a) * 1.5);
+        ctx.lineTo(Math.cos(a) * 5, Math.sin(a) * 5);
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      // beacon
+      const blink = 0.35 + 0.65 * Math.max(0, Math.sin(this.time * 3.2 + h.seed));
+      ctx.beginPath();
+      ctx.arc(-10, -10, 1.5, 0, TAU);
+      ctx.fillStyle = rgba(p.accentSoft, blink);
+      ctx.fill();
+
+      if (harvesting) {
+        ctx.strokeStyle = rgba(p.accentSoft, 0.35);
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.arc(23, 0, 9 + Math.sin(this.time * 8) * 2, 0, TAU);
+        ctx.stroke();
+      }
+
+      ctx.restore();
+
+      // label (not rotated)
+      const label = `${String(h.index + 1).padStart(2, '0')} · ${h.repo.name.toUpperCase()}`;
+      ctx.font = '600 9.5px "IBM Plex Mono", monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      if (h._labelW == null) h._labelW = ctx.measureText(label).width + 16;
+      const width = h._labelW;
+      const ly = h.y - 34 * size;
+      ctx.fillStyle = rgba(p.shadow, hovered || highlighted ? 0.78 : 0.52);
+      roundRect(ctx, h.x - width / 2, ly - 9, width, 18, 4);
+      ctx.fill();
+      ctx.strokeStyle = rgba(h.repo.color, hovered || highlighted ? 0.9 : 0.4);
+      ctx.lineWidth = 1;
+      ctx.stroke();
+
+      ctx.fillStyle = rgba(p.ink, 0.95);
+      ctx.fillText(label, h.x, ly + 0.5);
+
+      // little stem
+      ctx.strokeStyle = rgba(p.shadow, 0.35);
+      ctx.beginPath();
+      ctx.moveTo(h.x, ly + 9);
+      ctx.lineTo(h.x, h.y - 17 * size);
+      ctx.stroke();
+    }
+  }
+
+  _drawWorms(ctx) {
+    const p = this.pal;
+    const n = this.worms.length;
+    if (!n) return;
+
+    // shared styles: set once per pass instead of once per ring
+    const shadowStyle = rgba(p.shadow, 0.2);
+    const bodyStyle = rgba(p.duneMid, 0.9);
+    const lightStyle = rgba(p.duneLight, 0.17);
+    const edgeStyle = rgba(p.shadow, 0.14);
+
+    for (const w of this.worms) {
+      const hist = w.history;
+      const len = hist.length;
+      if (len < 3) continue;
+      const mawK = 1 + w.maw * 0.18;
+
+      // soft under-shadow, tail -> head (ellipse rotation avoids save/rotate/restore)
+      ctx.fillStyle = shadowStyle;
+      for (let i = len - 1; i >= 2; i -= 1) {
+        const pt = hist[i];
+        const nxt = hist[i - 1];
+        const taper = 1 - (i / len) * 0.86;
+        const r = w.radius * taper * mawK;
+        const angle = Math.atan2(nxt.y - pt.y, nxt.x - pt.x);
+        ctx.beginPath();
+        ctx.ellipse(pt.x + 3, pt.y + 4, r * 1.9, r * 0.95, angle, 0, TAU);
+        ctx.fill();
+      }
+
+      // body rings, tail -> head
+      ctx.fillStyle = bodyStyle;
+      for (let i = len - 1; i >= 0; i -= 1) {
+        const pt = hist[i];
+        const nxt = hist[i > 0 ? i - 1 : 0];
+        const taper = 1 - (i / len) * 0.86;
+        const r = w.radius * taper * mawK;
+        const angle = Math.atan2(nxt.y - pt.y, nxt.x - pt.x);
+        ctx.beginPath();
+        ctx.ellipse(pt.x, pt.y, r * 1.95, r * 1.06, angle, 0, TAU);
+        ctx.fill();
+      }
+
+      // sunlit ridge along the back
+      ctx.fillStyle = lightStyle;
+      for (let i = len - 1; i >= 0; i -= 1) {
+        const pt = hist[i];
+        const nxt = hist[i > 0 ? i - 1 : 0];
+        const taper = 1 - (i / len) * 0.86;
+        const r = w.radius * taper * mawK;
+        const angle = Math.atan2(nxt.y - pt.y, nxt.x - pt.x);
+        ctx.beginPath();
+        ctx.ellipse(pt.x - 1.5, pt.y - 2.2, r * 1.45, r * 0.52, angle, 0, TAU);
+        ctx.fill();
+      }
+
+      // segment creases every other ring
+      ctx.strokeStyle = edgeStyle;
+      ctx.lineWidth = 0.8;
+      for (let i = len - 1; i >= 0; i -= 2) {
+        const pt = hist[i];
+        const nxt = hist[i > 0 ? i - 1 : 0];
+        const taper = 1 - (i / len) * 0.86;
+        const r = w.radius * taper * mawK;
+        const angle = Math.atan2(nxt.y - pt.y, nxt.x - pt.x);
+        ctx.beginPath();
+        ctx.ellipse(pt.x, pt.y, r * 1.95, r * 1.06, angle, 0, TAU);
+        ctx.stroke();
+      }
+
+      const head = w.history[0];
+      const neck = w.history[Math.min(3, w.history.length - 1)];
+      const angle = Math.atan2(head.y - neck.y, head.x - neck.x);
+
+      // lure line
+      if (w.state === 'lure' && w.lure && this.thumpers.includes(w.lure)) {
+        ctx.setLineDash([2, 9]);
+        ctx.beginPath();
+        ctx.moveTo(head.x, head.y);
+        ctx.lineTo(w.lure.x, w.lure.y);
+        ctx.strokeStyle = rgba(p.accent, 0.18);
+        ctx.lineWidth = 1;
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+
+      // maw
+      if (w.maw > 0.02) {
+        const open = Math.max(0, Math.min(1, w.maw));
+        const r = 26 * open;
+        ctx.save();
+        ctx.translate(head.x, head.y);
+        ctx.rotate(angle);
+
+        // raised sand rim
+        const rim = ctx.createRadialGradient(0, 0, r * 0.3, 0, 0, r * 1.8);
+        rim.addColorStop(0, rgba(p.duneLight, 0.65));
+        rim.addColorStop(0.6, rgba(p.duneMid, 0.8));
+        rim.addColorStop(1, rgba(p.duneMid, 0));
+        ctx.fillStyle = rim;
+        ctx.beginPath();
+        ctx.arc(0, 0, r * 1.8, 0, TAU);
+        ctx.fill();
+
+        // throat
+        const throat = ctx.createRadialGradient(0, 0, 0, 0, 0, r);
+        throat.addColorStop(0, 'rgba(8,3,1,0.98)');
+        throat.addColorStop(0.55, 'rgba(30,11,3,0.96)');
+        throat.addColorStop(1, rgba(p.accent, 0.35));
+        ctx.fillStyle = throat;
+        ctx.beginPath();
+        ctx.arc(0, 0, r, 0, TAU);
+        ctx.fill();
+
+        // teeth
+        ctx.rotate(this.time * 0.5);
+        ctx.fillStyle = rgba(p.duneLight, 0.92);
+        for (let i = 0; i < 16; i += 1) {
+          const a = (i / 16) * TAU;
+          const inner = r * (0.52 + 0.08 * Math.sin(this.time * 3 + i));
+          ctx.beginPath();
+          ctx.moveTo(Math.cos(a - 0.09) * r * 1.02, Math.sin(a - 0.09) * r * 1.02);
+          ctx.lineTo(Math.cos(a + 0.09) * r * 1.02, Math.sin(a + 0.09) * r * 1.02);
+          ctx.lineTo(Math.cos(a) * inner, Math.sin(a) * inner);
+          ctx.closePath();
+          ctx.fill();
+        }
+
+        // inner glow
+        ctx.beginPath();
+        ctx.arc(0, 0, r * 0.34, 0, TAU);
+        ctx.fillStyle = rgba(p.accent, 0.38 + 0.2 * Math.sin(this.time * 6));
+        ctx.fill();
+
+        ctx.restore();
+      }
+    }
+  }
+
+  _drawThumpers(ctx) {
+    const p = this.pal;
+    for (const t of this.thumpers) {
+      const bob = Math.sin(t.phase * TAU) * 2.4;
+      ctx.save();
+      ctx.translate(t.x, t.y);
+
+      // shadow
+      ctx.fillStyle = rgba(p.shadow, 0.28);
+      ctx.beginPath();
+      ctx.ellipse(6, 9, 20, 8, 0, 0, TAU);
+      ctx.fill();
+
+      // base plate
+      ctx.beginPath();
+      ctx.ellipse(0, 3, 15, 6.5, 0, 0, TAU);
+      ctx.fillStyle = rgba(mix(p.duneDark, p.shadow, 0.45));
+      ctx.fill();
+      ctx.strokeStyle = rgba(p.accentSoft, 0.6);
+      ctx.lineWidth = 1;
+      ctx.stroke();
+
+      // bolts
+      ctx.fillStyle = rgba(p.duneLight, 0.5);
+      for (let i = 0; i < 6; i += 1) {
+        const a = (i / 6) * TAU;
+        ctx.fillRect(Math.cos(a) * 11 - 0.7, 3 + Math.sin(a) * 4.6 - 0.7, 1.4, 1.4);
+      }
+
+      // pole + shadow
+      ctx.strokeStyle = rgba(p.shadow, 0.35);
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(5, 3);
+      ctx.lineTo(8, -31 + bob);
+      ctx.stroke();
+
+      ctx.strokeStyle = rgba(mix(p.duneDark, p.shadow, 0.7));
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.moveTo(0, 2);
+      ctx.lineTo(0, -31 + bob);
+      ctx.stroke();
+
+      ctx.strokeStyle = rgba(p.duneLight, 0.4);
+      ctx.lineWidth = 0.8;
+      ctx.beginPath();
+      ctx.moveTo(-0.8, 0);
+      ctx.lineTo(-0.8, -30 + bob);
+      ctx.stroke();
+
+      // hammer head
+      const hy = -38 + bob;
+      ctx.fillStyle = rgba(mix(p.duneDark, p.shadow, 0.5));
+      roundRect(ctx, -8, hy, 16, 10, 3);
+      ctx.fill();
+      ctx.strokeStyle = rgba(p.accentSoft, 0.7);
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      ctx.fillStyle = rgba(p.accent, 0.85);
+      ctx.fillRect(-6, hy + 2, 12, 1.6);
+      ctx.fillStyle = rgba(p.duneLight, 0.5);
+      ctx.fillRect(-5, hy + 6, 10, 1);
+
+      // antenna pulse light
+      const pulse = 0.4 + 0.6 * Math.max(0, Math.sin(t.phase * TAU));
+      ctx.beginPath();
+      ctx.arc(0, hy - 4, 2, 0, TAU);
+      ctx.fillStyle = rgba(p.accentSoft, pulse);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(0, hy - 4, 5 + pulse * 3, 0, TAU);
+      ctx.strokeStyle = rgba(p.accent, 0.18 * pulse);
+      ctx.lineWidth = 1;
+      ctx.stroke();
+
+      // label
+      ctx.font = '500 8.5px "IBM Plex Mono", monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      const label = `THUMPER ${String(t.id).padStart(2, '0')}`;
+      const wdt = ctx.measureText(label).width + 12;
+      ctx.fillStyle = rgba(p.shadow, 0.55);
+      roundRect(ctx, -wdt / 2, 16, wdt, 15, 3);
+      ctx.fill();
+      ctx.fillStyle = rgba(p.accentSoft, 0.9);
+      ctx.fillText(label, 0, 24);
+
+      ctx.restore();
+    }
+  }
+
+  _drawParticles(ctx) {
+    const p = this.pal;
+    ctx.save();
+    for (const particle of this.particles) {
+      const alpha = Math.max(0, particle.life / particle.maxLife);
+      if (particle.glow) {
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.fillStyle = rgba(particle.color, alpha * 0.7);
+        ctx.beginPath();
+        ctx.arc(particle.x, particle.y, particle.size * 1.3, 0, TAU);
+        ctx.fill();
+      } else {
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.fillStyle = rgba(particle.color, alpha * 0.75);
+        ctx.fillRect(particle.x, particle.y, particle.size, particle.size);
+      }
+    }
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.restore();
+  }
+
+  _drawRipples(ctx) {
+    for (const r of this.ripples) {
+      if (r.life <= 0) continue;
+      ctx.beginPath();
+      ctx.arc(r.x, r.y, Math.max(0.1, r.r), 0, TAU);
+      ctx.strokeStyle = rgba(r.color, r.life * 0.72);
+      ctx.lineWidth = r.width;
+      ctx.stroke();
+    }
+  }
+
+  _drawPointerWake(ctx) {
+    const p = this.pointer;
+    if (!p.inside || p.speed < 2.5) return;
+    const pal = this.pal;
+    const k = clamp(p.speed / 26, 0, 1);
+    const px = p.x;
+    const py = p.y;
+
+    ctx.save();
+    ctx.lineCap = 'round';
+
+    // curved gust arcs spiralling around the moving cursor
+    for (let i = 0; i < 3; i += 1) {
+      const r = 30 + i * 24 + Math.sin(this.time * 6 + i) * 3;
+      const start = this.time * (2.2 + i * 0.8) + i * 2.1;
+      ctx.beginPath();
+      ctx.arc(px, py, r, start, start + 1.1 + k * 1.5);
+      ctx.strokeStyle = rgba(i === 0 ? pal.duneLight : pal.glow, k * (0.42 - i * 0.11));
+      ctx.lineWidth = i === 0 ? 1.8 : 1.1;
+      ctx.stroke();
+    }
+
+    // grains lifted into the cursor's orbit
+    for (let i = 0; i < 12; i += 1) {
+      const ang = this.time * 3.4 + i * 0.63 + i * i * 0.17;
+      const rr = 20 + (i % 6) * 14 + Math.sin(this.time * 9 + i) * 4;
+      const a = k * (0.82 - i * 0.055);
+      if (a <= 0.02) continue;
+      const gx = px + Math.cos(ang) * rr;
+      const gy = py + Math.sin(ang) * rr * 0.78;
+      ctx.fillStyle = rgba(i % 3 === 0 ? pal.glow : pal.duneLight, a);
+      const s = 1.4 + (i % 3) * 0.6;
+      ctx.fillRect(gx - s / 2, gy - s / 2, s, s);
+    }
+
+    ctx.restore();
+  }
+
+  _drawArmedGhost(ctx) {
+    if (!this.armed || !this.pointer.inside) return;
+    const p = this.pal;
+    const x = this.pointer.x;
+    const y = this.pointer.y;
+
+    ctx.save();
+    ctx.setLineDash([4, 12]);
+    ctx.beginPath();
+    ctx.arc(x, y, 560, 0, TAU);
+    ctx.strokeStyle = rgba(p.accent, 0.18);
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    ctx.beginPath();
+    ctx.arc(x, y, 26 + Math.sin(this.time * 4) * 3, 0, TAU);
+    ctx.strokeStyle = rgba(p.accentSoft, 0.8);
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.moveTo(x - 38, y);
+    ctx.lineTo(x - 12, y);
+    ctx.moveTo(x + 12, y);
+    ctx.lineTo(x + 38, y);
+    ctx.moveTo(x, y - 38);
+    ctx.lineTo(x, y - 12);
+    ctx.moveTo(x, y + 12);
+    ctx.lineTo(x, y + 38);
+    ctx.strokeStyle = rgba(p.accentSoft, 0.55);
+    ctx.stroke();
+
+    ctx.font = '600 9px "IBM Plex Mono", monospace';
+    ctx.fillStyle = rgba(p.accentSoft, 0.9);
+    ctx.textAlign = 'center';
+    ctx.fillText('PLANT THUMPER', x, y + 50);
+    ctx.restore();
+  }
+
+  /* ------------------------------------------------------------
+     loop
+     ------------------------------------------------------------ */
+
+  _frame = (now) => {
+    if (!this.running) return;
+    const dt = Math.min(0.05, (now - this.last) / 1000 || 0.016);
+    this.last = now;
+    this.time += dt;
+
+    this._updateTheme(dt);
+    this._updateGrains(dt);
+    this._updateParticles(dt);
+    this._updateRipples(dt);
+    this._updateSpice(dt);
+    this._updateHarvesters(dt);
+    this._updateWorms(dt);
+    this._updateThumpers(dt);
+    this._updateCamera(dt);
+    this._draw();
+    this._emitStats();
+
+    this._raf = requestAnimationFrame(this._frame);
+  };
+}
