@@ -334,8 +334,15 @@ function gust() {
 
 function locate(name) {
   if (!name || !engine) return;
-  const repo = (engine.repos || []).find((item) => item.name === name);
+  let repo = (engine.repos || []).find((item) => item.name === name);
+  if (!repo && harvest) repo = harvest.findRepo(name);
   if (!repo) return;
+  // Repos outside the random hero cast join the dunes on demand.
+  if (!engine.repos.some((item) => item.name === name)) {
+    const home = harvest && harvest.getHomeRepos ? harvest.getHomeRepos() : null;
+    if (home && !home.includes(repo)) home.push(repo);
+    if (typeof engine.addHarvester === 'function') engine.addHarvester(repo);
+  }
   window.scrollTo({ top: 0, behavior: SMOOTH });
   engine.setHighlight(name, 6500);
   sfx('tick');

@@ -1,41 +1,89 @@
 import { CONFIG, LANGUAGE_COLORS, FALLBACK_REPOS } from './config.js';
 
 const cacheKey = (user) => `arrakis:repos:${user.toLowerCase()}`;
+const PLAY_HINT = /\b(game|games|play|playable|arcade|puzzle|platformer|fable|drift|quiz|trainer|runner|arcade-game)\b/i;
 
 export function languageColor(language) {
   return LANGUAGE_COLORS[language] || LANGUAGE_COLORS.default;
 }
 
+function validHomepage(value) {
+  const raw = typeof value === 'string' ? value.trim() : '';
+  if (!raw) return '';
+  if (/^https?:\/\//i.test(raw)) return raw;
+  if (/^[\w.-]+\.[a-z]{2,}(?::\d+)?(?:\/.*)?$/i.test(raw)) return `https://${raw}`;
+  return '';
+}
+
+/* Resolve the live / playable site for a repository:
+   explicit homepage → GitHub Pages URL (project page or <user>.github.io root). */
+export function liveUrlFor(repo, fallbackUser = CONFIG.githubUsername) {
+  const home = validHomepage(repo.homepage);
+  if (home) return home;
+  if (repo.hasPages || repo.has_pages) {
+    const rawOwner = repo.owner;
+    const owner =
+      (typeof rawOwner === 'string' ? rawOwner : rawOwner && rawOwner.login) ||
+      fallbackUser ||
+      CONFIG.githubUsername;
+    const user = String(owner).toLowerCase();
+    const slug = String(repo.name || '');
+    if (!slug) return '';
+    if (slug.toLowerCase() === `${user}.github.io`) return `https://${user}.github.io/`;
+    return `https://${user}.github.io/${encodeURIComponent(slug)}/`;
+  }
+  return '';
+}
+
+function liveKindFor(repo) {
+  const hay = [repo.name, repo.description, ...(Array.isArray(repo.topics) ? repo.topics : [])]
+    .filter(Boolean)
+    .join(' ');
+  return PLAY_HINT.test(hay) ? 'play' : 'open';
+}
+
 function decorate(repo) {
+  const liveUrl = liveUrlFor(repo);
+  const liveKind = liveUrl ? liveKindFor(repo) : '';
   return {
     ...repo,
+    homepage: repo.homepage || '',
+    hasPages: Boolean(repo.hasPages),
+    liveUrl,
+    liveKind,
+    liveLabel: liveKind === 'play' ? 'Play' : liveKind === 'open' ? 'Open' : '',
     color: languageColor(repo.language),
     updatedLabel: repo.updated ? relativeTime(repo.updated) : 'UNKNOWN',
   };
 }
 
-export function normalizeRepos(raw, limit = CONFIG.maxHarvesters) {
-  return raw
-    .filter((repo) => repo && !repo.fork && !repo.archived)
-    .sort((a, b) => new Date(b.pushed_at || b.updated_at) - new Date(a.pushed_at || a.updated_at))
-    .slice(0, limit)
-    .map((repo) =>
-      decorate({
-        name: repo.name,
-        description: repo.description || 'Undocumented manifest. The desert keeps its secrets.',
-        language: repo.language || 'Unknown',
-        stars: repo.stargazers_count || 0,
-        forks: repo.forks_count || 0,
-        size: repo.size || 0,
-        updated: repo.pushed_at || repo.updated_at,
-        url: repo.html_url,
-        topics: Array.isArray(repo.topics) ? repo.topics.slice(0, 6) : [],
-      })
-    );
+export function normalizeRepos(raw, limit = Infinity) {
+  if (!Array.isArray(raw)) return [];
+  const filtered = raw
+    .filter((repo) => repo && repo.name && !repo.fork && !repo.archived)
+    .sort((a, b) => new Date(b.pushed_at || b.updated_at) - new Date(a.pushed_at || a.updated_at));
+  const bounded = Number.isFinite(limit) && limit > 0 ? filtered.slice(0, limit) : filtered;
+
+  return bounded.map((repo) =>
+    decorate({
+      name: repo.name,
+      description: repo.description || 'Undocumented manifest. The desert keeps its secrets.',
+      language: repo.language || 'Unknown',
+      stars: repo.stargazers_count || 0,
+      forks: repo.forks_count || 0,
+      size: repo.size || 0,
+      updated: repo.pushed_at || repo.updated_at,
+      url: repo.html_url || `https://github.com/${(repo.owner && repo.owner.login) || CONFIG.githubUsername}/${repo.name}`,
+      homepage: repo.homepage || '',
+      hasPages: Boolean(repo.has_pages),
+      owner: (repo.owner && repo.owner.login) || '',
+      topics: Array.isArray(repo.topics) ? repo.topics.slice(0, 6) : [],
+    })
+  );
 }
 
-export function getFallbackRepos(limit = CONFIG.maxHarvesters) {
-  return FALLBACK_REPOS.slice(0, limit).map((repo) =>
+export function getFallbackRepos(limit = Infinity) {
+  return FALLBACK_REPOS.slice(0, Number.isFinite(limit) && limit > 0 ? limit : FALLBACK_REPOS.length).map((repo) =>
     decorate({
       ...repo,
       topics: repo.topics || [],
@@ -92,7 +140,8 @@ export function clearRepoCache(username) {
 }
 
 /**
- * Fetch public repositories. Returns { repos, source, fetchedAt }.
+ * Fetch every public repository (paged, 100 per page up to CONFIG.maxRepoPages).
+ * Returns { repos, source, fetchedAt }.
  * source: 'live' | 'cache' | 'archive'
  */
 export async function fetchRepos(username, { force = false } = {}) {
@@ -114,33 +163,58 @@ export async function fetchRepos(username, { force = false } = {}) {
   }
 
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 12000);
+  const timeout = setTimeout(() => controller.abort(), 16000);
+  const maxPages = Math.max(1, Math.min(10, Number(CONFIG.maxRepoPages) || 5));
+  const perPage = 100;
 
   try {
-    const res = await fetch(
-      `https://api.github.com/users/${encodeURIComponent(clean)}/repos?per_page=100&sort=updated`,
-      {
-        signal: controller.signal,
-        headers: { Accept: 'application/vnd.github+json' },
+    const raw = [];
+    for (let page = 1; page <= maxPages; page += 1) {
+      let res;
+      try {
+        res = await fetch(
+          `https://api.github.com/users/${encodeURIComponent(clean)}/repos?per_page=${perPage}&sort=updated&page=${page}`,
+          {
+            signal: controller.signal,
+            headers: { Accept: 'application/vnd.github+json' },
+          }
+        );
+      } catch (error) {
+        if (page > 1 && raw.length) break; // keep earlier pages if a later one drops
+        throw error;
       }
-    );
 
-    if (!res.ok) {
-      if (res.status === 404) throw new Error(`No GitHub outpost found for @${clean}.`);
-      if (res.status === 403 || res.status === 429) {
-        throw new Error('GitHub rate limit reached. The archive will serve for now.');
+      if (!res.ok) {
+        if (page > 1 && raw.length) break;
+        if (res.status === 404) throw new Error(`No GitHub outpost found for @${clean}.`);
+        if (res.status === 403 || res.status === 429) {
+          throw new Error('GitHub rate limit reached. The archive will serve for now.');
+        }
+        throw new Error(`GitHub answered ${res.status}. Using the archive.`);
       }
-      throw new Error(`GitHub answered ${res.status}. Using the archive.`);
+
+      const batch = await res.json();
+      if (!Array.isArray(batch)) {
+        if (page > 1 && raw.length) break;
+        throw new Error('GitHub returned an unexpected answer. Using the archive.');
+      }
+      raw.push(...batch);
+      if (batch.length < perPage) break;
     }
 
-    const raw = await res.json();
-    const repos = normalizeRepos(raw);
+    const seen = new Set();
+    const unique = raw.filter((repo) => {
+      if (!repo || !repo.name || seen.has(repo.name)) return false;
+      seen.add(repo.name);
+      return true;
+    });
+    const repos = normalizeRepos(unique);
 
     if (!repos.length) {
       throw new Error('No public repositories found — only sand and silence.');
     }
 
-    writeCache(clean, raw);
+    writeCache(clean, unique);
     return { repos, source: 'live', fetchedAt: Date.now(), username: clean };
   } catch (error) {
     if (error.name === 'AbortError') {

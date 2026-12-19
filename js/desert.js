@@ -147,6 +147,21 @@ export class DesertEngine {
     this.ambientDust = 0;
     this.statsTimer = 0;
     this.tooltipCooldown = 0;
+    this.quality = 0; // 0 = full, 1 = trimmed, 2 = light (auto-tuned from frame rate)
+    this._perfFrames = 0;
+    this._perfTime = 0;
+    this._perfGrace = 2;
+    this._hiddenAccum = 0;
+    this._gradKey = '';
+    this._skyKey = '';
+    this._glowSprite = null;
+    this._glowPal = null;
+    if (!this._grainBuckets) {
+      this._grainBuckets = [[], [], [], []];
+      this._grainsHotLow = [];
+      this._grainsHotHigh = [];
+      this._grainsSparks = [];
+    }
 
     this._onResize = this._debounce(() => this.resize(), 180);
     this._onVisibility = () => {
@@ -271,7 +286,8 @@ export class DesertEngine {
     this.w = window.innerWidth;
     this.h = window.innerHeight;
     const mobile = this.w < 760;
-    this.dpr = Math.min(window.devicePixelRatio || 1, mobile ? 1.4 : 1.6);
+    const caps = mobile ? [1.4, 1.2, 1.0] : [1.6, 1.3, 1.0];
+    this.dpr = Math.min(window.devicePixelRatio || 1, caps[this.quality] || 1);
     this.canvas.width = Math.floor(this.w * this.dpr);
     this.canvas.height = Math.floor(this.h * this.dpr);
     this.canvas.style.width = `${this.w}px`;
@@ -303,7 +319,7 @@ export class DesertEngine {
   }
 
   _buildDunes() {
-    const count = Math.ceil(this.h / 26) + 10;
+    const count = Math.ceil(this.h / 32) + 8;
     this.dunes = Array.from({ length: count }, (_, i) => ({
       y: (i / count) * (this.h + 80) - 40 + rand(-14, 14),
       amp: rand(7, 24),
@@ -319,8 +335,12 @@ export class DesertEngine {
 
   _seedGrains() {
     const mobile = this.w < 760;
-    const base = REDUCED ? 800 : mobile ? 1300 : 2700;
-    const count = Math.floor(base * Math.min(1.4, (this.w * this.h) / (1440 * 900)) + 300);
+    const base = REDUCED ? 700 : mobile ? 1100 : 2300;
+    const qf = [1, 0.74, 0.52][this.quality] || 1;
+    const count = Math.max(
+      300,
+      Math.floor(base * qf * Math.min(1.25, (this.w * this.h) / (1440 * 900)) + 220 * qf)
+    );
     this.grains = Array.from({ length: count }, () => ({
       x: rand(0, this.w),
       y: rand(0, this.h),
@@ -418,33 +438,52 @@ export class DesertEngine {
      public controls
      ------------------------------------------------------------ */
 
-  setRepos(repos) {
-    this.repos = repos;
-    const old = new Map(this.harvesters.map((h) => [h.repo.name, h]));
+  _makeHarvester(repo, i, prev) {
+    const size = clamp(0.84 + Math.log10(1 + (repo.size || 0)) / 5.4, 0.84, 1.28);
     const startX = this.w < 760 ? this.w * 0.25 : this.w * 0.4;
+    return {
+      repo,
+      index: i,
+      x: prev ? prev.x : rand(startX, this.w * 0.94),
+      y: prev ? prev.y : rand(this.h * 0.16, this.h * 0.9),
+      heading: prev ? prev.heading : rand(0, TAU),
+      speed: 0,
+      size,
+      phase: rand(0, TAU),
+      seed: rand(0, 100),
+      target: null,
+      harvestT: 0,
+      panic: 0,
+      drum: rand(0, TAU),
+      spice: 0,
+      history: [],
+      pingT: rand(0, 2),
+    };
+  }
 
-    this.harvesters = repos.map((repo, i) => {
-      const prev = old.get(repo.name);
-      const size = clamp(0.84 + Math.log10(1 + (repo.size || 0)) / 5.4, 0.84, 1.28);
-      return {
-        repo,
-        index: i,
-        x: prev ? prev.x : rand(startX, this.w * 0.94),
-        y: prev ? prev.y : rand(this.h * 0.16, this.h * 0.9),
-        heading: prev ? prev.heading : rand(0, TAU),
-        speed: 0,
-        size,
-        phase: rand(0, TAU),
-        seed: rand(0, 100),
-        target: null,
-        harvestT: 0,
-        panic: 0,
-        drum: rand(0, TAU),
-        spice: 0,
-        history: [],
-        pingT: rand(0, 2),
-      };
-    });
+  setRepos(repos) {
+    this.repos = repos.slice();
+    const old = new Map(this.harvesters.map((h) => [h.repo.name, h]));
+    this.harvesters = this.repos.map((repo, i) => this._makeHarvester(repo, i, old.get(repo.name)));
+  }
+
+  /* Bring a repository that wasn't in the random hero cast onto the dunes. */
+  addHarvester(repo) {
+    if (!repo || !repo.name) return null;
+    const existing = this.harvesters.find((h) => h.repo.name === repo.name);
+    if (existing) return existing;
+    const index = this.harvesters.length;
+    const h = this._makeHarvester(repo, index, null);
+    // Arrive somewhere visible, away from the edges.
+    h.x = rand(this.w * 0.28, this.w * 0.76);
+    h.y = rand(this.h * 0.24, this.h * 0.7);
+    h.heading = rand(0, TAU);
+    this.repos.push(repo);
+    this.harvesters.push(h);
+    this._burst(h.x, h.y, 18, [this.pal.duneLight, this.pal.accentSoft], 70);
+    this._ring(h.x, h.y, 90, this.pal.accent, 1.2);
+    this._emitStats(true);
+    return h;
   }
 
   setTheme(theme) {
@@ -751,6 +790,7 @@ export class DesertEngine {
     const aura = 190;
     const aura2 = aura * aura;
     const damp = Math.pow(0.14, dt);
+    const hotDamp = Math.pow(0.16, dt);
     const w = this.w;
     const h = this.h;
 
@@ -770,7 +810,7 @@ export class DesertEngine {
         }
       }
 
-      g.hot *= Math.pow(0.16, dt);
+      g.hot *= hotDamp;
 
       const sp2 = g.vx * g.vx + g.vy * g.vy;
       if (sp2 > 250000) {
@@ -1266,24 +1306,30 @@ export class DesertEngine {
     const w = this.w;
     const h = this.h;
 
-    // night stars
+    // night stars (one fillStyle, twinkle via size so no per-star style churn)
     if (this.nightT > 0.03) {
+      ctx.fillStyle = rgba(p.moon, this.nightT * 0.55);
       for (const s of this.stars) {
         const tw = 0.55 + 0.45 * Math.sin(this.time * 1.3 + s.phase);
-        ctx.fillStyle = rgba(p.moon, this.nightT * s.bright * tw * 0.55);
-        ctx.fillRect(s.x * w, s.y * h, s.r, s.r);
+        const r = s.r * (0.6 + 0.6 * tw * s.bright);
+        ctx.fillRect(s.x * w, s.y * h, r, r);
       }
     }
 
     const cx = w * 0.79;
     const cy = h * 0.17;
     const dayGlow = 1 - this.nightT;
+    const skyKey = w + 'x' + h + ':' + Math.round(this.nightT * 80);
 
     if (dayGlow > 0.01) {
-      const sun = ctx.createRadialGradient(cx, cy, 0, cx, cy, Math.max(w, h) * 0.42);
-      sun.addColorStop(0, rgba(p.haze, 0.62 * dayGlow));
-      sun.addColorStop(0.25, rgba(p.haze, 0.22 * dayGlow));
-      sun.addColorStop(1, rgba(p.haze, 0));
+      let sun = this._sunGrad;
+      if (!sun || this._skyKey !== skyKey) {
+        sun = ctx.createRadialGradient(cx, cy, 0, cx, cy, Math.max(w, h) * 0.42);
+        sun.addColorStop(0, rgba(p.haze, 0.62 * dayGlow));
+        sun.addColorStop(0.25, rgba(p.haze, 0.22 * dayGlow));
+        sun.addColorStop(1, rgba(p.haze, 0));
+        this._sunGrad = sun;
+      }
       ctx.fillStyle = sun;
       ctx.fillRect(0, 0, w, h);
 
@@ -1294,10 +1340,14 @@ export class DesertEngine {
     }
 
     if (this.nightT > 0.01) {
-      const moonGlow = ctx.createRadialGradient(cx, cy, 0, cx, cy, Math.max(w, h) * 0.5);
-      moonGlow.addColorStop(0, rgba(p.moon, 0.3 * this.nightT));
-      moonGlow.addColorStop(0.3, rgba(p.haze, 0.12 * this.nightT));
-      moonGlow.addColorStop(1, rgba(p.haze, 0));
+      let moonGlow = this._moonGrad;
+      if (!moonGlow || this._skyKey !== skyKey) {
+        moonGlow = ctx.createRadialGradient(cx, cy, 0, cx, cy, Math.max(w, h) * 0.5);
+        moonGlow.addColorStop(0, rgba(p.moon, 0.3 * this.nightT));
+        moonGlow.addColorStop(0.3, rgba(p.haze, 0.12 * this.nightT));
+        moonGlow.addColorStop(1, rgba(p.haze, 0));
+        this._moonGrad = moonGlow;
+      }
       ctx.fillStyle = moonGlow;
       ctx.fillRect(0, 0, w, h);
 
@@ -1312,6 +1362,7 @@ export class DesertEngine {
       ctx.fillStyle = rgba(p.moon, 0.42 * this.nightT);
       ctx.fill();
     }
+    this._skyKey = skyKey;
   }
 
   _drawDunes(ctx) {
@@ -1321,7 +1372,7 @@ export class DesertEngine {
 
     for (const d of this.dunes) {
       ctx.beginPath();
-      for (let x = -20; x <= w + 20; x += 22) {
+      for (let x = -20; x <= w + 20; x += 28) {
         const y =
           d.y +
           Math.sin(x * d.freq + d.phase + t * d.drift) * d.amp +
@@ -1344,39 +1395,48 @@ export class DesertEngine {
 
   _drawGrains(ctx) {
     const p = this.pal;
-    const buckets = [[], [], [], []];
-    const hotLow = [];
-    const hotHigh = [];
-    for (const g of this.grains) {
+    const buckets = this._grainBuckets;
+    const hotLow = this._grainsHotLow;
+    const hotHigh = this._grainsHotHigh;
+    const sparks = this._grainsSparks;
+    for (let i = 0; i < 4; i += 1) buckets[i].length = 0;
+    hotLow.length = 0;
+    hotHigh.length = 0;
+    sparks.length = 0;
+
+    const grains = this.grains;
+    for (let i = 0; i < grains.length; i += 1) {
+      const g = grains[i];
       if (g.hot > 0.05) {
         // grains kicked up by the pointer (or a worm) glow and grow slightly
         if (g.hot > 0.45) hotHigh.push(g);
         else hotLow.push(g);
       } else {
         buckets[g.shade].push(g);
+        if (g.spark) sparks.push(g);
       }
     }
 
     // cold grains, batched by shade (4 fillStyle changes total)
-    for (let i = 0; i < buckets.length; i += 1) {
+    for (let i = 0; i < 4; i += 1) {
       const bucket = buckets[i];
       if (!bucket.length) continue;
       ctx.fillStyle = rgba(p.grain[i], i === 0 ? 0.85 : 0.6);
-      for (const g of bucket) {
-        if (g.spark) {
-          ctx.fillStyle = rgba(p.glow, 0.6);
-          ctx.fillRect(g.x, g.y, 2, 2);
-          ctx.fillStyle = rgba(p.grain[i], 0.6);
-        } else {
-          ctx.fillRect(g.x, g.y, g.size, g.size);
-        }
+      for (let j = 0; j < bucket.length; j += 1) {
+        const g = bucket[j];
+        if (!g.spark) ctx.fillRect(g.x, g.y, g.size, g.size);
       }
+    }
+    if (sparks.length) {
+      ctx.fillStyle = rgba(p.glow, 0.62);
+      for (let j = 0; j < sparks.length; j += 1) ctx.fillRect(sparks[j].x, sparks[j].y, 2, 2);
     }
 
     // warm grains: 2 batches instead of one style switch per grain
     if (hotLow.length) {
       ctx.fillStyle = rgba(p.duneLight, 0.66);
-      for (const g of hotLow) {
+      for (let j = 0; j < hotLow.length; j += 1) {
+        const g = hotLow[j];
         const s = g.size + g.hot * 1.5;
         const o = g.hot * 1.5;
         ctx.fillRect(g.x - o, g.y - o, s, s);
@@ -1384,7 +1444,8 @@ export class DesertEngine {
     }
     if (hotHigh.length) {
       ctx.fillStyle = rgba(p.glow, 0.92);
-      for (const g of hotHigh) {
+      for (let j = 0; j < hotHigh.length; j += 1) {
+        const g = hotHigh[j];
         const s = g.size + g.hot * 1.9;
         const o = g.hot * 1.9;
         ctx.fillRect(g.x - o, g.y - o, s, s);
@@ -1392,31 +1453,63 @@ export class DesertEngine {
     }
   }
 
+  _spiceGlow() {
+    const p = this.pal;
+    if (this._glowSprite && this._glowPal === p) return this._glowSprite;
+    const sprite = document.createElement('canvas');
+    sprite.width = 128;
+    sprite.height = 128;
+    const sctx = sprite.getContext('2d');
+    const g = sctx.createRadialGradient(64, 64, 0, 64, 64, 64);
+    g.addColorStop(0, rgba(p.accent, 0.5));
+    g.addColorStop(0.5, rgba(p.accent, 0.22));
+    g.addColorStop(1, rgba(p.accent, 0));
+    sctx.fillStyle = g;
+    sctx.fillRect(0, 0, 128, 128);
+    this._glowSprite = sprite;
+    this._glowPal = p;
+    return sprite;
+  }
+
   _drawSpice(ctx) {
     const p = this.pal;
+    const sprite = this._spiceGlow();
+    const t = this.time;
     for (const s of this.spicePatches) {
       if (s.amount <= 0.01) continue;
-      const pulse = 0.72 + 0.28 * Math.sin(this.time * 1.7 + s.phase);
+      const pulse = 0.72 + 0.28 * Math.sin(t * 1.7 + s.phase);
       const a = s.amount * pulse;
 
-      const glow = ctx.createRadialGradient(s.x, s.y, 0, s.x, s.y, s.r * 1.7);
-      glow.addColorStop(0, rgba(p.accent, 0.2 * a));
-      glow.addColorStop(0.5, rgba(p.accent, 0.09 * a));
-      glow.addColorStop(1, rgba(p.accent, 0));
-      ctx.fillStyle = glow;
-      ctx.beginPath();
-      ctx.arc(s.x, s.y, s.r * 1.7, 0, TAU);
-      ctx.fill();
+      const gr = s.r * 1.7;
+      ctx.globalAlpha = Math.min(1, a);
+      ctx.drawImage(sprite, s.x - gr, s.y - gr, gr * 2, gr * 2);
+      ctx.globalAlpha = 1;
 
-      for (const dot of s.dots) {
-        const angle = dot.a + this.time * 0.04;
-        const x = s.x + Math.cos(angle) * dot.d;
-        const y = s.y + Math.sin(angle) * dot.d * 0.72;
-        const flick = 0.55 + 0.45 * Math.sin(this.time * 2.2 + dot.p);
-        ctx.fillStyle = rgba(dot.hot ? p.accentSoft : p.accent, a * flick * 0.85);
-        ctx.beginPath();
-        ctx.arc(x, y, dot.s, 0, TAU);
-        ctx.fill();
+      // Dots are batched into two paths per bloom (cool + hot) instead of
+      // switching fillStyle and stroking an arc per dot.
+      const dots = s.dots;
+      for (let pass = 0; pass < 2; pass += 1) {
+        const wantHot = pass === 1;
+        let started = false;
+        for (let i = 0; i < dots.length; i += 1) {
+          const dot = dots[i];
+          if (dot.hot !== wantHot) continue;
+          const angle = dot.a + t * 0.04;
+          const x = s.x + Math.cos(angle) * dot.d;
+          const y = s.y + Math.sin(angle) * dot.d * 0.72;
+          const r = dot.s * (0.74 + 0.26 * Math.sin(t * 2.2 + dot.p));
+          if (r <= 0.05) continue;
+          if (!started) {
+            ctx.beginPath();
+            started = true;
+          }
+          ctx.moveTo(x + r, y);
+          ctx.arc(x, y, r, 0, TAU);
+        }
+        if (started) {
+          ctx.fillStyle = rgba(wantHot ? p.accentSoft : p.accent, a * 0.85);
+          ctx.fill();
+        }
       }
     }
   }
@@ -1495,7 +1588,13 @@ export class DesertEngine {
 
   _drawHarvesters(ctx) {
     const p = this.pal;
-    for (const h of this.harvesters) {
+    const baseBody = rgba(mix(p.duneMid, p.duneDark, 0.55));
+    ctx.font = '600 9.5px "IBM Plex Mono", monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+
+    for (let hi = 0; hi < this.harvesters.length; hi += 1) {
+      const h = this.harvesters[hi];
       const size = h.size;
       const harvesting = h.speed < 6 && h.target;
       const highlighted =
@@ -1539,22 +1638,21 @@ export class DesertEngine {
       const tread = (h.phase * (h.speed * 0.35 + 6)) % 5;
       ctx.strokeStyle = rgba(p.duneLight, 0.22);
       ctx.lineWidth = 0.9;
+      ctx.beginPath();
       for (let x = -20 + tread; x < 20; x += 5) {
-        ctx.beginPath();
         ctx.moveTo(x, -17.5);
         ctx.lineTo(x, -10.5);
         ctx.moveTo(x, 10.5);
         ctx.lineTo(x, 17.5);
-        ctx.stroke();
       }
+      ctx.stroke();
 
-      // body
-      const body = ctx.createLinearGradient(0, -13, 0, 13);
-      body.addColorStop(0, rgba(mix(p.duneLight, p.duneMid, 0.35)));
-      body.addColorStop(0.55, rgba(mix(p.duneMid, p.duneDark, 0.55)));
-      body.addColorStop(1, rgba(mix(p.duneDark, p.shadow, 0.35)));
-      ctx.fillStyle = body;
+      // body — flat fill plus a thin lit edge (no per-harvester gradient object)
+      ctx.fillStyle = baseBody;
       roundRect(ctx, -20, -12, 41, 24, 7);
+      ctx.fill();
+      ctx.fillStyle = rgba(mix(p.duneLight, p.duneMid, 0.35), 0.5);
+      roundRect(ctx, -17, -11, 35, 3.6, 1.8);
       ctx.fill();
       ctx.strokeStyle = rgba(p.shadow, 0.5);
       ctx.lineWidth = 1;
@@ -1565,12 +1663,8 @@ export class DesertEngine {
       roundRect(ctx, -18, -1.8, 32, 3.6, 1.8);
       ctx.fill();
 
-      // spice hopper (rear)
-      const hopper = ctx.createLinearGradient(-22, 0, -6, 0);
-      hopper.addColorStop(0, rgba(p.accent, 0.55));
-      hopper.addColorStop(0.5, rgba(p.accentSoft, 0.92));
-      hopper.addColorStop(1, rgba(p.accent, 0.4));
-      ctx.fillStyle = hopper;
+      // spice hopper (rear) — flat warm fill, no gradient object per frame
+      ctx.fillStyle = rgba(mix(p.accent, p.accentSoft, 0.55), 0.95);
       roundRect(ctx, -22, -9, 11, 18, 4);
       ctx.fill();
       ctx.strokeStyle = rgba(p.shadow, 0.45);
@@ -1622,107 +1716,165 @@ export class DesertEngine {
       }
 
       ctx.restore();
+    }
 
-      // label (not rotated)
-      const label = `${String(h.index + 1).padStart(2, '0')} · ${h.repo.name.toUpperCase()}`;
-      ctx.font = '600 9.5px "IBM Plex Mono", monospace';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      if (h._labelW == null) h._labelW = ctx.measureText(label).width + 16;
-      const width = h._labelW;
-      const ly = h.y - 34 * size;
-      ctx.fillStyle = rgba(p.shadow, hovered || highlighted ? 0.78 : 0.52);
-      roundRect(ctx, h.x - width / 2, ly - 9, width, 18, 4);
-      ctx.fill();
-      ctx.strokeStyle = rgba(h.repo.color, hovered || highlighted ? 0.9 : 0.4);
-      ctx.lineWidth = 1;
-      ctx.stroke();
+    // Labels are a second pass so they sit above every crawler: hovered /
+    // highlighted ones claim their space first, then the rest skip overlaps
+    // so a crowded hero dune stays legible.
+    ctx.font = '600 10.5px "IBM Plex Mono", monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const rects = this._labelRects || (this._labelRects = []);
+    rects.length = 0;
+    for (let pass = 0; pass < 2; pass += 1) {
+      for (let hi = 0; hi < this.harvesters.length; hi += 1) {
+        const h = this.harvesters[hi];
+        const highlighted =
+          this.highlight.name === h.repo.name && performance.now() < this.highlight.until;
+        const hovered = this.hoverRepo === h.repo;
+        const primary = hovered || highlighted;
+        if ((pass === 0) !== primary) continue;
 
-      ctx.fillStyle = rgba(p.ink, 0.95);
-      ctx.fillText(label, h.x, ly + 0.5);
+        const label = `${String(h.index + 1).padStart(2, '0')} · ${h.repo.name.toUpperCase()}`;
+        if (h._labelName !== label) {
+          h._labelName = label;
+          h._labelW = ctx.measureText(label).width + 16;
+        }
+        const width = h._labelW;
+        const ly = h.y - 34 * h.size;
+        const lx = h.x - width / 2;
+        const top = ly - 10;
+        const bottom = ly + 10;
+        if (!primary) {
+          let blocked = false;
+          for (let r = 0; r < rects.length; r += 1) {
+            const q = rects[r];
+            if (lx < q[2] && lx + width > q[0] && top < q[3] && bottom > q[1]) {
+              blocked = true;
+              break;
+            }
+          }
+          if (blocked) continue;
+        }
+        rects.push([lx, top, lx + width, bottom]);
 
-      // little stem
-      ctx.strokeStyle = rgba(p.shadow, 0.35);
-      ctx.beginPath();
-      ctx.moveTo(h.x, ly + 9);
-      ctx.lineTo(h.x, h.y - 17 * size);
-      ctx.stroke();
+        ctx.fillStyle = rgba(p.shadow, primary ? 0.78 : 0.52);
+        roundRect(ctx, lx, ly - 9, width, 18, 4);
+        ctx.fill();
+        ctx.strokeStyle = rgba(h.repo.color, primary ? 0.9 : 0.4);
+        ctx.lineWidth = 1;
+        ctx.stroke();
+
+        ctx.fillStyle = rgba(p.ink, 0.95);
+        ctx.fillText(label, h.x, ly + 0.5);
+
+        // little stem
+        ctx.strokeStyle = rgba(p.shadow, 0.35);
+        ctx.beginPath();
+        ctx.moveTo(h.x, ly + 9);
+        ctx.lineTo(h.x, h.y - 17 * h.size);
+        ctx.stroke();
+      }
     }
   }
 
   _drawWorms(ctx) {
     const p = this.pal;
-    const n = this.worms.length;
-    if (!n) return;
+    if (!this.worms.length) return;
 
-    // shared styles: set once per pass instead of once per ring
+    // Soft shadow, body, ridge and creases are drawn as tapered ribbons in a
+    // handful of batched fills instead of one ellipse path per history ring.
     const shadowStyle = rgba(p.shadow, 0.2);
     const bodyStyle = rgba(p.duneMid, 0.9);
     const lightStyle = rgba(p.duneLight, 0.17);
     const edgeStyle = rgba(p.shadow, 0.14);
+    const left = this._wormLeft || (this._wormLeft = []);
+    const right = this._wormRight || (this._wormRight = []);
+    const ridgeL = this._wormRidgeL || (this._wormRidgeL = []);
+    const ridgeR = this._wormRidgeR || (this._wormRidgeR = []);
+
+    const traceRibbon = (l, r, n) => {
+      ctx.beginPath();
+      ctx.moveTo(l[0].x, l[0].y);
+      for (let i = 1; i < n; i += 1) ctx.lineTo(l[i].x, l[i].y);
+      for (let i = n - 1; i >= 0; i -= 1) ctx.lineTo(r[i].x, r[i].y);
+      ctx.closePath();
+    };
 
     for (const w of this.worms) {
       const hist = w.history;
       const len = hist.length;
       if (len < 3) continue;
       const mawK = 1 + w.maw * 0.18;
+      left.length = 0;
+      right.length = 0;
+      ridgeL.length = 0;
+      ridgeR.length = 0;
 
-      // soft under-shadow, tail -> head (ellipse rotation avoids save/rotate/restore)
-      ctx.fillStyle = shadowStyle;
-      for (let i = len - 1; i >= 2; i -= 1) {
-        const pt = hist[i];
-        const nxt = hist[i - 1];
-        const taper = 1 - (i / len) * 0.86;
-        const r = w.radius * taper * mawK;
-        const angle = Math.atan2(nxt.y - pt.y, nxt.x - pt.x);
-        ctx.beginPath();
-        ctx.ellipse(pt.x + 3, pt.y + 4, r * 1.9, r * 0.95, angle, 0, TAU);
-        ctx.fill();
-      }
-
-      // body rings, tail -> head
-      ctx.fillStyle = bodyStyle;
-      for (let i = len - 1; i >= 0; i -= 1) {
+      for (let i = 0; i < len; i += 1) {
         const pt = hist[i];
         const nxt = hist[i > 0 ? i - 1 : 0];
+        const prv = hist[i < len - 1 ? i + 1 : i];
+        let dx = nxt.x - prv.x;
+        let dy = nxt.y - prv.y;
+        if (i === 0) {
+          dx = pt.x - prv.x;
+          dy = pt.y - prv.y;
+        }
+        const dl = Math.hypot(dx, dy) || 1;
+        const nx = -dy / dl;
+        const ny = dx / dl;
         const taper = 1 - (i / len) * 0.86;
         const r = w.radius * taper * mawK;
-        const angle = Math.atan2(nxt.y - pt.y, nxt.x - pt.x);
-        ctx.beginPath();
-        ctx.ellipse(pt.x, pt.y, r * 1.95, r * 1.06, angle, 0, TAU);
-        ctx.fill();
+        const hw = r * 1.06;
+        left.push({ x: pt.x + nx * hw, y: pt.y + ny * hw });
+        right.push({ x: pt.x - nx * hw, y: pt.y - ny * hw });
+        const rw = hw * 0.34;
+        ridgeL.push({ x: pt.x - 1.5 + nx * rw, y: pt.y - 2.2 + ny * rw });
+        ridgeR.push({ x: pt.x - 1.5 - nx * rw, y: pt.y - 2.2 - ny * rw });
       }
+
+      const headPt = hist[0];
+      const headR = w.radius * mawK * 1.06;
+
+      // soft under-shadow
+      ctx.save();
+      ctx.translate(3, 4);
+      traceRibbon(left, right, len);
+      ctx.fillStyle = shadowStyle;
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(headPt.x, headPt.y, headR, 0, TAU);
+      ctx.fill();
+      ctx.restore();
+
+      // body
+      traceRibbon(left, right, len);
+      ctx.fillStyle = bodyStyle;
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(headPt.x, headPt.y, headR, 0, TAU);
+      ctx.fill();
 
       // sunlit ridge along the back
+      traceRibbon(ridgeL, ridgeR, len);
       ctx.fillStyle = lightStyle;
-      for (let i = len - 1; i >= 0; i -= 1) {
-        const pt = hist[i];
-        const nxt = hist[i > 0 ? i - 1 : 0];
-        const taper = 1 - (i / len) * 0.86;
-        const r = w.radius * taper * mawK;
-        const angle = Math.atan2(nxt.y - pt.y, nxt.x - pt.x);
-        ctx.beginPath();
-        ctx.ellipse(pt.x - 1.5, pt.y - 2.2, r * 1.45, r * 0.52, angle, 0, TAU);
-        ctx.fill();
-      }
+      ctx.fill();
 
-      // segment creases every other ring
+      // segment creases every other ring, batched in one stroke
       ctx.strokeStyle = edgeStyle;
       ctx.lineWidth = 0.8;
+      ctx.beginPath();
       for (let i = len - 1; i >= 0; i -= 2) {
-        const pt = hist[i];
-        const nxt = hist[i > 0 ? i - 1 : 0];
-        const taper = 1 - (i / len) * 0.86;
-        const r = w.radius * taper * mawK;
-        const angle = Math.atan2(nxt.y - pt.y, nxt.x - pt.x);
-        ctx.beginPath();
-        ctx.ellipse(pt.x, pt.y, r * 1.95, r * 1.06, angle, 0, TAU);
-        ctx.stroke();
+        ctx.moveTo(left[i].x, left[i].y);
+        ctx.lineTo(right[i].x, right[i].y);
       }
+      ctx.stroke();
 
-      const head = w.history[0];
-      const neck = w.history[Math.min(3, w.history.length - 1)];
+      const head = hist[0];
+      const neck = hist[Math.min(3, hist.length - 1)];
       const angle = Math.atan2(head.y - neck.y, head.x - neck.x);
+
 
       // lure line
       if (w.state === 'lure' && w.lure && this.thumpers.includes(w.lure)) {
@@ -1997,8 +2149,21 @@ export class DesertEngine {
 
   _frame = (now) => {
     if (!this.running) return;
-    const dt = Math.min(0.05, (now - this.last) / 1000 || 0.016);
+    const rawDt = (now - this.last) / 1000 || 0.016;
     this.last = now;
+    const dt = Math.min(0.05, rawDt);
+
+    // Once the hero is scrolled away the canvas is just a living backdrop:
+    // keep animating, but at ~20 fps so sections and scrolling stay light.
+    if (!this.sceneVisible && !this.armed) {
+      this._hiddenAccum += rawDt;
+      if (this._hiddenAccum < 0.05) {
+        this._raf = requestAnimationFrame(this._frame);
+        return;
+      }
+      this._hiddenAccum = 0;
+    }
+
     this.time += dt;
 
     this._updateTheme(dt);
@@ -2012,6 +2177,26 @@ export class DesertEngine {
     this._updateCamera(dt);
     this._draw();
     this._emitStats();
+
+    // Adaptive quality: if the frame rate sags, step DPR and grain density down.
+    if (this.sceneVisible && this.quality < 2 && rawDt > 0 && rawDt < 0.2) {
+      if (this._perfGrace > 0) {
+        this._perfGrace -= rawDt;
+      } else {
+        this._perfTime += rawDt;
+        this._perfFrames += 1;
+        if (this._perfFrames >= 70) {
+          const avg = this._perfTime / this._perfFrames;
+          this._perfFrames = 0;
+          this._perfTime = 0;
+          if (avg > 1 / 34) {
+            this.quality += 1;
+            this.resize();
+            this._perfGrace = 1.2;
+          }
+        }
+      }
+    }
 
     this._raf = requestAnimationFrame(this._frame);
   };

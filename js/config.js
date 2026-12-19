@@ -8,8 +8,12 @@ export const CONFIG = {
   /* GitHub account whose repositories become spice harvesters. */
   githubUsername: 'Ajeet-iitk',
 
-  /* How many repositories crawl the desert (4–12 works best). */
-  maxHarvesters: 9,
+  /* How many repositories crawl the hero dunes at once. Harvest lists the
+     full public roster; the desert draws a fresh random cast of this size. */
+  homeHarvesters: 16,
+
+  /* Max pages of 100 repositories to page through on GitHub (auto-adds future repos). */
+  maxRepoPages: 5,
 
   /* Desert inhabitants. */
   wormCount: 6,
@@ -72,6 +76,7 @@ export const FALLBACK_REPOS = [
     size: 1790,
     updated: '2026-12-18T04:56:54Z',
     url: 'https://github.com/Ajeet-iitk/Noor',
+    homepage: 'https://ajeet-iitk.github.io/Noor/',
     topics: ['canvas', 'creative-coding', 'generative-music', 'github-pages'],
   },
   {
@@ -84,6 +89,7 @@ export const FALLBACK_REPOS = [
     size: 4832,
     updated: '2026-12-03T04:38:06Z',
     url: 'https://github.com/Ajeet-iitk/akash',
+    homepage: 'https://ajeet-iitk.github.io/akash/',
     topics: ['canvas', 'webgl', 'space', 'zero-dependencies'],
   },
   {
@@ -96,6 +102,7 @@ export const FALLBACK_REPOS = [
     size: 20832,
     updated: '2026-12-03T03:38:27Z',
     url: 'https://github.com/Ajeet-iitk/PhotoExhibition',
+    homepage: 'https://ajeet-iitk.github.io/PhotoExhibition/',
     topics: [],
   },
   {
@@ -107,6 +114,7 @@ export const FALLBACK_REPOS = [
     size: 22477,
     updated: '2026-12-02T03:44:15Z',
     url: 'https://github.com/Ajeet-iitk/family-tree',
+    homepage: 'https://ajeet-iitk.github.io/family-tree/',
     topics: [],
   },
   {
@@ -119,6 +127,7 @@ export const FALLBACK_REPOS = [
     size: 49669,
     updated: '2026-12-01T15:15:46Z',
     url: 'https://github.com/Ajeet-iitk/mental-maths',
+    homepage: 'https://ajeet-iitk.github.io/mental-maths/',
     topics: [],
   },
   {
@@ -130,6 +139,7 @@ export const FALLBACK_REPOS = [
     size: 19208,
     updated: '2026-11-29T08:36:36Z',
     url: 'https://github.com/Ajeet-iitk/IVC',
+    homepage: 'https://ajeet-iitk.github.io/IVC/',
     topics: [],
   },
   {
@@ -142,6 +152,7 @@ export const FALLBACK_REPOS = [
     size: 595,
     updated: '2026-11-26T02:54:18Z',
     url: 'https://github.com/Ajeet-iitk/noonfall',
+    homepage: 'https://ajeet-iitk.github.io/noonfall/',
     topics: [],
   },
   {
@@ -154,6 +165,7 @@ export const FALLBACK_REPOS = [
     size: 10913,
     updated: '2026-11-21T12:24:55Z',
     url: 'https://github.com/Ajeet-iitk/upsc-desk',
+    homepage: 'https://ajeet-iitk.github.io/upsc-desk/',
     topics: [],
   },
   {
@@ -166,6 +178,7 @@ export const FALLBACK_REPOS = [
     size: 41030,
     updated: '2026-11-17T09:45:13Z',
     url: 'https://github.com/Ajeet-iitk/ChiriyaUdd',
+    homepage: 'https://ajeet-iitk.github.io/ChiriyaUdd/',
     topics: [],
   },
 ];

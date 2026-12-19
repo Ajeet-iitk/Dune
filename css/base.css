@@ -195,7 +195,7 @@ figure {
   border: 1px solid currentColor;
   border-radius: 4px;
   font-family: var(--font-mono);
-  font-size: 0.62em;
+  font-size: 0.78em;
   line-height: 1;
   letter-spacing: 0.08em;
   opacity: 0.85;
@@ -302,7 +302,7 @@ figure {
   left: 28px;
   top: 16px;
   font-family: var(--font-mono);
-  font-size: 8px;
+  font-size: 10px;
   letter-spacing: 0.16em;
   color: #fff;
   opacity: 0;
@@ -368,7 +368,7 @@ aside[id] {
   border: 1px solid transparent;
   border-radius: 999px;
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 12.5px;
   font-weight: 600;
   letter-spacing: 0.13em;
   line-height: 1;
@@ -437,7 +437,7 @@ html[data-theme='night'] .btn--ghost:hover {
 
 .btn--sm {
   padding: 11px 17px;
-  font-size: 10px;
+  font-size: 12px;
 }
 
 .btn-icon {
@@ -475,7 +475,7 @@ html[data-theme='night'] .btn--ghost:hover {
   background: rgba(255, 255, 255, 0.04);
   color: var(--ui-ink);
   font-family: var(--font-mono);
-  font-size: 9px;
+  font-size: 11px;
   letter-spacing: 0.1em;
   line-height: 1;
   text-transform: uppercase;
@@ -511,7 +511,7 @@ html[data-theme='night'] .btn--ghost:hover {
   background: rgba(255, 255, 255, 0.03);
   color: var(--ui-dim);
   font-family: var(--font-mono);
-  font-size: 8px;
+  font-size: 10px;
   letter-spacing: 0.12em;
   line-height: 1.2;
   text-transform: uppercase;
@@ -550,7 +550,7 @@ html[data-theme='night'] .btn--ghost:hover {
   background: none;
   color: var(--ui-dim);
   font-family: var(--font-mono);
-  font-size: 9px;
+  font-size: 11px;
   letter-spacing: 0.04em;
   line-height: 1.4;
   text-decoration: none;
@@ -631,7 +631,7 @@ html[data-theme='night'] .btn--ghost:hover {
 
 .brand__sub {
   font-family: var(--font-mono);
-  font-size: 6.5px;
+  font-size: 10.5px;
   line-height: 1;
   letter-spacing: 0.26em;
   color: var(--ui-faint);
@@ -654,7 +654,7 @@ html[data-theme='night'] .btn--ghost:hover {
   border-radius: 999px;
   color: var(--ui-dim);
   font-family: var(--font-mono);
-  font-size: 9.5px;
+  font-size: 11.5px;
   letter-spacing: 0.1em;
   line-height: 1;
   text-transform: uppercase;
@@ -663,7 +663,7 @@ html[data-theme='night'] .btn--ghost:hover {
 }
 
 .nav__link span {
-  font-size: 7.5px;
+  font-size: 10.5px;
   color: var(--spice);
   opacity: 0.85;
 }
@@ -771,7 +771,7 @@ body.is-playing .dock__play .icon--pause {
   align-items: center;
   gap: 14px;
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: 12px;
   letter-spacing: 0.24em;
   color: var(--fg-dim);
   animation: heroIn 1s var(--ease) both 0.1s;
@@ -819,7 +819,7 @@ body.is-playing .dock__play .icon--pause {
 .hero__kicker {
   margin-top: 26px;
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 12.5px;
   letter-spacing: 0.34em;
   color: var(--fg-dim);
   animation: heroIn 1s var(--ease) both 0.35s;
@@ -836,7 +836,7 @@ html[data-theme='night'] .hero__kicker span {
 .hero__lede {
   max-width: 520px;
   margin-top: 20px;
-  font-size: clamp(15px, 1.25vw, 17px);
+  font-size: clamp(16px, 1.35vw, 19px);
   line-height: 1.66;
   color: var(--fg-dim);
   animation: heroIn 1s var(--ease) both 0.45s;
@@ -858,7 +858,7 @@ html[data-theme='night'] .hero__kicker span {
   gap: 8px;
   margin-top: 28px;
   font-family: var(--font-mono);
-  font-size: 9px;
+  font-size: 11px;
   letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--fg-dim);
@@ -866,7 +866,7 @@ html[data-theme='night'] .hero__kicker span {
 }
 
 .hero__hint .kbd {
-  font-size: 8px;
+  font-size: 10px;
   padding: 4px 6px;
 }
 
@@ -897,7 +897,7 @@ html[data-theme='night'] .hero__kicker span {
 
 .seal__text {
   font-family: var(--font-mono);
-  font-size: 8.2px;
+  font-size: 10px;
   font-weight: 500;
   letter-spacing: 2.5px;
   fill: currentColor;
@@ -922,7 +922,7 @@ html[data-theme='night'] .seal__center {
   bottom: -30px;
   transform: translateX(-50%);
   font-family: var(--font-mono);
-  font-size: 7px;
+  font-size: 10.5px;
   letter-spacing: 0.3em;
   line-height: 1.6;
   text-align: center;
@@ -962,7 +962,7 @@ html[data-theme='night'] .telemetry {
   padding-bottom: 12px;
   border-bottom: 1px solid var(--line);
   font-family: var(--font-mono);
-  font-size: 8px;
+  font-size: 10px;
   letter-spacing: 0.2em;
   color: var(--ui-dim);
 }
@@ -1004,7 +1004,7 @@ html[data-theme='night'] .telemetry {
 
 .stat__label {
   font-family: var(--font-mono);
-  font-size: 7.5px;
+  font-size: 10.5px;
   letter-spacing: 0.14em;
   color: var(--ui-faint);
   text-transform: uppercase;
@@ -1022,7 +1022,7 @@ html[data-theme='night'] .telemetry {
 
 .stat__unit {
   font-family: var(--font-mono);
-  font-size: 7px;
+  font-size: 10.5px;
   letter-spacing: 0.12em;
   color: var(--ui-faint);
   text-transform: uppercase;
@@ -1042,7 +1042,7 @@ html[data-theme='night'] .telemetry {
   align-items: baseline;
   gap: 6px;
   font-family: var(--font-mono);
-  font-size: 8px;
+  font-size: 10px;
   letter-spacing: 0.14em;
   color: var(--ui-faint);
 }
@@ -1087,7 +1087,7 @@ html[data-theme='night'] .telemetry {
   padding-top: 11px;
   border-top: 1px solid var(--line);
   font-family: var(--font-mono);
-  font-size: 7.5px;
+  font-size: 10.5px;
   letter-spacing: 0.08em;
   color: var(--ui-faint);
 }
@@ -1110,7 +1110,7 @@ html[data-theme='night'] .telemetry {
   justify-content: space-between;
   gap: 20px;
   font-family: var(--font-mono);
-  font-size: 8.5px;
+  font-size: 10.5px;
   letter-spacing: 0.16em;
   text-transform: uppercase;
   color: var(--fg-dim);

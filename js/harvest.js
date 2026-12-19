@@ -69,6 +69,12 @@ function cardHTML(repo, idx) {
   const color = repo.color || '#ff7a2f';
   const lang = repo.language || 'Unknown';
   const label = repo.updatedLabel || relativeTime(repo.updated);
+  const liveKind = repo.liveKind === 'play' ? 'play' : 'open';
+  const liveAction = repo.liveUrl
+    ? `<a class="repo-card__play" href="${esc(repo.liveUrl)}" target="_blank" rel="noopener" title="${liveKind === 'play' ? 'Play the live site' : 'Open the live site'}">
+        <svg class="icon"><use href="#i-play"/></svg>${repo.liveLabel || (liveKind === 'play' ? 'Play' : 'Open')}
+      </a>`
+    : '';
   return `<article class="repo-card reveal" tabindex="0" role="group" aria-label="${esc(repo.name)} · GitHub repository harvester" data-repo="${esc(repo.name)}" style="--card-accent:${esc(color)}">
     <div class="repo-card__top">
       <span class="repo-card__id">H-<b>${pad(idx + 1)}</b> // ${esc(lang)}</span>
@@ -83,12 +89,26 @@ function cardHTML(repo, idx) {
       <span class="repo-card__stat" title="Last push">${esc(label)}</span>
     </div>
     <div class="repo-card__actions">
-      <a class="repo-card__open" href="${esc(repo.url)}" target="_blank" rel="noopener">GitHub <svg class="icon"><use href="#i-arrow-ur"/></svg></a>
+      <span class="repo-card__links">
+        ${liveAction}
+        <a class="repo-card__open" href="${esc(repo.url)}" target="_blank" rel="noopener">GitHub <svg class="icon"><use href="#i-arrow-ur"/></svg></a>
+      </span>
       <button class="repo-card__locate" type="button" data-locate="${esc(repo.name)}" title="Show this harvester in the desert">
         <svg class="icon"><use href="#i-locate"/></svg>Locate
       </button>
     </div>
   </article>`;
+}
+
+/* Pick a fresh random cast for the hero dunes; the gallery always shows every repo. */
+function pickHomeRepos(repos) {
+  const pool = repos.slice();
+  for (let i = pool.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [pool[i], pool[j]] = [pool[j], pool[i]];
+  }
+  const size = Math.max(1, Number(CONFIG.homeHarvesters) || 16);
+  return pool.slice(0, size);
 }
 
 export function initHarvest({
@@ -146,12 +166,14 @@ export function initHarvest({
     yieldLabel: $('drawer-yield-label'),
     yieldFill: $('drawer-yield-fill'),
     link: $('drawer-link'),
+    live: $('drawer-live'),
     locate: $('drawer-locate'),
   };
 
   const initialUser = cleanUser(storeGet(STORE_USER) || CONFIG.githubUsername);
   const state = {
     repos: [],
+    homeRepos: [],
     filter: 'all',
     source: 'archive',
     username: USER_RE.test(initialUser) ? initialUser : CONFIG.githubUsername,
@@ -298,7 +320,12 @@ export function initHarvest({
     ) {
       state.filter = 'all';
     }
-    engine.setRepos(repos);
+    // Stable roster index (H-01…) shared by cards, drawer, tooltip and canvas labels.
+    repos.forEach((repo, index) => {
+      repo.rosterIndex = index;
+    });
+    state.homeRepos = pickHomeRepos(repos);
+    engine.setRepos(state.homeRepos);
     renderFilters();
     renderCards();
     setSyncState(kind, { ...extra, count: repos.length, user: extra.user || state.username });
@@ -480,6 +507,19 @@ export function initHarvest({
     d.desc.textContent = repo.description || 'Undocumented manifest. The desert keeps its secrets.';
     d.link.href = repo.url || '#';
 
+    const hasLive = Boolean(repo.liveUrl);
+    d.live.hidden = !hasLive;
+    if (hasLive) {
+      d.live.href = repo.liveUrl;
+      const play = repo.liveKind === 'play';
+      const verb = play ? 'Play' : 'Open';
+      const labelEl = d.live.querySelector('[data-live-label]');
+      if (labelEl) labelEl.textContent = play ? 'Play live' : 'Open live site';
+      d.live.setAttribute('aria-label', `${verb} ${repo.name} live site`);
+    }
+    d.link.classList.toggle('btn--primary', !hasLive);
+    d.link.classList.toggle('btn--ghost', hasLive);
+
     d.topics.textContent = '';
     const topics = Array.isArray(repo.topics) ? repo.topics.slice(0, 6) : [];
     const topicList = topics.length ? topics : ['no topics filed'];
@@ -656,6 +696,9 @@ export function initHarvest({
     closeDrawer,
     sync,
     openSettings,
+    findRepo,
+    getRepos: () => state.repos,
+    getHomeRepos: () => state.homeRepos,
     getUsername: () => state.username,
     isDrawerOpen: () => drawer.classList.contains('is-open'),
   };

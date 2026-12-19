@@ -48,7 +48,7 @@
   align-items: baseline;
   gap: 9px;
   font-family: var(--font-mono);
-  font-size: 9px;
+  font-size: 11px;
   letter-spacing: 0.08em;
   line-height: 1.4;
   white-space: nowrap;
@@ -74,7 +74,7 @@
   background: transparent;
   color: var(--ui-dim);
   font-family: var(--font-mono);
-  font-size: 8px;
+  font-size: 10px;
   letter-spacing: 0.12em;
   cursor: pointer;
   transition: color 0.25s ease, border-color 0.25s ease;
@@ -87,7 +87,7 @@
 
 .arm-banner__cancel kbd {
   font-family: inherit;
-  font-size: 7px;
+  font-size: 10.5px;
   opacity: 0.6;
 }
 
@@ -195,7 +195,7 @@ html:not([data-theme='night']) .worm-sign__line:last-child {
 
 .repo-tip strong {
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.08em;
   color: var(--ui-ink);
@@ -204,7 +204,7 @@ html:not([data-theme='night']) .worm-sign__line:last-child {
 
 .repo-tip span {
   font-family: var(--font-mono);
-  font-size: 8px;
+  font-size: 10px;
   line-height: 1.5;
   letter-spacing: 0.06em;
   color: var(--ui-dim);
@@ -236,7 +236,7 @@ html:not([data-theme='night']) .worm-sign__line:last-child {
   background: rgba(15, 11, 8, 0.94);
   color: var(--ui-ink);
   font-family: var(--font-mono);
-  font-size: 9px;
+  font-size: 11px;
   letter-spacing: 0.07em;
   line-height: 1.55;
   box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
@@ -358,7 +358,7 @@ html[data-theme='night'] .audio-dock {
 .dock__title {
   overflow: hidden;
   font-family: var(--font-mono);
-  font-size: 9px;
+  font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.11em;
   color: var(--ui-ink);
@@ -371,7 +371,7 @@ html[data-theme='night'] .audio-dock {
   margin-top: 3px;
   overflow: hidden;
   font-family: var(--font-mono);
-  font-size: 7px;
+  font-size: 10.5px;
   letter-spacing: 0.07em;
   color: var(--ui-faint);
   text-overflow: ellipsis;
@@ -501,7 +501,7 @@ html[data-theme='night'] .repo-drawer__panel {
 }
 
 .repo-drawer__head .mono {
-  font-size: 9px;
+  font-size: 11px;
   letter-spacing: 0.18em;
   color: var(--spice-soft);
   text-transform: uppercase;
@@ -516,7 +516,7 @@ html[data-theme='night'] .repo-drawer__panel {
 
 .drawer-eyebrow {
   font-family: var(--font-mono);
-  font-size: 8.5px;
+  font-size: 10.5px;
   letter-spacing: 0.22em;
   color: var(--ui-faint);
   text-transform: uppercase;
@@ -536,7 +536,7 @@ html[data-theme='night'] .repo-drawer__panel {
 
 .drawer-desc {
   margin-top: 15px;
-  font-size: 13.5px;
+  font-size: 15px;
   line-height: 1.68;
   color: var(--ui-dim);
 }
@@ -549,7 +549,7 @@ html[data-theme='night'] .repo-drawer__panel {
 }
 
 .chip--tag {
-  font-size: 8px;
+  font-size: 10px;
   letter-spacing: 0.08em;
   text-transform: lowercase;
   color: var(--ui-dim);
@@ -596,7 +596,7 @@ html[data-theme='night'] .repo-drawer__panel {
 
 .specs dt {
   font-family: var(--font-mono);
-  font-size: 7.5px;
+  font-size: 10.5px;
   letter-spacing: 0.14em;
   color: var(--ui-faint);
   text-transform: uppercase;
@@ -605,7 +605,7 @@ html[data-theme='night'] .repo-drawer__panel {
 .specs dd {
   margin-top: 6px;
   font-family: var(--font-mono);
-  font-size: 12.5px;
+  font-size: 14px;
   letter-spacing: 0.03em;
   color: var(--ui-ink);
 }
@@ -619,7 +619,7 @@ html[data-theme='night'] .repo-drawer__panel {
   justify-content: space-between;
   gap: 12px;
   font-family: var(--font-mono);
-  font-size: 8px;
+  font-size: 10px;
   letter-spacing: 0.13em;
   color: var(--ui-faint);
   text-transform: uppercase;
@@ -724,7 +724,7 @@ html[data-theme='night'] .modal__panel {
 .modal__eyebrow {
   padding-right: 42px;
   font-family: var(--font-mono);
-  font-size: 8.5px;
+  font-size: 10.5px;
   letter-spacing: 0.22em;
   color: var(--spice-soft);
   text-transform: uppercase;
@@ -743,14 +743,14 @@ html[data-theme='night'] .modal__panel {
 
 .modal__copy {
   margin-top: 14px;
-  font-size: 13.5px;
+  font-size: 15px;
   line-height: 1.68;
   color: var(--ui-dim);
 }
 
 .modal__copy code {
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 12.5px;
   color: #ffc491;
 }
 
@@ -762,7 +762,7 @@ html[data-theme='night'] .modal__panel {
   display: block;
   margin-top: 20px;
   font-family: var(--font-mono);
-  font-size: 8.5px;
+  font-size: 10.5px;
   letter-spacing: 0.16em;
   color: var(--ui-faint);
 }
@@ -786,7 +786,7 @@ html[data-theme='night'] .modal__panel {
 
 .input-row span {
   font-family: var(--font-mono);
-  font-size: 13px;
+  font-size: 14.5px;
   color: var(--spice-soft);
 }
 
@@ -799,7 +799,7 @@ html[data-theme='night'] .modal__panel {
   background: none;
   color: var(--ui-ink);
   font-family: var(--font-mono);
-  font-size: 13px;
+  font-size: 14.5px;
   cursor: text;
 }
 
@@ -809,7 +809,7 @@ html[data-theme='night'] .modal__panel {
 
 .form-hint {
   margin-top: 10px;
-  font-size: 11.5px;
+  font-size: 13px;
   line-height: 1.6;
   color: var(--ui-dim);
 }
@@ -843,7 +843,7 @@ html[data-theme='night'] .modal__panel {
 .manual-block h3 {
   margin-bottom: 12px;
   font-family: var(--font-mono);
-  font-size: 9px;
+  font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.18em;
   color: var(--spice-soft);
@@ -876,14 +876,14 @@ html[data-theme='night'] .modal__panel {
   background: rgba(255, 255, 255, 0.05);
   color: var(--ui-ink);
   font-family: var(--font-mono);
-  font-size: 9px;
+  font-size: 11px;
   line-height: 1;
   text-align: center;
   box-shadow: 0 2px 0 rgba(0, 0, 0, 0.45);
 }
 
 .shortcuts dd {
-  font-size: 12px;
+  font-size: 13.5px;
   line-height: 1.45;
   color: var(--ui-dim);
 }
@@ -897,7 +897,7 @@ html[data-theme='night'] .modal__panel {
 
 .rites li {
   padding-left: 4px;
-  font-size: 12px;
+  font-size: 13.5px;
   line-height: 1.62;
   color: var(--ui-dim);
 }
@@ -905,7 +905,7 @@ html[data-theme='night'] .modal__panel {
 .rites li::marker {
   color: var(--spice);
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: 12px;
 }
 
 .rites b {
@@ -917,14 +917,14 @@ html[data-theme='night'] .modal__panel {
   margin-top: 24px;
   padding-top: 16px;
   border-top: 1px solid var(--line);
-  font-size: 11px;
+  font-size: 12.5px;
   line-height: 1.65;
   color: var(--ui-faint);
 }
 
 .manual-foot .mono {
   margin-right: 4px;
-  font-size: 8px;
+  font-size: 10px;
   color: var(--spice-soft);
 }
 
@@ -987,7 +987,7 @@ html[data-theme='night'] .modal__panel {
 }
 
 .mobile-menu__head .mono {
-  font-size: 8.5px;
+  font-size: 10.5px;
   letter-spacing: 0.2em;
   color: var(--ui-faint);
 }
@@ -1021,7 +1021,7 @@ html[data-theme='night'] .modal__panel {
 
 .mobile-menu__links a span {
   font-family: var(--font-mono);
-  font-size: 9px;
+  font-size: 11px;
   color: var(--spice);
 }
 
@@ -1046,7 +1046,7 @@ html[data-theme='night'] .modal__panel {
 .mobile-menu__note {
   margin-top: 22px;
   font-family: var(--font-mono);
-  font-size: 9px;
+  font-size: 11px;
   line-height: 1.8;
   letter-spacing: 0.04em;
   color: var(--ui-faint);

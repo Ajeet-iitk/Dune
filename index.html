@@ -234,8 +234,9 @@
           </div>
           <div class="section__head-side">
             <p class="section__lede">
-              Every public repository is rebuilt as a crawler and set loose on the spice blooms.
-              Language paints its livery, footprint sets its size, stars spice its yield.
+              Every public repository under the callsign becomes a crawler in the gallery below.
+              A rotating cast of them is set loose on the hero dunes, while their numbers —
+              footprint, stars, language — shape how they look and how much spice they haul.
             </p>
             <div class="sync">
               <span class="sync__dot" id="sync-dot"></span>
@@ -258,7 +259,6 @@
 
         <div class="repo-grid" id="repo-grid" aria-live="polite"></div>
         <p class="harvest__empty" id="harvest-empty" hidden>No harvesters match that livery. Try another language.</p>
-
         <div class="harvest__foot reveal">
           <p>
             <span class="mono">TIP //</span> Hover a card to light its locator beacon in the desert above.
@@ -320,7 +320,7 @@
           <article class="note reveal" data-tone="harvest">
             <div class="note__top"><span class="note__num">05</span><svg class="icon note__icon"><use href="#i-harvester" /></svg></div>
             <h3 class="note__title">THE HARVEST</h3>
-            <p class="note__copy">Nine GitHub repositories, rebuilt as crawlers. Each seeks a spice bloom, fills its hopper, and carries its language stripe across the sand. Open a manifest to read the real repo.</p>
+            <p class="note__copy">Every eligible GitHub repository, rebuilt as a crawler. A fresh random cast roams the hero dunes; the full roster lives in the harvest below. Each crawler seeks a spice bloom, fills its hopper, and carries its language stripe across the sand.</p>
             <button class="note__action" type="button" data-action="harvest"><span>Open the harvest</span><svg class="icon"><use href="#i-arrow-ur" /></svg></button>
           </article>
 
@@ -671,9 +671,14 @@
         </div>
 
         <div class="drawer-actions">
-          <a class="btn btn--primary" id="drawer-link" href="#" target="_blank" rel="noopener">
+          <a class="btn btn--ghost" id="drawer-link" href="#" target="_blank" rel="noopener">
             <svg class="icon"><use href="#i-github" /></svg>
             Open on GitHub
+            <svg class="icon"><use href="#i-arrow-ur" /></svg>
+          </a>
+          <a class="btn btn--primary" id="drawer-live" href="#" target="_blank" rel="noopener" hidden>
+            <svg class="icon"><use href="#i-play" /></svg>
+            <span data-live-label>Open live site</span>
             <svg class="icon"><use href="#i-arrow-ur" /></svg>
           </a>
           <button class="btn btn--ghost" id="drawer-locate" type="button">

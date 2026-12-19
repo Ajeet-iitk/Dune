@@ -142,7 +142,7 @@
   }
 
   .eyebrow {
-    font-size: 8.5px;
+    font-size: 10.5px;
     letter-spacing: 0.18em;
     gap: 10px;
   }
@@ -164,7 +164,7 @@
 
   .hero__kicker {
     margin-top: 20px;
-    font-size: 9.5px;
+    font-size: 11.5px;
     letter-spacing: 0.26em;
   }
 
@@ -180,12 +180,12 @@
 
   .hero__cta .btn {
     padding: 13px 19px;
-    font-size: 10px;
+    font-size: 12px;
   }
 
   .hero__hint {
     margin-top: 20px;
-    font-size: 8px;
+    font-size: 10px;
     gap: 6px;
   }
 
@@ -207,7 +207,7 @@
   }
 
   .section__lede {
-    font-size: 13.5px;
+    font-size: 15px;
   }
 
   .harvest__bar {
@@ -218,7 +218,7 @@
 
   .harvest__legend {
     gap: 7px 14px;
-    font-size: 7.5px;
+    font-size: 10.5px;
   }
 
   .harvest__foot {
@@ -257,7 +257,7 @@
   }
 
   .note__copy {
-    font-size: 13px;
+    font-size: 14.5px;
   }
 
   .note__action {
@@ -312,11 +312,11 @@
   }
 
   .console__overline {
-    font-size: 7px;
+    font-size: 10.5px;
   }
 
   .console__sub {
-    font-size: 7.5px;
+    font-size: 10.5px;
   }
 
   .play-big {
@@ -393,7 +393,7 @@
   }
 
   .arm-banner__text {
-    font-size: 8px;
+    font-size: 10px;
   }
 
   .arm-banner__text span {
@@ -402,7 +402,7 @@
 
   .arm-banner__cancel {
     padding: 6px 9px;
-    font-size: 7.5px;
+    font-size: 10.5px;
   }
 
   .arm-banner__cancel kbd {
@@ -553,6 +553,25 @@
   .sync-panel__links {
     flex-direction: column;
     align-items: flex-start;
+  }
+}
+
+@media (max-width: 360px) {
+  .nav {
+    padding: 0 10px;
+  }
+
+  .brand {
+    gap: 7px;
+  }
+
+  .brand__word {
+    font-size: 15px;
+  }
+
+  .btn-icon {
+    width: 34px;
+    height: 34px;
   }
 }
 
