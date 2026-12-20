@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>ARRAKIS — A Living Desert of Code</title>
-  <meta name="description" content="A Dune-inspired living desert where your GitHub repositories crawl as spice harvesters. Move the cursor to shift the sand, plant thumpers, and summon Shai-Hulud. Day/night, generative drone, soundtrack slot and more." />
+  <meta name="description" content="A Dune-inspired living desert where your GitHub repositories crawl as spice harvesters. Move the cursor to shift the sand, plant thumpers, and summon Shai-Hulud. Day/night, Hans Zimmer soundtrack, thumper audio and more." />
   <meta name="theme-color" content="#191108" />
   <meta property="og:title" content="ARRAKIS — A Living Desert of Code" />
   <meta property="og:description" content="GitHub repositories as spice harvesters. Move to stir the sand. Plant a thumper and call what sleeps beneath." />
@@ -105,7 +105,7 @@
         <svg class="icon icon--sun"><use href="#i-sun" /></svg>
         <svg class="icon icon--moon"><use href="#i-moon" /></svg>
       </button>
-      <button class="btn-icon" id="sound-toggle" type="button" aria-label="Play sound" title="Sound (M)">
+      <button class="btn-icon" id="sound-toggle" type="button" aria-label="Play or pause sound" title="Sound (M)">
         <svg class="icon icon--on"><use href="#i-volume" /></svg>
         <svg class="icon icon--off"><use href="#i-mute" /></svg>
       </button>
@@ -259,6 +259,12 @@
 
         <div class="repo-grid" id="repo-grid" aria-live="polite"></div>
         <p class="harvest__empty" id="harvest-empty" hidden>No harvesters match that livery. Try another language.</p>
+        <div class="harvest__more" id="harvest-more" hidden>
+          <button class="btn btn--primary harvest__more-btn" id="harvest-more-btn" type="button" aria-controls="repo-grid">
+            <span>See more harvesters</span>
+            <span class="harvest__more-meta" id="harvest-more-meta"></span>
+          </button>
+        </div>
         <div class="harvest__foot reveal">
           <p>
             <span class="mono">TIP //</span> Hover a card to light its locator beacon in the desert above.
@@ -327,8 +333,8 @@
           <article class="note reveal" data-tone="sound">
             <div class="note__top"><span class="note__num">06</span><svg class="icon note__icon"><use href="#i-mic" /></svg></div>
             <h3 class="note__title">RESONANCE &amp; OST SLOT</h3>
-            <p class="note__copy">A four-oscillator generative drone holds the silence — wind, low fifth, slow beating — until your soundtrack arrives. The slot accepts a local audio file; every thump and rumble is synthesised live.</p>
-            <button class="note__action" type="button" data-action="audio"><span>Play the drone</span><svg class="icon"><use href="#i-arrow-ur" /></svg></button>
+            <p class="note__copy">Hans Zimmer's Dune soundtrack is the default score, with a four-oscillator generative drone waiting as track 01. The OST slot accepts any local audio file; thumper activations layer a recorded drum hit under live rumble and breach effects.</p>
+            <button class="note__action" type="button" data-action="audio"><span>Play the soundtrack</span><svg class="icon"><use href="#i-arrow-ur" /></svg></button>
           </article>
 
           <article class="note reveal" data-tone="archive">
@@ -364,8 +370,8 @@
           </div>
           <div class="section__head-side">
             <p class="section__lede">
-              A soundtrack slot waits for the desert. Until you drop in your own OST, a generative
-              drone — four oscillators and a slow wind of filtered noise — keeps the silence company.
+              Hans Zimmer's Dune soundtrack is the default score. Swap it for your own file
+              through the OST slot, or switch to the generative four-oscillator drone below.
             </p>
           </div>
         </header>
@@ -386,9 +392,9 @@
                 <span class="console__core"></span>
               </div>
               <div class="console__meta">
-                <p class="console__overline" id="console-overline">NOW QUEUED</p>
-                <p class="console__title" id="console-title">ARRAKIS RESONANCE</p>
-                <p class="console__sub" id="console-sub">GENERATIVE DRONE · 4 OSCILLATORS</p>
+                <p class="console__overline" id="console-overline">NEXT TRANSMISSION</p>
+                <p class="console__title" id="console-title">HANS ZIMMER — DUNE SOUNDTRACK</p>
+                <p class="console__sub" id="console-sub">DUNE OST · LIVE PERFORMANCE</p>
               </div>
               <button class="play-big" id="console-play" type="button" aria-label="Play or pause audio">
                 <svg class="icon icon--play"><use href="#i-play" /></svg>
@@ -431,11 +437,11 @@
               <button class="track" type="button" data-track="ost" id="track-ost">
                 <span class="track__num">02</span>
                 <span class="track__body">
-                  <span class="track__name">YOUR SOUNDTRACK</span>
-                  <span class="track__sub" id="track-ost-sub">OST SLOT · EMPTY — LOAD AN AUDIO FILE</span>
+                  <span class="track__name" id="track-ost-name">HANS ZIMMER — DUNE SOUNDTRACK</span>
+                  <span class="track__sub" id="track-ost-sub">DEFAULT SOUNDTRACK · LOADS ON FIRST GESTURE</span>
                 </span>
                 <span class="track__eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
-                <span class="track__tag" id="track-ost-tag">EMPTY</span>
+                <span class="track__tag" id="track-ost-tag">PLAY</span>
               </button>
             </div>
           </article>
@@ -469,7 +475,7 @@
               </div>
 
               <div class="slot__note">
-                <p><span class="mono">PERMANENT SLOT //</span> place your track at <code>assets/audio/soundtrack.mp3</code> and set <code>CONFIG.music.src</code> in <code>js/config.js</code>.</p>
+                <p><span class="mono">PERMANENT SLOT //</span> <code>assets/audio/hans-zimmer-dune.mp3</code> ships as the default score via <code>CONFIG.music.src</code> in <code>js/config.js</code>. Drop a file above to replace it for this session.</p>
                 <p><span class="mono">PRIVACY //</span> files picked here never leave this browser tab.</p>
               </div>
             </article>
@@ -573,13 +579,13 @@
 
   <!-- Audio dock -->
   <div class="audio-dock" id="audio-dock" aria-label="Audio controls">
-    <button class="dock__play" id="dock-play" type="button" aria-label="Play generative drone">
+    <button class="dock__play" id="dock-play" type="button" aria-label="Play or pause audio">
       <svg class="icon icon--play"><use href="#i-play" /></svg>
       <svg class="icon icon--pause"><use href="#i-pause" /></svg>
     </button>
     <div class="dock__body">
-      <p class="dock__title" id="dock-title">ARRAKIS RESONANCE</p>
-      <p class="dock__sub" id="dock-sub">TAP PLAY · GENERATIVE DRONE</p>
+      <p class="dock__title" id="dock-title">HANS ZIMMER — DUNE SOUNDTRACK</p>
+      <p class="dock__sub" id="dock-sub">TAP PLAY · DEFAULT SOUNDTRACK</p>
       <canvas class="dock__viz" id="viz-dock" aria-hidden="true"></canvas>
     </div>
     <div class="dock__controls">
@@ -753,7 +759,7 @@
             <li><b>Listen for the worm.</b> A worm within 560 m of a thumper turns toward it. When it arrives, the maw opens, the thumper is taken, and a spice bloom grows in its place.</li>
             <li><b>Read the harvesters.</b> Harvesters crawl to spice blooms. Hover one in the desert to see its repo, click it for the full manifest. Use the cards below the desert to locate them.</li>
             <li><b>Night is a different desert.</b> Toggle nightfall for two moons, indigo dunes and stars. The palette interpolates smoothly instead of jumping.</li>
-            <li><b>Mind the soundtrack.</b> The generative drone needs no file. Drop your own OST into the slot, or set a permanent path in <code>js/config.js</code>.</li>
+            <li><b>Mind the soundtrack.</b> Hans Zimmer's Dune score is the default track. Drop your own OST into the slot, switch to the generative drone, or set a permanent path in <code>js/config.js</code>.</li>
           </ol>
         </div>
       </div>

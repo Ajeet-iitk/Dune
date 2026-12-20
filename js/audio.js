@@ -12,6 +12,11 @@ const STORE = {
   muted: 'arrakis:muted',
 };
 
+/* Sample-based SFX shipped with the desert; everything else is synthesised. */
+const SFX_SAMPLES = {
+  thumper: 'assets/audio/dune-thumper.mp3',
+};
+
 function readNumber(key, fallback) {
   try {
     const value = Number(localStorage.getItem(key));
@@ -55,6 +60,13 @@ export class AudioEngine extends EventTarget {
 
     this._freqData = null;
     this._lastEmit = 0;
+
+    this._sfxBuffers = new Map();
+    this._sfxLoading = new Map();
+    this._thumperSource = null;
+    this._userPaused = false;
+    this._gestureArmed = false;
+    this._onGesture = null;
   }
 
   /* ---------------- context ---------------- */
@@ -88,6 +100,7 @@ export class AudioEngine extends EventTarget {
     this.analyser.connect(this.ctx.destination);
 
     if (this.ost) this._routeOst();
+    this._preloadSfx();
 
     return this.ctx;
   }
@@ -95,6 +108,70 @@ export class AudioEngine extends EventTarget {
   unlock() {
     const ctx = this.ensureContext();
     if (ctx && ctx.state === 'suspended') ctx.resume().catch(() => {});
+  }
+
+  _preloadSfx() {
+    if (!this.ctx) return;
+    for (const [name, url] of Object.entries(SFX_SAMPLES)) {
+      if (this._sfxBuffers.has(name) || this._sfxLoading.has(name)) continue;
+      const loading = fetch(url)
+        .then((res) => {
+          if (!res.ok) throw new Error(`SFX ${res.status}`);
+          return res.arrayBuffer();
+        })
+        .then((data) => this.ctx.decodeAudioData(data))
+        .then((buffer) => {
+          this._sfxBuffers.set(name, buffer);
+          this._sfxLoading.delete(name);
+        })
+        .catch(() => {
+          this._sfxLoading.delete(name);
+        });
+      this._sfxLoading.set(name, loading);
+    }
+  }
+
+  /* Start the default soundtrack on the first gesture that is not an
+     explicit audio transport control (those handle themselves). */
+  primeDefault() {
+    if (!this.loadedOst || this.mode !== 'ost' || this.muted) return;
+    this._userPaused = false;
+    this._armGesture();
+  }
+
+  _armGesture() {
+    if (this._gestureArmed) return;
+    this._gestureArmed = true;
+    const EXCLUDE =
+      '#sound-toggle, #console-play, #dock-play, #console-mute, #dock-mute, #console-volume, #dock-volume, #track-drone, #track-ost, #ost-drop, #ost-file, #slot-replace, #slot-clear, .audio-dock';
+    this._onGesture = (event) => {
+      const target = event.target;
+      const node = target && target.closest ? target : null;
+      if (node && node.closest(EXCLUDE)) return;
+      if (event.type === 'keydown') {
+        if (node && node.closest('input, textarea, select, [contenteditable="true"]')) return;
+        const key = String(event.key || '').toLowerCase();
+        if (key === 'm' || key === ' ' || event.code === 'Space') return;
+      }
+      this._disarmGesture();
+      if (this._userPaused || this.muted || !this.loadedOst || this.mode !== 'ost' || this.playing) {
+        return;
+      }
+      this.unlock();
+      this.playOst().then((ok) => {
+        if (!ok && !this._userPaused && !this.muted) this._armGesture();
+      });
+    };
+    window.addEventListener('pointerdown', this._onGesture, { capture: true, passive: true });
+    window.addEventListener('keydown', this._onGesture, { capture: true, passive: true });
+  }
+
+  _disarmGesture() {
+    if (!this._gestureArmed || !this._onGesture) return;
+    window.removeEventListener('pointerdown', this._onGesture, { capture: true });
+    window.removeEventListener('keydown', this._onGesture, { capture: true });
+    this._gestureArmed = false;
+    this._onGesture = null;
   }
 
   /* ---------------- master controls ---------------- */
@@ -119,6 +196,7 @@ export class AudioEngine extends EventTarget {
 
   setMuted(muted) {
     this.muted = Boolean(muted);
+    if (this.muted) this._disarmGesture();
     if (this.master) {
       this.master.gain.setTargetAtTime(
         this.muted ? 0 : this.volume,
@@ -250,6 +328,8 @@ export class AudioEngine extends EventTarget {
 
   startDrone() {
     if (!this.ensureContext()) return;
+    this._disarmGesture();
+    this._userPaused = false;
     this._pauseOst();
     this._buildDrone();
     const now = this.ctx.currentTime;
@@ -300,7 +380,8 @@ export class AudioEngine extends EventTarget {
       this.ostRouted = false;
     }
     this.ost = new Audio();
-    this.ost.preload = 'metadata';
+    this.ost.preload = 'auto';
+    this.ost.playsInline = true;
     this.ost.loop = true;
     this.ost.src = url;
     this.ost.volume = this.volume;
@@ -311,6 +392,14 @@ export class AudioEngine extends EventTarget {
     this.mode = 'ost';
     this.playing = false;
     this.stopDrone(true);
+    const el = this.ost;
+    el.addEventListener(
+      'error',
+      () => {
+        if (this.ost === el) this.clearOst();
+      },
+      { once: true }
+    );
     this.emit();
   }
 
@@ -338,6 +427,8 @@ export class AudioEngine extends EventTarget {
       await this.ost.play();
       this.playing = true;
       this.mode = 'ost';
+      this._userPaused = false;
+      this._disarmGesture();
       this.emit();
       return true;
     } catch {
@@ -355,6 +446,8 @@ export class AudioEngine extends EventTarget {
   }
 
   pause() {
+    this._userPaused = true;
+    this._disarmGesture();
     if (this.mode === 'ost') this._pauseOst();
     else this.stopDrone();
     this.playing = false;
@@ -382,6 +475,8 @@ export class AudioEngine extends EventTarget {
   }
 
   clearOst() {
+    this._disarmGesture();
+    this._userPaused = false;
     this._pauseOst();
     if (this.ostSource) {
       try {
@@ -419,6 +514,51 @@ export class AudioEngine extends EventTarget {
     if (!this._sfxReady()) return;
     const ctx = this.ctx;
     const now = ctx.currentTime;
+
+    if (name === 'thumper') {
+      const buffer = this._sfxBuffers.get('thumper');
+      if (buffer) {
+        if (this._thumperSource) {
+          try {
+            this._thumperSource.stop();
+          } catch {
+            /* already stopped */
+          }
+          this._thumperSource = null;
+        }
+        const src = ctx.createBufferSource();
+        src.buffer = buffer;
+        const gain = ctx.createGain();
+        const start = 0.35;
+        const duration = 3.2;
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.exponentialRampToValueAtTime(0.9, now + 0.04);
+        gain.gain.setValueAtTime(0.9, now + duration - 0.55);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+        src.connect(gain);
+        gain.connect(this.master);
+        src.start(now, start, duration);
+        this._thumperSource = src;
+        src.onended = () => {
+          if (this._thumperSource === src) this._thumperSource = null;
+        };
+
+        // low weight under the recorded drum
+        const sub = ctx.createOscillator();
+        const subGain = ctx.createGain();
+        sub.type = 'sine';
+        sub.frequency.setValueAtTime(88, now);
+        sub.frequency.exponentialRampToValueAtTime(34, now + 0.5);
+        this._env(subGain, now, 0.5, 0.008, 0.55);
+        sub.connect(subGain);
+        subGain.connect(this.master);
+        sub.start(now);
+        sub.stop(now + 0.7);
+        return;
+      }
+      // Sample not decoded yet: fall back to the synthesised thump.
+      name = 'thump';
+    }
 
     if (name === 'thump') {
       const osc = ctx.createOscillator();

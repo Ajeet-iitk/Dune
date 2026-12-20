@@ -106,6 +106,7 @@ export function initConsole(audio, { toast }) {
     progressFill: $('progress-fill'),
     trackDrone: $('track-drone'),
     trackOst: $('track-ost'),
+    trackOstName: document.querySelector('#track-ost .track__name'),
     trackOstSub: $('track-ost-sub'),
     trackOstTag: $('track-ost-tag'),
     slotStatus: $('slot-status'),
@@ -207,6 +208,9 @@ export function initConsole(audio, { toast }) {
       : ostMode && s.playing
         ? 'ON AIR'
         : 'PLAY';
+    if (els.trackOstName) {
+      els.trackOstName.textContent = s.loadedOst ? String(ostName).toUpperCase() : 'YOUR SOUNDTRACK';
+    }
     els.trackOstSub.textContent = s.loadedOst
       ? `LOADED · ${ostName}`
       : 'OST SLOT · EMPTY — LOAD AN AUDIO FILE';
@@ -348,10 +352,12 @@ export function initConsole(audio, { toast }) {
     toast('SOUNDTRACK EJECTED · DRONE ON STANDBY', 'info');
   });
 
-  // Permanent slot: bind CONFIG.music.src when configured.
+  // Permanent slot: bind CONFIG.music.src when configured and make it the
+  // default score, starting on the first user gesture (browser autoplay rules).
   if (CONFIG.music.src) {
     audio
       .loadOstFromUrl(CONFIG.music.src, CONFIG.music.title, CONFIG.music.artist)
+      .then(() => audio.primeDefault())
       .catch(() => {});
   }
 

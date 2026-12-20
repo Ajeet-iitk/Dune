@@ -126,6 +126,10 @@ export function initHarvest({
   const grid = $('repo-grid');
   const empty = $('harvest-empty');
   const filtersEl = $('lang-filters');
+  const moreWrap = $('harvest-more');
+  const moreBtn = $('harvest-more-btn');
+  const moreMeta = $('harvest-more-meta');
+  const batchSize = Math.max(3, Number(CONFIG.repoBatchSize) || 9);
 
   const syncWrap = document.querySelector('.sync');
   const syncBtn = $('sync-btn');
@@ -175,6 +179,7 @@ export function initHarvest({
     repos: [],
     homeRepos: [],
     filter: 'all',
+    visible: 0,
     source: 'archive',
     username: USER_RE.test(initialUser) ? initialUser : CONFIG.githubUsername,
     drawerRepo: null,
@@ -296,19 +301,60 @@ export function initHarvest({
     }
   }
 
-  function renderCards() {
-    const list = state.repos.filter(
+  function filteredRepos() {
+    return state.repos.filter(
       (repo) => state.filter === 'all' || (repo.language || 'Unknown') === state.filter
     );
+  }
+
+  function updateMoreButton(total) {
+    if (!moreWrap || !moreBtn) return;
+    const shown = Math.min(state.visible, total);
+    const remaining = Math.max(0, total - shown);
+    if (!total || remaining <= 0) {
+      moreWrap.hidden = true;
+      moreBtn.setAttribute('aria-expanded', 'true');
+      return;
+    }
+    moreWrap.hidden = false;
+    moreBtn.setAttribute('aria-expanded', 'false');
+    if (moreMeta) moreMeta.textContent = `${shown} OF ${total} SHOWN · ${remaining} MORE`;
+    moreBtn.setAttribute('aria-label', `See more harvesters, ${remaining} remaining`);
+  }
+
+  function renderCards() {
+    const list = filteredRepos();
+    state.visible = Math.min(batchSize, list.length);
     empty.hidden = list.length > 0;
+    grid.innerHTML = '';
     if (!list.length) {
-      grid.innerHTML = '';
+      updateMoreButton(0);
       return;
     }
     grid.innerHTML = list
+      .slice(0, state.visible)
       .map((repo) => cardHTML(repo, state.repos.indexOf(repo)))
       .join('');
     observeReveal(grid);
+    updateMoreButton(list.length);
+  }
+
+  function showMore() {
+    const list = filteredRepos();
+    const total = list.length;
+    const prev = state.visible;
+    if (prev >= total) return;
+    state.visible = Math.min(total, prev + batchSize);
+    const next = list.slice(prev, state.visible);
+    if (next.length) {
+      grid.insertAdjacentHTML(
+        'beforeend',
+        next.map((repo) => cardHTML(repo, state.repos.indexOf(repo))).join('')
+      );
+      observeReveal(grid);
+    }
+    updateMoreButton(total);
+    sfx('tick');
   }
 
   function applyRepos(repos, kind, extra = {}) {
@@ -426,6 +472,13 @@ export function initHarvest({
     const active = filtersEl.querySelector('.filter.is-active');
     if (active) active.focus({ preventScroll: true });
   });
+
+  if (moreBtn) {
+    moreBtn.addEventListener('click', () => {
+      audio.unlock();
+      showMore();
+    });
+  }
 
   /* ---------------- card interactions ---------------- */
 

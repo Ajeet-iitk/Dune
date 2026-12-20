@@ -15,6 +15,9 @@ export const CONFIG = {
   /* Max pages of 100 repositories to page through on GitHub (auto-adds future repos). */
   maxRepoPages: 5,
 
+  /* Cards shown per "See more" batch in the Harvest gallery. */
+  repoBatchSize: 9,
+
   /* Desert inhabitants. */
   wormCount: 6,
   maxThumpers: 3,
@@ -22,13 +25,15 @@ export const CONFIG = {
 
   /* ------------------------------------------------------------
      SOUNDTRACK SLOT
-     Put your track at assets/audio/soundtrack.mp3 and either set
-     `src` below, or use the on-page "Load OST" slot at runtime.
+     Hans Zimmer's Dune soundtrack is the default background score.
+     Replace `src` to ship a different permanent track, or use the
+     on-page "Load OST" slot at runtime. The generative drone stays
+     available as track 01.
      ------------------------------------------------------------ */
   music: {
-    src: '', // e.g. 'assets/audio/soundtrack.mp3'
-    title: 'Your soundtrack',
-    artist: 'House Atreides · OST',
+    src: 'assets/audio/hans-zimmer-dune.mp3',
+    title: 'Hans Zimmer — Dune Soundtrack',
+    artist: 'Dune OST · Live Performance',
     generatedTitle: 'Arrakis Resonance',
     generatedSub: 'GENERATIVE DRONE · 4 OSCILLATORS',
   },

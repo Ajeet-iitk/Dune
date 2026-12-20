@@ -133,6 +133,9 @@ export class DesertEngine {
     this.shake = 0;
     this.flash = 0;
     this.wind = 10;
+    this.gustT = 0;
+    this.gustDir = 1;
+    this.sandStreaks = [];
     this.spiceHarvested = 0;
     this.spiceBursts = 0;
     this.nightT = 0;
@@ -296,6 +299,7 @@ export class DesertEngine {
     this.sceneVisible = window.scrollY < this.h * 0.82;
 
     this._buildDunes();
+    this._seedSandStreaks();
     this._seedGrains();
     this._seedStars();
 
@@ -330,6 +334,21 @@ export class DesertEngine {
       alpha: rand(0.045, 0.15),
       tone: Math.random(),
       big: Math.random() > 0.78,
+    }));
+  }
+
+  _seedSandStreaks() {
+    const mobile = this.w < 760;
+    const count = mobile ? 9 : 18;
+    this.sandStreaks = Array.from({ length: count }, () => ({
+      x: rand(-this.w * 0.2, this.w),
+      y: rand(0.04, 0.96),
+      len: rand(60, 230),
+      speed: rand(26, 74),
+      lift: rand(2, 9),
+      phase: rand(0, TAU),
+      alpha: rand(0.05, 0.14),
+      wide: Math.random() < 0.28,
     }));
   }
 
@@ -420,6 +439,9 @@ export class DesertEngine {
         trail: [],
         trailTimer: 0,
         sprayTimer: 0,
+        wakeTimer: rand(0, 0.14),
+        wakeRing: rand(0.2, 0.9),
+        pulseTimer: 0,
         index: i,
         warned: false,
         diveHeading: heading,
@@ -537,7 +559,8 @@ export class DesertEngine {
     this._burst(x, y, 28, [this.pal.duneLight, this.pal.duneMid, this.pal.accentSoft], 110);
     this.shake = Math.max(this.shake, 4);
     if (this.audio) {
-      this.audio.sfx('thump');
+      this.audio.unlock();
+      this.audio.sfx('thumper');
       this.audio.sfx('drop');
     }
     this.onToast(`THUMPER ${String(thumper.id).padStart(2, '0')} PLANTED · VIBRATION ONLINE`, 'success');
@@ -584,6 +607,16 @@ export class DesertEngine {
 
   gust() {
     const dir = Math.random() > 0.5 ? 1 : -1;
+    this.gustT = 1.5;
+    this.gustDir = dir;
+    // Kick the sand itself, not just the airborne dust.
+    for (const g of this.grains) {
+      if (Math.random() < 0.24) {
+        g.vx += dir * rand(70, 240);
+        g.vy += rand(-55, 55);
+        g.hot = Math.max(g.hot, rand(0.18, 0.72));
+      }
+    }
     for (let i = 0; i < 120; i += 1) {
       this.particles.push({
         x: rand(-50, this.w * 0.3),
@@ -781,7 +814,9 @@ export class DesertEngine {
   }
 
   _updateGrains(dt) {
-    const windX = this.wind * 1.1;
+    this.gustT = Math.max(0, this.gustT - dt);
+    const gustPush = this.gustT > 0 ? this.gustT * this.gustDir * 120 : 0;
+    const windX = this.wind * 1.1 + gustPush;
     const windY = Math.sin(this.time * 0.22) * 2.2;
     const p = this.pointer;
     // Sand stirs under the pointer anywhere on the page, not just in the hero.
@@ -827,6 +862,19 @@ export class DesertEngine {
       else if (g.x > w + 8) g.x = -8;
       if (g.y < -8) g.y = h + 8;
       else if (g.y > h + 8) g.y = -8;
+    }
+
+    // Slow wind-driven sand streaks curving over the dunes.
+    const streakPush = this.wind * 1.5 + (this.gustT > 0 ? this.gustDir * this.gustT * 170 : 0);
+    for (const s of this.sandStreaks) {
+      s.x += (s.speed + streakPush) * dt;
+      if (s.x > w + 40) {
+        s.x = -s.len - rand(10, 160);
+        s.y = rand(0.04, 0.96);
+      } else if (s.x < -s.len - 240) {
+        s.x = w + rand(10, 160);
+        s.y = rand(0.04, 0.96);
+      }
     }
 
     // a little airborne dust so the desert always breathes
@@ -1085,6 +1133,11 @@ export class DesertEngine {
             150
           );
         }
+        w.pulseTimer = (w.pulseTimer || 0) - dt;
+        if (w.pulseTimer <= 0) {
+          w.pulseTimer = 0.38;
+          this._ring(w.x, w.y, 70 + w.radius * 2.4, this.pal.duneLight, 1.0, 0.7);
+        }
         if (w.stateT > 1.25 && w.targetThumper) {
           const t = w.targetThumper;
           if (this.thumpers.includes(t)) {
@@ -1170,6 +1223,40 @@ export class DesertEngine {
         w.trailTimer = 0;
         w.trail.unshift({ x: w.x, y: w.y });
         if (w.trail.length > 150) w.trail.pop();
+      }
+
+      // wake: kicked-up sand and soft surface rings while a worm cruises
+      if (w.speed > 18 && !REDUCED) {
+        if (this.quality < 2) {
+          w.wakeTimer -= dt;
+          if (w.wakeTimer <= 0) {
+            w.wakeTimer = rand(0.07, 0.15);
+            if (this.particles.length < 1100) {
+              this.particles.push({
+                x: w.x + rand(-w.radius, w.radius),
+                y: w.y + rand(-w.radius, w.radius),
+                vx: -Math.cos(w.heading) * rand(8, 34) + rand(-18, 18),
+                vy: rand(-34, -8),
+                life: rand(0.45, 1.15),
+                maxLife: 1.15,
+                size: rand(0.8, 2.4),
+                color:
+                  Math.random() < 0.2
+                    ? this.pal.accentSoft
+                    : Math.random() < 0.55
+                      ? this.pal.duneLight
+                      : this.pal.duneMid,
+                drag: 0.8,
+                glow: Math.random() < 0.1,
+              });
+            }
+          }
+        }
+        w.wakeRing -= dt;
+        if (w.wakeRing <= 0) {
+          w.wakeRing = rand(0.8, 1.25);
+          this._ring(w.x, w.y, 44 + w.radius * 2.2, this.pal.shadow, 0.85, 0.8);
+        }
       }
     }
 
@@ -1276,6 +1363,7 @@ export class DesertEngine {
 
     this._drawSky(ctx);
     this._drawDunes(ctx);
+    this._drawSandStreaks(ctx);
     this._drawGrains(ctx);
     this._drawSpice(ctx);
     this._drawWormTrails(ctx);
@@ -1393,6 +1481,39 @@ export class DesertEngine {
     }
   }
 
+  _drawSandStreaks(ctx) {
+    if (REDUCED || this.quality >= 2 || !this.sandStreaks.length) return;
+    const p = this.pal;
+    const w = this.w;
+    const h = this.h;
+    const t = this.time;
+    const gust = this.gustT > 0 ? this.gustT : 0;
+
+    // Two batched passes: broad soft veils and fine wind streaks.
+    for (let pass = 0; pass < 2; pass += 1) {
+      const wide = pass === 0;
+      let started = false;
+      for (const s of this.sandStreaks) {
+        if (s.wide !== wide) continue;
+        if (s.x + s.len < -20 || s.x > w + 20) continue;
+        if (!started) {
+          ctx.beginPath();
+          started = true;
+        }
+        const y = s.y * h;
+        const lift = s.lift * (1 + gust * 0.8) * (0.75 + 0.25 * Math.sin(t * 0.7 + s.phase));
+        const x2 = s.x + s.len * (1 + gust * 0.35);
+        ctx.moveTo(s.x, y);
+        ctx.quadraticCurveTo((s.x + x2) / 2, y - lift, x2, y + 2.5);
+      }
+      if (!started) continue;
+      ctx.strokeStyle = rgba(wide ? p.duneLight : p.glow, (wide ? 0.075 : 0.12) + gust * 0.06);
+      ctx.lineWidth = wide ? 2.4 : 1;
+      ctx.lineCap = 'round';
+      ctx.stroke();
+    }
+  }
+
   _drawGrains(ctx) {
     const p = this.pal;
     const buckets = this._grainBuckets;
@@ -1450,6 +1571,29 @@ export class DesertEngine {
         const o = g.hot * 1.9;
         ctx.fillRect(g.x - o, g.y - o, s, s);
       }
+    }
+
+    // Fast hot grains leave short glowing streaks behind them.
+    if ((hotLow.length || hotHigh.length) && this.quality < 2) {
+      ctx.strokeStyle = rgba(p.glow, 0.42);
+      ctx.lineWidth = 1;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      let trails = 0;
+      const addTrail = (list) => {
+        for (let j = 0; j < list.length; j += 1) {
+          const g = list[j];
+          const sp2 = g.vx * g.vx + g.vy * g.vy;
+          if (sp2 < 10000) continue;
+          const k = Math.min(0.045, 9 / Math.sqrt(sp2));
+          ctx.moveTo(g.x - g.vx * k, g.y - g.vy * k);
+          ctx.lineTo(g.x, g.y);
+          trails += 1;
+        }
+      };
+      addTrail(hotLow);
+      addTrail(hotHigh);
+      if (trails) ctx.stroke();
     }
   }
 
@@ -1532,6 +1676,10 @@ export class DesertEngine {
       ctx.strokeStyle = rgba(p.duneLight, 0.11);
       ctx.lineWidth = 9;
       ctx.stroke();
+
+      ctx.strokeStyle = rgba(p.duneLight, 0.16);
+      ctx.lineWidth = 2.6;
+      ctx.stroke();
     }
   }
 
@@ -1560,6 +1708,17 @@ export class DesertEngine {
       const remaining = 1 - t.t / t.life;
       ctx.save();
       ctx.translate(t.x, t.y);
+
+      // continuous ground waves pulsing out with each hammer beat
+      for (let k = 0; k < 2; k += 1) {
+        const ph = (t.phase + k * 0.5) % 1;
+        const rad = 20 + ph * 88;
+        ctx.beginPath();
+        ctx.arc(0, 4, rad, 0, TAU);
+        ctx.strokeStyle = rgba(p.accentSoft, (1 - ph) * 0.28);
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+      }
 
       // life ring
       ctx.beginPath();
@@ -1792,6 +1951,8 @@ export class DesertEngine {
     const right = this._wormRight || (this._wormRight = []);
     const ridgeL = this._wormRidgeL || (this._wormRidgeL = []);
     const ridgeR = this._wormRidgeR || (this._wormRidgeR = []);
+    const bellyL = this._wormBellyL || (this._wormBellyL = []);
+    const bellyR = this._wormBellyR || (this._wormBellyR = []);
 
     const traceRibbon = (l, r, n) => {
       ctx.beginPath();
@@ -1810,6 +1971,8 @@ export class DesertEngine {
       right.length = 0;
       ridgeL.length = 0;
       ridgeR.length = 0;
+      bellyL.length = 0;
+      bellyR.length = 0;
 
       for (let i = 0; i < len; i += 1) {
         const pt = hist[i];
@@ -1825,10 +1988,15 @@ export class DesertEngine {
         const nx = -dy / dl;
         const ny = dx / dl;
         const taper = 1 - (i / len) * 0.86;
-        const r = w.radius * taper * mawK;
+        // subtle breathing wave along the body keeps the silhouette alive
+        const wobble = 1 + 0.12 * Math.sin(this.time * 4.4 + i * 0.58 + w.seed);
+        const r = w.radius * taper * mawK * wobble;
         const hw = r * 1.06;
         left.push({ x: pt.x + nx * hw, y: pt.y + ny * hw });
         right.push({ x: pt.x - nx * hw, y: pt.y - ny * hw });
+        // shaded flank ribbon gives the tube cylindrical volume
+        bellyL.push({ x: pt.x - nx * hw * 0.88, y: pt.y - ny * hw * 0.88 });
+        bellyR.push({ x: pt.x - nx * hw * 0.28, y: pt.y - ny * hw * 0.28 });
         const rw = hw * 0.34;
         ridgeL.push({ x: pt.x - 1.5 + nx * rw, y: pt.y - 2.2 + ny * rw });
         ridgeR.push({ x: pt.x - 1.5 - nx * rw, y: pt.y - 2.2 - ny * rw });
@@ -1856,6 +2024,11 @@ export class DesertEngine {
       ctx.arc(headPt.x, headPt.y, headR, 0, TAU);
       ctx.fill();
 
+      // shaded flank
+      traceRibbon(bellyL, bellyR, len);
+      ctx.fillStyle = rgba(p.shadow, 0.16);
+      ctx.fill();
+
       // sunlit ridge along the back
       traceRibbon(ridgeL, ridgeR, len);
       ctx.fillStyle = lightStyle;
@@ -1875,6 +2048,23 @@ export class DesertEngine {
       const neck = hist[Math.min(3, hist.length - 1)];
       const angle = Math.atan2(head.y - neck.y, head.x - neck.x);
 
+      // rim light and closed maw slit on the snout
+      ctx.save();
+      ctx.translate(head.x, head.y);
+      ctx.rotate(angle);
+      ctx.beginPath();
+      ctx.arc(0, 0, headR * 0.84, -2.55, -0.55);
+      ctx.strokeStyle = rgba(p.duneLight, 0.32);
+      ctx.lineWidth = 1.6;
+      ctx.lineCap = 'round';
+      ctx.stroke();
+      if (w.maw < 0.08) {
+        ctx.beginPath();
+        ctx.ellipse(headR * 0.5, 0, headR * 0.16, headR * 0.5, 0, 0, TAU);
+        ctx.fillStyle = rgba(p.shadow, 0.32);
+        ctx.fill();
+      }
+      ctx.restore();
 
       // lure line
       if (w.state === 'lure' && w.lure && this.thumpers.includes(w.lure)) {
@@ -1935,6 +2125,13 @@ export class DesertEngine {
         ctx.arc(0, 0, r * 0.34, 0, TAU);
         ctx.fillStyle = rgba(p.accent, 0.38 + 0.2 * Math.sin(this.time * 6));
         ctx.fill();
+
+        // outer pressure ring
+        ctx.beginPath();
+        ctx.arc(0, 0, r * (1.25 + 0.16 * Math.sin(this.time * 5.5)), 0, TAU);
+        ctx.strokeStyle = rgba(p.accentSoft, 0.32 * open);
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
 
         ctx.restore();
       }
