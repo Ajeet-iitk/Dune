@@ -88,6 +88,21 @@ function roundRect(ctx, x, y, w, h, r) {
   ctx.closePath();
 }
 
+/* first-person terrain: real dune heights shared by the ground pass and the billboards */
+const dunesH = (x, y) =>
+  46 * (0.6 * Math.sin(x * 0.0062 + 1.3 * Math.sin(y * 0.0051)) + 0.4 * Math.sin(y * 0.0093 - x * 0.0031)) +
+  7 * Math.sin((x + y) * 0.021);
+const FPV_Z = (() => {
+  const a = [];
+  let z = 10;
+  while (z < 2800) {
+    a.push(z);
+    z += 2 + z * 0.022;
+  }
+  return Float32Array.from(a);
+})();
+const FPV_SNAP = 6;
+
 export class DesertEngine {
   constructor(canvas, options = {}) {
     this.canvas = canvas;
@@ -1205,7 +1220,7 @@ export class DesertEngine {
   /* ---------------- camera: CSS 3D over the canvases, pointer mapped back through the inverse ---------------- */
 
   cameraModes() {
-    return this.game && !this.game.over ? ['top', 'tilt', 'chase', 'fpv', 'cine'] : ['top', 'tilt', 'cine'];
+    return this.game && !this.game.over ? ['top', 'tilt', 'iso', 'low', 'chase', 'fpv', 'cine'] : ['top', 'tilt', 'iso', 'low', 'cine'];
   }
 
   setCamera(mode) {
@@ -1252,10 +1267,14 @@ export class DesertEngine {
     let fy = H / 2;
     if (c.mode === 'tilt') {
       rx = 48; sc = 1.9; fy = H * 0.6;
+    } else if (c.mode === 'iso') {
+      rx = 56; rz = 38; sc = 2.5; fy = H * 0.58;
+    } else if (c.mode === 'low') {
+      rx = 66; sc = 2.9; fy = H * 0.5;
     } else if (c.mode === 'chase') {
       const p = g && g.player;
-      rx = 38; sc = 2.1;
-      if (p) { fx = p.x; fy = p.y; }
+      rx = 52; sc = 2.25;
+      if (p) { fx = p.x + Math.cos(p.heading) * 90; fy = p.y + Math.sin(p.heading) * 90; }
     } else if (c.mode === 'cine') {
       rx = 42 + 8 * Math.sin(t * 0.13);
       rz = 6 * Math.sin(t * 0.08);
@@ -1375,22 +1394,35 @@ export class DesertEngine {
       F.lo.width = F.lw;
       F.lo.height = F.lh;
       F.img = F.lctx.createImageData(F.lw, F.lh);
+      F.ybuf = new Int16Array(F.lw);
+      F.nS = Math.ceil(FPV_Z.length / FPV_SNAP) + 1;
+      F.snaps = new Int16Array(F.lw * F.nS);
     }
     const ctx = F.ctx;
     const W = cw;
     const H = ch;
-    const focal = (W / 2) / Math.tan((86 * Math.PI) / 360);
+    F.fov = lerp(F.fov || 86, 86 + (g.boostT > 0 ? 14 : 0) + Math.min(6, pl.speed / 30), 1 - Math.pow(0.02, 0.016));
+    const focal = (W / 2) / Math.tan((F.fov * Math.PI) / 360);
     const th = pl.heading;
     const cs = Math.cos(th);
     const sn = Math.sin(th);
     const px = pl.x;
     const py = pl.y;
-    const camH = 24;
+    const eyeTarget = dunesH(pl.x, pl.y) + 34;
+    F.eye = F.eye === undefined ? eyeTarget : lerp(F.eye, eyeTarget, 1 - Math.pow(0.002, 0.016));
+    const eye = F.eye;
     const spdK = Math.min(1.5, pl.speed / 118);
     const shake = g.harvesting ? 1.4 : spdK * 0.9;
     const bob = Math.sin(t * 11) * shake * 1.6 + (g.stun > 0 ? Math.sin(t * 40) * 4 : 0);
     const y0 = H * 0.4 + bob;
     const fog = (f) => clamp(f / 2600, 0, 1);
+    F.turn = lerp(F.turn || 0, g.turnVis || 0, 1 - Math.pow(0.002, 0.016));
+    const roll = -F.turn * 0.04 + (g.stun > 0 ? Math.sin(t * 50) * 0.02 : 0);
+    ctx.save();
+    ctx.translate(W / 2, H / 2);
+    ctx.rotate(roll);
+    ctx.scale(1.07, 1.07);
+    ctx.translate(-W / 2, -H / 2);
 
     // ----- sky -----
     const sky = ctx.createLinearGradient(0, 0, 0, y0);
@@ -1440,10 +1472,11 @@ export class DesertEngine {
       ctx.fill();
     }
 
-    // ----- ground (low-res per-pixel pass, scaled up) -----
+    // ----- terrain: voxel-style march over real dune heights, lit by the sun -----
     const lw = F.lw;
     const lh = F.lh;
     const data = F.img.data;
+    data.fill(0);
     const dl = p.duneLight;
     const dm = p.duneMid;
     const dd = p.duneDark;
@@ -1451,77 +1484,107 @@ export class DesertEngine {
     const ac = p.accent;
     const wallX = this.w - this.wall.w;
     const patches = this.spicePatches.filter((s) => s.amount > 0.08);
-    const fcol = [196, 148, 92];
-    let k = 0;
-    for (let j = 0; j < lh; j += 1) {
-      const sy = ((j + 0.5) * H) / lh;
-      if (sy <= y0 + 1) {
-        for (let i = 0; i < lw; i += 1) { data[k + 3] = 0; k += 4; }
-        continue;
-      }
-      const f = (camH * focal) / (sy - y0);
-      const fg = fog(f);
-      for (let i = 0; i < lw; i += 1) {
-        const sx = ((i + 0.5) * W) / lw;
-        const r = ((sx - W / 2) / focal) * f;
-        const wx = px + f * cs - r * sn;
-        const wy = py + f * sn + r * cs;
-        let n = Math.sin(wx * 0.011 + 1.7 * Math.sin(wy * 0.013)) * 0.5 + Math.sin(wy * 0.021 - wx * 0.006) * 0.3 + Math.sin((wx + wy) * 0.05) * 0.2;
-        const rip = Math.sin(wx * 0.09 + wy * 0.035 + n * 3) * 0.09 * (1 - Math.min(1, f / 650));
-        const slope = Math.cos(wx * 0.011 + 1.7 * Math.sin(wy * 0.013)) * 0.34 * (1 - fg);
-        const sh = Math.min(1, Math.max(0, 0.5 + 0.42 * n + rip + slope));
-        const dk = 0.72 + 0.34 * sh;
-        let cr = (dm[0] + (dl[0] - dm[0]) * sh) * dk;
-        let cg = (dm[1] + (dl[1] - dm[1]) * sh) * dk;
-        let cb = (dm[2] + (dl[2] - dm[2]) * sh) * dk;
-        if (sh < 0.22) { const q = (0.22 - sh) * 2.2; cr += (dd[0] - cr) * q; cg += (dd[1] - cg) * q; cb += (dd[2] - cb) * q; }
-        for (let s = 0; s < patches.length; s += 1) {
-          const sp = patches[s];
-          const d = Math.hypot(wx - sp.x, wy - sp.y);
-          const rr = sp.r * 1.1;
-          if (d < rr) {
-            const q = (1 - d / rr) * 0.62 * Math.min(1, sp.amount * 1.6);
-            cr += (ac[0] - cr) * q; cg += (ac[1] - cg) * q; cb += (ac[2] - cb) * q;
+    const sunAz = -0.7;
+    const sunEl = nightT > 0.5 ? 0.9 : 0.62;
+    const Lx = Math.cos(sunAz) * Math.cos(sunEl);
+    const Ly = Math.sin(sunAz) * Math.cos(sunEl);
+    const Lz = Math.sin(sunEl);
+    const ybuf = F.ybuf;
+    const snaps = F.snaps;
+    const nS = F.nS;
+    const nz = FPV_Z.length;
+    const rowK = H / lh;
+    for (let i = 0; i < lw; i += 1) {
+      const tn = (((i + 0.5) * W) / lw - W / 2) / focal;
+      const dxw = cs - sn * tn;
+      const dyw = sn + cs * tn;
+      let top = lh;
+      for (let k = 0; k < nz; k += 1) {
+        const z = FPV_Z[k];
+        const wx = px + z * dxw;
+        const wy = py + z * dyw;
+        const isWall = wx > wallX;
+        const hgt = isWall ? 190 : dunesH(wx, wy);
+        const yl = (y0 + ((eye - hgt) * focal) / z) / rowK;
+        if (yl < top) {
+          const t0 = Math.max(0, Math.floor(yl));
+          const fg = fog(z);
+          let cr;
+          let cg;
+          let cb;
+          if (!isWall) {
+            const gx = (dunesH(wx + 6, wy) - hgt) / 6;
+            const gy2 = (dunesH(wx, wy + 6) - hgt) / 6;
+            const il = 1 / Math.sqrt(gx * gx + gy2 * gy2 + 1);
+            const lit = Math.min(1, Math.max(0, (Lz - gx * Lx - gy2 * Ly) * il * 1.05));
+            const rip = Math.sin(wx * 0.12 + wy * 0.045 + hgt * 0.25) * 0.06 * (1 - fg);
+            const sh = Math.min(1, Math.max(0, lit + rip));
+            const dk = 0.68 + 0.5 * sh;
+            cr = (dm[0] + (dl[0] - dm[0]) * sh) * dk;
+            cg = (dm[1] + (dl[1] - dm[1]) * sh) * dk;
+            cb = (dm[2] + (dl[2] - dm[2]) * sh) * dk;
+            if (sh < 0.3) { const q = (0.3 - sh) * 1.6; cr += (dd[0] - cr) * q; cg += (dd[1] - cg) * q; cb += (dd[2] - cb) * q; }
+            if (z < 1900) {
+              for (let m = 0; m < patches.length; m += 1) {
+                const sp = patches[m];
+                const d = Math.hypot(wx - sp.x, wy - sp.y);
+                const rr = sp.r * 1.1;
+                if (d < rr) {
+                  const q = (1 - d / rr) * 0.62 * Math.min(1, sp.amount * 1.6);
+                  cr += (ac[0] - cr) * q; cg += (ac[1] - cg) * q; cb += (ac[2] - cb) * q;
+                }
+              }
+            }
+          } else {
+            cr = 44; cg = 35; cb = 38;
           }
+          const q = Math.pow(fg, 1.15) * 0.85;
+          const fr = hz[0];
+          const fgc = hz[1];
+          const fb = hz[2];
+          for (let r = t0; r < top; r += 1) {
+            let rr = cr;
+            let gg = cg;
+            let bb = cb;
+            if (isWall) {
+              const hh = eye - ((r + 0.5) * rowK - y0) * z / focal;
+              const cx = Math.floor(wy / 26);
+              const cy = Math.floor(hh / 18);
+              const hs = ((cx * 73856093) ^ (cy * 19349663)) >>> 0;
+              if (hs % 6 === 0 && ((wy % 26) + 26) % 26 > 8 && ((wy % 26) + 26) % 26 < 18 && ((hh % 18) + 18) % 18 > 6 && ((hh % 18) + 18) % 18 < 12) {
+                rr = 235; gg = 160; bb = 90;
+              } else if (hh < 4) { rr = 60; gg = 48; bb = 50; }
+            }
+            const o = (r * lw + i) * 4;
+            data[o] = rr + (fr - rr) * q;
+            data[o + 1] = gg + (fgc - gg) * q;
+            data[o + 2] = bb + (fb - bb) * q;
+            data[o + 3] = 255;
+          }
+          top = t0;
         }
-        if (wx > wallX) { cr = 38; cg = 30; cb = 32; }
-        const q = Math.pow(fg, 1.15) * 0.85;
-        cr += (hz[0] - cr) * q; cg += (hz[1] - cg) * q; cb += (hz[2] - cb) * q;
-        data[k] = cr; data[k + 1] = cg; data[k + 2] = cb; data[k + 3] = 255;
-        k += 4;
+        if (k % FPV_SNAP === 0) snaps[i * nS + k / FPV_SNAP] = top;
+        if (top <= 0) {
+          for (let kk = k + 1; kk < nz; kk += 1) if (kk % FPV_SNAP === 0) snaps[i * nS + kk / FPV_SNAP] = 0;
+          break;
+        }
       }
+      ybuf[i] = top;
     }
     F.lctx.putImageData(F.img, 0, 0);
     ctx.imageSmoothingEnabled = true;
     ctx.drawImage(F.lo, 0, 0, lw, lh, 0, 0, W, H);
-
-    // ----- the Harkonnen wall, seen as a dark rampart -----
-    for (let sx = 0; sx < W; sx += 3) {
-      const dlt = Math.atan((sx - W / 2) / focal);
-      const a = th + dlt;
-      const dx = Math.cos(a);
-      if (dx < 0.02) continue;
-      const tt = (wallX - px) / dx;
-      if (tt <= 0 || tt > 2600) continue;
-      const f = tt * Math.cos(dlt);
-      const top = y0 - (270 - camH) * focal / f;
-      const bot = y0 + (camH * focal) / f;
-      const q = fog(f);
-      ctx.fillStyle = rgba(mix([38, 30, 34], hz, Math.pow(q, 1.1) * 0.8));
-      ctx.fillRect(sx, top, 3, bot - top);
-      // lit windows
-      if (f < 1300) {
-        const wy = py + tt * Math.sin(a);
-        const cell = Math.floor(wy / 34) * 7 + Math.floor(sx / 9);
-        for (let row = 0; row < 6; row += 1) {
-          if (((cell * 2654435761 + row * 97) >>> 7) % 5 === 0) {
-            const yy = top + ((row + 0.6) * (bot - top)) / 7;
-            ctx.fillStyle = `rgba(255,190,110,${0.7 * (1 - q)})`;
-            ctx.fillRect(sx, yy, 3, Math.max(1.5, (bot - top) / 40));
-          }
-        }
-      }
-    }
+    // skyline lookup for hiding things behind nearer dunes
+    const skylineAt = (sx, f) => {
+      let kk = 0;
+      let lo = 0;
+      let hi = nz - 1;
+      while (lo < hi) { const mid = (lo + hi) >> 1; if (FPV_Z[mid] < f) lo = mid + 1; else hi = mid; }
+      kk = lo;
+      const col = clamp(Math.floor((sx / W) * lw), 0, lw - 1);
+      const si = Math.max(0, Math.floor(kk / FPV_SNAP) - 1);
+      return snaps[col * nS + si] * rowK;
+    };
 
     // ----- billboards -----
     const items = [];
@@ -1551,9 +1614,17 @@ export class DesertEngine {
     for (const it of items) {
       const s = focal / it.f;
       const sx = W / 2 + it.r * s;
+      const hObj = dunesH(it.x, it.y);
+      const camH = eye - hObj;
       const gy = y0 + camH * s;
       const q = fog(it.f);
       const o = it.obj;
+      const skyY = skylineAt(sx, it.f);
+      if (skyY <= 0 || gy < 0) continue;
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(0, 0, W, Math.max(0, skyY + 2));
+      ctx.clip();
       if (it.kind === 'rock') {
         const wdt = o.r * 2.1 * s;
         const hgt = o.r * 3.1 * s;
@@ -1666,7 +1737,7 @@ export class DesertEngine {
         ctx.ellipse(sx, gy - rr * 0.6, rr, rr * 0.85, 0, 0, TAU);
         ctx.fill();
       } else if (it.kind === 'carry') {
-        const ay = y0 - (110 + (o.alt || 0) * 90 - camH) * s;
+        const ay = y0 + (eye - (hObj + 110 + (o.alt || 0) * 90)) * s;
         const sz = 58 * s;
         ctx.fillStyle = rgba(mix([46 * lum, 38 * lum, 36 * lum], hz, q * 0.7));
         ctx.beginPath();
@@ -1694,6 +1765,7 @@ export class DesertEngine {
         ctx.arc(sx, gy - hh - 3 * s, 3.2 * s, 0, TAU);
         ctx.fill();
       }
+      ctx.restore();
     }
 
     // ----- weather: storm fog and streaks -----
@@ -1714,6 +1786,8 @@ export class DesertEngine {
       ctx.fillStyle = `rgba(4,6,20,${0.28 * nightT})`;
       ctx.fillRect(0, 0, W, H);
     }
+
+    ctx.restore();
 
     // ----- worm danger vignette -----
     let near = 9999;
@@ -1798,6 +1872,28 @@ export class DesertEngine {
     ctx.beginPath();
     ctx.arc(W / 2, y0 + H * 0.18, 5, 0, TAU);
     ctx.stroke();
+
+    // dashboard dials: speed (left) and fuel (right)
+    const dial = (cx, cy, r, val, label, warn) => {
+      ctx.save();
+      ctx.translate(jx, jy);
+      ctx.strokeStyle = 'rgba(244,194,107,0.28)';
+      ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(cx, cy, r, Math.PI * 0.85, Math.PI * 2.15); ctx.stroke();
+      ctx.strokeStyle = warn ? 'rgba(255,90,60,0.95)' : 'rgba(255,205,120,0.95)';
+      ctx.beginPath(); ctx.arc(cx, cy, r, Math.PI * 0.85, Math.PI * (0.85 + 1.3 * clamp(val, 0, 1))); ctx.stroke();
+      const na = Math.PI * (0.85 + 1.3 * clamp(val, 0, 1));
+      ctx.lineWidth = 1.6;
+      ctx.strokeStyle = 'rgba(255,240,200,0.95)';
+      ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + Math.cos(na) * r * 0.85, cy + Math.sin(na) * r * 0.85); ctx.stroke();
+      ctx.fillStyle = 'rgba(255,225,165,0.8)';
+      ctx.font = `600 ${Math.max(8, Math.round(H * 0.018))}px "IBM Plex Mono", monospace`;
+      ctx.textAlign = 'center';
+      ctx.fillText(label, cx, cy + r * 0.62);
+      ctx.restore();
+    };
+    dial(W * 0.3, H * 0.955, H * 0.065, pl.speed / 205, 'SPD', false);
+    dial(W * 0.7, H * 0.955, H * 0.065, g.reserve / 100, 'FUEL', g.reserve < 25);
 
     this._fpvTrails(0.016);
     this._drawFpvMap(F, g);
@@ -1909,7 +2005,27 @@ export class DesertEngine {
     c.fillText('SEISMIC MAP · WORM SIGN', 6, 11);
   }
 
+  _camSky() {
+    const key = Math.round((this.nightT || 0) * 40);
+    if (key === this._camSkyKey) return;
+    this._camSkyKey = key;
+    const st = document.documentElement.style;
+    const p = this.pal;
+    const c = (a) => `rgb(${Math.round(a[0])},${Math.round(a[1])},${Math.round(a[2])})`;
+    st.setProperty('--cam-sky-top', c(p.skyTop));
+    st.setProperty('--cam-haze', c(mix(p.skyBot, p.haze, 0.55)));
+  }
+
   _camApply(str, org) {
+    if (str) {
+      this._camSky();
+      if (!this._camHaze) {
+        this._camHaze = document.createElement('div');
+        this._camHaze.className = 'cam-haze';
+        this._camHaze.setAttribute('aria-hidden', 'true');
+        document.body.appendChild(this._camHaze);
+      }
+    }
     if (!this._camEls) this._camEls = [this.canvas, document.getElementById('spice-canvas')].filter(Boolean);
     for (const el of this._camEls) {
       el.style.transform = str;
@@ -3790,6 +3906,7 @@ export class DesertEngine {
         fwd = g.steer.y < this.h * 0.86 ? 1 : 0;
       }
       if (g.over || g.extract === 'lift' || g.stun > 0) { turn = 0; fwd = 0; }
+      g.turnVis = turn;
       h.heading += turn * 2.1 * dt;
       ix = fwd ? Math.cos(h.heading) : 0;
       iy = fwd ? Math.sin(h.heading) : 0;

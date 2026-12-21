@@ -433,7 +433,7 @@ function handleGameEnd(result) {
   gOver.hidden = false;
 }
 
-const CAM_NAMES = { top: 'OVERVIEW', tilt: 'TILTED VIEW', chase: 'CHASE CAM', fpv: 'FIRST PERSON · A/D TURN · W DRIVE · T THUMPER AHEAD', cine: 'CINEMATIC' };
+const CAM_NAMES = { top: 'OVERVIEW', tilt: 'TILTED VIEW', iso: 'ISOMETRIC · CORNER VIEW', low: 'LOW ANGLE · ON THE DUNES', chase: 'CHASE CAM', fpv: 'FIRST PERSON · A/D TURN · W DRIVE · T THUMPER AHEAD', cine: 'CINEMATIC' };
 function cycleCamera() {
   if (!engine || !duneMode) return;
   const m = engine.cycleCamera();

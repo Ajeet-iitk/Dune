@@ -103,7 +103,8 @@ html.is-surviving .dune-tools,html.is-surviving .dune-score{display:none!importa
 
 /* Dune camera: the canvases are tilted in 3D, so give the edges something to fade into */
 #desert-canvas,#spice-canvas{will-change:transform}
-html.cam-on,html.cam-on body{background:#b8895a}
+html.cam-on{background:linear-gradient(to bottom,var(--cam-sky-top,#c98b52),var(--cam-haze,#e5c79a) 45%,#b8895a)}
+html.cam-on body{background:transparent}
 
 /* first-person view + seismic map */
 .fpv-canvas,.fpv-map{display:none;position:fixed;pointer-events:none}
@@ -111,3 +112,7 @@ html.cam-on,html.cam-on body{background:#b8895a}
 .fpv-map{left:12px;bottom:58px;z-index:61;border-radius:3px;box-shadow:0 4px 18px rgba(0,0,0,.45)}
 html.cam-fpv .fpv-canvas,html.cam-fpv .fpv-map{display:block}
 @media (orientation:landscape) and (max-height:520px){.fpv-map{bottom:44px;left:8px}}
+
+/* horizon haze over tilted cameras: far sand dissolves into the sky */
+.cam-haze{display:none;position:fixed;inset:0;z-index:3;pointer-events:none;background:linear-gradient(to bottom,var(--cam-haze,#e5c79a) 0%,rgba(0,0,0,0) 30%),radial-gradient(ellipse at 50% 58%,rgba(0,0,0,0) 52%,rgba(28,12,4,.42) 100%)}
+html.cam-on:not(.cam-fpv) .cam-haze{display:block}
