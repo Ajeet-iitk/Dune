@@ -452,3 +452,7 @@ html.is-still *,
 html.is-still *::before,
 html.is-still *::after { animation: none !important; }
 html.is-still .ai-flares { display: none; }
+
+.sh-way { grid-template-columns: repeat(5, 1fr); }
+.sh-way button { font-size: 10px; letter-spacing: 0.06em; }
+@media (max-width: 760px) { .sh-way { grid-template-columns: repeat(2, 1fr); } .ship__tab { font-size: 8.5px; } }

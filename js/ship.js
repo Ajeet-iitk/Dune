@@ -92,7 +92,7 @@ const swatches = (group, map) =>
   Object.entries(map).map(([k, v]) => `<button type="button" class="sw-dot" role="radio" aria-checked="false" aria-label="${v.name}" title="${v.name}" data-${group}="${k}" style="--c:${v.hex}"></button>`).join('');
 
 const TABS = [
-  ['look', 'Look'], ['motion', 'Motion'], ['sound', 'Sound'], ['world', 'World'], ['ctrl', 'Controls'],
+  ['key', 'Essentials'], ['look', 'Look'], ['motion', 'Motion'], ['world', 'World'], ['more', 'More'],
 ];
 
 const MARKUP = `
@@ -111,8 +111,22 @@ const MARKUP = `
     </div>
 
     <div class="ship__panes">
-      <div class="ship__pane is-active" role="tabpanel" id="pane-look" aria-labelledby="tab-look">
-        ${wormSwitch('night', 'Nightfall', 'Two moons over indigo dunes')}
+      <div class="ship__pane is-active" role="tabpanel" id="pane-key" aria-labelledby="tab-key">
+        ${wormSwitch('night', 'Nightfall', 'Day and night')}
+        ${wormSwitch('dune', 'Dune mode', 'Interface melts, worms feast')}
+        ${wormSwitch('sound', 'Sound', 'Master mute')}
+        ${wormSlider('volume', 'Volume', 'Score and desert', 0, 100, 60)}
+        <div class="sh-hard">
+          ${hard('music', 'Play / pause', 'i-play')}
+          ${hard('thumper', 'Thumper', 'i-thumper')}
+          ${hard('worm', 'Call a worm', 'i-worm')}
+          ${hard('gust', 'Gust', 'i-wind')}
+          ${hard('raid', 'Send a raid', 'i-locate')}
+          ${hard('hunt', 'Start a hunt', 'i-harvester')}
+        </div>
+      </div>
+
+      <div class="ship__pane" role="tabpanel" id="pane-look" aria-labelledby="tab-look" hidden>
         <div class="sh-row sh-row--stack"><div class="sh-row__txt"><b>Accent colour</b><small>Interface, spice and glow</small></div>
           <div class="sw-row" role="radiogroup" aria-label="Accent colour">${swatches('accent', ACCENTS)}</div></div>
         <div class="sh-row sh-row--stack"><div class="sh-row__txt"><b>Sand tone</b><small>Tint of the whole desert</small></div>
@@ -128,54 +142,41 @@ const MARKUP = `
       </div>
 
       <div class="ship__pane" role="tabpanel" id="pane-motion" aria-labelledby="tab-motion" hidden>
-        ${wormSlider('wind', 'Wind force', 'Sand, smoke and dust', 0, 200, 100)}
-        ${wormSlider('wormSpeed', 'Worm speed', 'How fast Shai-Hulud moves', 30, 200, 100)}
-        ${wormSlider('harvSpeed', 'Harvester speed', 'Crawler pace', 30, 200, 100)}
-        ${wormSwitch('calm', 'Interface motion', 'Navbar, glints and flares animate')}
-        ${wormSwitch('grooves', 'Cursor trails', 'Your pointer carves the sand')}
-        ${wormSwitch('shake', 'Screen shake', 'Impacts rattle the view')}
-        <div class="sh-row sh-row--stack"><div class="sh-row__txt"><b>Desert detail</b><small>Auto tunes itself to your frame rate</small></div>
+        <div class="sh-row sh-row--stack"><div class="sh-row__txt"><b>Desert detail</b><small>Lower it if the page feels slow</small></div>
           <div class="wseg" role="radiogroup" aria-label="Desert detail">
             <button type="button" role="radio" aria-checked="true" data-q="auto">Auto</button>
             <button type="button" role="radio" aria-checked="false" data-q="2">Light</button>
             <button type="button" role="radio" aria-checked="false" data-q="1">Mid</button>
             <button type="button" role="radio" aria-checked="false" data-q="0">Full</button>
           </div></div>
-      </div>
-
-      <div class="ship__pane" role="tabpanel" id="pane-sound" aria-labelledby="tab-sound" hidden>
-        ${wormSwitch('sound', 'Sound', 'Master mute')}
-        ${wormSlider('volume', 'Volume', 'Score and desert', 0, 100, 60)}
-        <div class="sh-hard sh-hard--3">
-          ${hard('music', 'Play / pause', 'i-play')}
-          ${hard('ost', 'Zimmer score', 'i-mic')}
-          ${hard('drone', 'Desert drone', 'i-wind')}
-        </div>
+        ${wormSlider('wind', 'Wind force', 'Sand, smoke and dust', 0, 200, 100)}
+        ${wormSlider('wormSpeed', 'Worm speed', 'How fast Shai-Hulud moves', 30, 200, 100)}
+        ${wormSlider('harvSpeed', 'Harvester speed', 'Crawler pace', 30, 200, 100)}
+        ${wormSwitch('calm', 'Interface motion', 'Navbar, glints and flares animate')}
+        ${wormSwitch('grooves', 'Cursor trails', 'Your pointer carves the sand')}
+        ${wormSwitch('shake', 'Screen shake', 'Impacts rattle the view')}
       </div>
 
       <div class="ship__pane" role="tabpanel" id="pane-world" aria-labelledby="tab-world" hidden>
-        ${wormSwitch('dune', 'Dune mode', 'Interface melts, worms feast')}
         ${wormSwitch('raids', 'Fremen raids', 'Charges on harvesters')}
         ${wormSwitch('hunts', 'Worm hunts', 'Worms stalk crawlers')}
         <div class="sh-hard sh-hard--3">
-          ${hard('raid', 'Send a raid', 'i-locate')}
-          ${hard('hunt', 'Start a hunt', 'i-harvester')}
-          ${hard('worm', 'Call a worm', 'i-worm')}
+          ${hard('ost', 'Zimmer score', 'i-mic')}
+          ${hard('drone', 'Desert drone', 'i-wind')}
+          ${hard('fullscreen', 'Fullscreen', 'i-arrow-ur')}
         </div>
       </div>
 
-      <div class="ship__pane" role="tabpanel" id="pane-ctrl" aria-labelledby="tab-ctrl" hidden>
+      <div class="ship__pane" role="tabpanel" id="pane-more" aria-labelledby="tab-more" hidden>
         <div class="sh-hard">
-          ${hard('thumper', 'Thumper', 'i-thumper')}
-          ${hard('gust', 'Gust', 'i-wind')}
           ${hard('sync', 'Sync GitHub', 'i-refresh')}
           ${hard('callsign', 'Callsign', 'i-github')}
           ${hard('manual', 'Manual', 'i-book')}
-          ${hard('fullscreen', 'Fullscreen', 'i-arrow-ur')}
         </div>
         <div class="sh-way">
           <button type="button" data-go="desert">Desert</button><button type="button" data-go="harvest">Harvest</button>
-          <button type="button" data-go="explore">Explore</button><button type="button" data-go="transmission">Transmission</button>
+          <button type="button" data-go="explore">Explore</button><button type="button" data-go="orbit">Orbit</button>
+          <button type="button" data-go="transmission">Transmission</button>
         </div>
         <p class="ship__keys"><span>T</span> thumper <span>W</span> worm <span>G</span> gust <span>N</span> night <span>D</span> Dune <span>M</span> mute <span>C</span> deck <span>?</span> manual</p>
       </div>

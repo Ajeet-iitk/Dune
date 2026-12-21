@@ -347,7 +347,7 @@ export class DesertEngine {
     this.w = window.innerWidth;
     this.h = window.innerHeight;
     const mobile = this.w < 760;
-    const caps = mobile ? [1.4, 1.2, 1.0] : [1.6, 1.3, 1.0];
+    const caps = mobile ? [1.25, 1.1, 1.0] : [1.35, 1.15, 1.0];
     this.dpr = Math.min(window.devicePixelRatio || 1, caps[this.quality] || 1);
     this.canvas.width = Math.floor(this.w * this.dpr);
     this.canvas.height = Math.floor(this.h * this.dpr);
@@ -429,7 +429,7 @@ export class DesertEngine {
         const x = rand(this.w * 0.05, this.w - reserve);
         const y = rand(this.h * 0.22, this.h * 0.93);
         // keep the hero headline area (upper left) free of big rocks
-        if (this.w > 760 && x < this.w * 0.52 && y < this.h * 0.86) continue;
+        if (this.w > 760 && ((y < this.h * 0.56 && x < this.w * 0.88) || (x < this.w * 0.52 && y < this.h * 0.95))) continue;
         if (spots.every((s) => dist(s.x, s.y, x, y) > minGap)) {
           spots.push({ x, y });
           return { x, y };
@@ -450,11 +450,11 @@ export class DesertEngine {
         boulders.push({
           ox: Math.cos(ang) * t + rand(-6, 6),
           oy: Math.sin(ang) * t + rand(-8, 8),
-          b: seedBoulder(rand(20, 32) * small, rand(11, 17) * small, rand(26, 44) * small),
+          b: seedBoulder(rand(20, 34) * small, rand(11, 18) * small, rand(40, 72) * small),
         });
         circles.push({ x: at.x + Math.cos(ang) * t, y: at.y + Math.sin(ang) * t, r: 28 * small });
       }
-      rocks.push({ x: at.x, y: at.y, boulders, cliff: true });
+      rocks.push({ x: at.x, y: at.y, boulders, cliff: true, pebbles: Array.from({ length: 9 }, () => ({ x: rand(-70, 80) * small, y: rand(-10, 26) * small, s: rand(1.2, 3.2) })) });
     }
     // scattered outcroppings
     for (let c = 0; c < 6; c += 1) {
@@ -466,10 +466,10 @@ export class DesertEngine {
         boulders.push({
           ox: rand(-26, 26) * small,
           oy: rand(-12, 14) * small,
-          b: seedBoulder(rand(11, 22) * small, rand(7, 12) * small, rand(10, 24) * small),
+          b: seedBoulder(rand(11, 22) * small, rand(7, 12) * small, rand(16, 34) * small),
         });
       }
-      rocks.push({ x: at.x, y: at.y, boulders, cliff: false });
+      rocks.push({ x: at.x, y: at.y, boulders, cliff: false, pebbles: Array.from({ length: 6 }, () => ({ x: rand(-40, 46) * small, y: rand(-6, 24) * small, s: rand(1, 2.6) })) });
       circles.push({ x: at.x, y: at.y, r: 34 * small });
     }
     rocks.sort((a, b) => a.y - b.y);
@@ -479,26 +479,53 @@ export class DesertEngine {
 
   _drawRocks(ctx) {
     if (!this.rocks) return;
+    // rocks never move, so they are painted once per size / time-of-day and then blitted
+    const key = `${this.w}x${this.h}:${Math.round(this.nightT * 14)}:${this.pal.duneLight.join(',')}`;
+    if (this._rockKey !== key) {
+      this._rockKey = key;
+      const c = this._rockCanvas || (this._rockCanvas = document.createElement('canvas'));
+      const s = Math.min(this.dpr, 1.25);
+      c.width = Math.ceil(this.w * s);
+      c.height = Math.ceil(this.h * s);
+      const g = c.getContext('2d');
+      g.setTransform(s, 0, 0, s, 0, 0);
+      g.clearRect(0, 0, this.w, this.h);
+      this._renderRocks(g);
+    }
+    ctx.drawImage(this._rockCanvas, 0, 0, this.w, this.h);
+  }
+
+  _renderRocks(g) {
     const p = this.pal;
     const night = this.nightT;
-    const dark = mix(mix([74, 56, 44], [30, 26, 40], night), p.shadow, 0.25);
-    const light = mix(mix([176, 138, 98], [92, 86, 120], night), p.duneLight, 0.2);
+    const dark = mix(mix([62, 46, 36], [24, 21, 34], night), p.shadow, 0.3);
+    const mid = mix(mix([124, 94, 68], [58, 54, 80], night), p.duneMid, 0.2);
+    const light = mix(mix([196, 156, 112], [104, 98, 134], night), p.duneLight, 0.25);
     const Lx = -0.72;
     const Ly = -0.69;
     for (const r of this.rocks) {
-      // shadows first (light from the upper left, so they fall lower right)
-      ctx.fillStyle = rgba(p.shadow, 0.26);
+      // soft ground shadow: a long penumbra then a tighter, darker core
       for (const bl of r.boulders) {
         const { base, hgt } = bl.b;
-        ctx.beginPath();
-        base.forEach((pt, i) => {
-          const x = r.x + bl.ox + pt[0] * 1.08 + hgt * 0.95;
-          const y = r.y + bl.oy + pt[1] * 1.08 + hgt * 0.55;
-          if (i === 0) ctx.moveTo(x, y);
-          else ctx.lineTo(x, y);
-        });
-        ctx.closePath();
-        ctx.fill();
+        for (let pass = 0; pass < 2; pass += 1) {
+          const k = pass === 0 ? 1.28 : 1.0;
+          g.fillStyle = rgba(p.shadow, pass === 0 ? 0.13 : 0.24);
+          g.beginPath();
+          base.forEach((pt, i) => {
+            const x = r.x + bl.ox + pt[0] * k + hgt * 1.15 * (pass === 0 ? 1.15 : 1);
+            const y = r.y + bl.oy + pt[1] * k + hgt * 0.62;
+            if (i === 0) g.moveTo(x, y);
+            else g.lineTo(x, y);
+          });
+          g.closePath();
+          g.fill();
+        }
+        // contact darkening where rock meets sand
+        const ao = g.createRadialGradient(r.x + bl.ox, r.y + bl.oy + 3, 2, r.x + bl.ox, r.y + bl.oy + 3, Math.max(base[0][0], 12) * 1.7);
+        ao.addColorStop(0, rgba(p.shadow, 0.4));
+        ao.addColorStop(1, rgba(p.shadow, 0));
+        g.fillStyle = ao;
+        g.fillRect(r.x + bl.ox - 60, r.y + bl.oy - 40, 120, 90);
       }
       const list = r.boulders.slice().sort((a, b) => a.oy - b.oy);
       for (const bl of list) {
@@ -506,51 +533,100 @@ export class DesertEngine {
         const cy = r.y + bl.oy;
         const { base, top } = bl.b;
         const n = base.length;
-        // side walls: lit by how much they face the light
         for (let i = 0; i < n; i += 1) {
           const j = (i + 1) % n;
           const a = base[i][2];
           const b2 = base[j][2];
-          const mid = (a + (b2 < a ? b2 + TAU : b2)) / 2;
-          const nx = Math.cos(mid);
-          const ny = Math.sin(mid);
-          if (ny < -0.35) continue; // back faces hide behind the top
+          const m = (a + (b2 < a ? b2 + TAU : b2)) / 2;
+          const nx = Math.cos(m);
+          const ny = Math.sin(m);
+          if (ny < -0.35) continue;
           const lam = clamp((nx * Lx + ny * Ly) * 0.5 + 0.5, 0, 1);
-          ctx.fillStyle = rgba(mix(dark, light, lam * 0.85), 1);
-          ctx.beginPath();
-          ctx.moveTo(cx + base[i][0], cy + base[i][1]);
-          ctx.lineTo(cx + base[j][0], cy + base[j][1]);
-          ctx.lineTo(cx + top[j][0], cy + top[j][1]);
-          ctx.lineTo(cx + top[i][0], cy + top[i][1]);
-          ctx.closePath();
-          ctx.fill();
+          const sideTop = mix(dark, light, lam * 0.9);
+          const sideBase = mix(dark, p.shadow, 0.55 - lam * 0.2);
+          const mx = (base[i][0] + base[j][0]) / 2;
+          const myb = (base[i][1] + base[j][1]) / 2;
+          const myt = (top[i][1] + top[j][1]) / 2;
+          // vertical falloff: occluded at the foot, lit near the lip
+          const grad = g.createLinearGradient(cx + mx, cy + myb, cx + mx, cy + myt);
+          grad.addColorStop(0, rgba(sideBase));
+          grad.addColorStop(0.55, rgba(mix(sideBase, sideTop, 0.7)));
+          grad.addColorStop(1, rgba(sideTop));
+          g.fillStyle = grad;
+          g.beginPath();
+          g.moveTo(cx + base[i][0], cy + base[i][1]);
+          g.lineTo(cx + base[j][0], cy + base[j][1]);
+          g.lineTo(cx + top[j][0], cy + top[j][1]);
+          g.lineTo(cx + top[i][0], cy + top[i][1]);
+          g.closePath();
+          g.fill();
+          // sedimentary strata running along the wall, plus a vertical fissure
+          g.strokeStyle = rgba(p.shadow, 0.2 + (1 - lam) * 0.15);
+          g.lineWidth = 0.9;
+          g.beginPath();
+          for (const t of [0.3, 0.62]) {
+            g.moveTo(cx + lerp(base[i][0], top[i][0], t), cy + lerp(base[i][1], top[i][1], t));
+            g.lineTo(cx + lerp(base[j][0], top[j][0], t), cy + lerp(base[j][1], top[j][1], t));
+          }
+          g.stroke();
+          g.strokeStyle = rgba(light, lam * 0.35);
+          g.beginPath();
+          g.moveTo(cx + lerp(base[i][0], top[i][0], 0.88), cy + lerp(base[i][1], top[i][1], 0.88));
+          g.lineTo(cx + lerp(base[j][0], top[j][0], 0.88), cy + lerp(base[j][1], top[j][1], 0.88));
+          g.stroke();
         }
-        // sunlit top plateau
-        ctx.beginPath();
+        // sun-baked top plateau with a soft gradient
+        const tg = g.createLinearGradient(cx - 12, cy + top[0][1] - 8, cx + 14, cy + top[0][1] + 12);
+        tg.addColorStop(0, rgba(mix(light, p.duneLight, 0.45)));
+        tg.addColorStop(1, rgba(mix(mid, light, 0.5)));
+        g.fillStyle = tg;
+        g.beginPath();
         top.forEach((pt, i) => {
-          if (i === 0) ctx.moveTo(cx + pt[0], cy + pt[1]);
-          else ctx.lineTo(cx + pt[0], cy + pt[1]);
+          if (i === 0) g.moveTo(cx + pt[0], cy + pt[1]);
+          else g.lineTo(cx + pt[0], cy + pt[1]);
         });
-        ctx.closePath();
-        ctx.fillStyle = rgba(mix(light, p.duneLight, 0.35), 1);
-        ctx.fill();
-        ctx.strokeStyle = rgba(dark, 0.7);
-        ctx.lineWidth = 0.8;
-        ctx.stroke();
-        // a few cracks
-        ctx.beginPath();
-        for (const k of bl.b.cracks) {
-          ctx.moveTo(cx + top[k][0] * 0.3, cy + top[k][1] * 0.3 - 2);
-          ctx.lineTo(cx + top[k][0], cy + top[k][1]);
+        g.closePath();
+        g.fill();
+        // bright rim on the light-facing lip, dark on the far side: this sells the height
+        for (let i = 0; i < n; i += 1) {
+          const j = (i + 1) % n;
+          const a = base[i][2];
+          const b2 = base[j][2];
+          const m = (a + (b2 < a ? b2 + TAU : b2)) / 2;
+          const facing = Math.cos(m) * Lx + Math.sin(m) * Ly;
+          g.strokeStyle = facing > 0.2 ? rgba(p.duneLight, 0.85) : rgba(p.shadow, 0.5);
+          g.lineWidth = facing > 0.2 ? 1.4 : 0.9;
+          g.beginPath();
+          g.moveTo(cx + top[i][0], cy + top[i][1]);
+          g.lineTo(cx + top[j][0], cy + top[j][1]);
+          g.stroke();
         }
-        ctx.strokeStyle = rgba(dark, 0.55);
-        ctx.stroke();
-        // wind-blown sand piled against the base
-        ctx.fillStyle = rgba(p.duneLight, 0.32);
-        ctx.beginPath();
-        ctx.ellipse(cx + base[0][0] * 0.4 - 6, cy + base[0][1] * 0.5 + 8, base[0][0] * 0.6 + 8, 4, 0, 0, TAU);
-        ctx.fill();
+        g.strokeStyle = rgba(dark, 0.5);
+        g.lineWidth = 0.8;
+        g.beginPath();
+        for (const k of bl.b.cracks) {
+          g.moveTo(cx + top[k][0] * 0.3, cy + top[k][1] * 0.3 - 2);
+          g.lineTo(cx + top[k][0], cy + top[k][1]);
+        }
+        g.stroke();
       }
+      // scree and pebbles scattered around the foot
+      for (const pb of r.pebbles || []) {
+        g.fillStyle = rgba(p.shadow, 0.3);
+        g.beginPath();
+        g.ellipse(r.x + pb.x + pb.s * 0.8, r.y + pb.y + pb.s * 0.7, pb.s * 1.1, pb.s * 0.6, 0, 0, TAU);
+        g.fill();
+        g.fillStyle = rgba(mix(mid, light, 0.4));
+        g.beginPath();
+        g.ellipse(r.x + pb.x, r.y + pb.y, pb.s, pb.s * 0.75, 0, 0, TAU);
+        g.fill();
+      }
+      // wind-blown sand drifting up against the weather side
+      const f = r.boulders[0];
+      g.fillStyle = rgba(p.duneLight, 0.3);
+      g.beginPath();
+      g.ellipse(r.x + f.ox + 18, r.y + f.oy + 14, 34, 6, -0.2, 0, TAU);
+      g.fill();
     }
   }
 

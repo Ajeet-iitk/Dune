@@ -132,7 +132,7 @@ export function initOrbit({ canvas, getRepos, onSelect, hud }) {
     }
 
     // render target is a smaller canvas, upscaled smooth: sphere pixels cost O(Rs^2)
-    const Rs = Math.round(clamp(R * 0.85, 90, 250));
+    const Rs = Math.round(clamp(R * 0.7, 80, 190));
     const D = Rs * 2;
     const rc = document.createElement('canvas');
     rc.width = D;
@@ -518,6 +518,20 @@ export function initOrbit({ canvas, getRepos, onSelect, hud }) {
 
   /* ---------- draw ---------- */
 
+  const mkGlow = (inner) => {
+    const c = document.createElement('canvas');
+    c.width = c.height = 32;
+    const x = c.getContext('2d');
+    const g = x.createRadialGradient(16, 16, 0, 16, 16, 16);
+    g.addColorStop(0, inner);
+    g.addColorStop(1, 'rgba(100,140,255,0)');
+    x.fillStyle = g;
+    x.fillRect(0, 0, 32, 32);
+    return c;
+  };
+  const glowWarm = mkGlow('rgba(255,190,110,0.95)');
+  const glowCool = mkGlow('rgba(150,200,255,0.9)');
+
   function drawShip(sh) {
     if (sh.alpha < 0.02) return;
     const s = sh.size * sh.sc;
@@ -537,11 +551,7 @@ export function initOrbit({ canvas, getRepos, onSelect, hud }) {
     ctx.globalAlpha = sh.alpha;
     // engine glow: guild blue when cruising, spice orange while ferrying
     const ferry = sh.mode === 'out' || sh.mode === 'back';
-    const eg = ctx.createRadialGradient(-s * 0.9, 0, 0, -s * 0.9, 0, s * 1.6);
-    eg.addColorStop(0, ferry ? 'rgba(255,190,110,0.95)' : 'rgba(150,200,255,0.9)');
-    eg.addColorStop(1, 'rgba(100,140,255,0)');
-    ctx.fillStyle = eg;
-    ctx.fillRect(-s * 2.6, -s * 1.6, s * 3.2, s * 3.2);
+    ctx.drawImage(ferry ? glowWarm : glowCool, -s * 2.5, -s * 1.6, s * 3.2, s * 3.2);
     // hull
     ctx.beginPath();
     ctx.moveTo(s * 1.7, 0);
@@ -839,7 +849,7 @@ export function initOrbit({ canvas, getRepos, onSelect, hud }) {
       planet.rot += dt * (REDUCED ? 0.01 : 0.075);
       planet.rot2 += dt * (REDUCED ? 0.015 : 0.115);
       planetTick += 1;
-      if (planetTick % 2 === 0 || !planet.rendered) { renderPlanet(); planet.rendered = true; }
+      if (planetTick % 3 === 0 || !planet.rendered) { renderPlanet(); planet.rendered = true; }
     }
     draw();
     raf = requestAnimationFrame(frame);

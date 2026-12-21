@@ -1155,7 +1155,7 @@ html .nav {
 .brand__mark .bm-ring { animation: bmSpin 26s linear infinite; }
 .brand__mark .bm-crest { animation: bmSpin 18s linear infinite reverse; }
 .brand__mark .bm-core { animation: bmPulse 2.6s ease-in-out infinite; }
-.brand__mark { animation: bmGlow 3.6s ease-in-out infinite; }
+.brand__mark { filter: drop-shadow(0 0 12px rgba(255, 120, 40, 0.55)); }
 .brand:hover .brand__mark .bm-ring { animation-duration: 4s; }
 .brand:hover .brand__mark .bm-crest { animation-duration: 3s; }
 
@@ -1165,9 +1165,9 @@ html .nav {
   -webkit-background-clip: text;
   background-clip: text;
   -webkit-text-fill-color: transparent;
-  animation: brandSheen 6s ease-in-out infinite;
+  animation: brandSheen 9s ease-in-out 2s 3;
 }
-.brand__sub { animation: subBreathe 5s ease-in-out infinite; }
+
 
 .nav { animation: navDrop 0.9s var(--ease) both; }
 .brand { animation: navItemIn 0.8s var(--ease) both 0.15s; }
@@ -1273,10 +1273,10 @@ html:not([data-theme='night']) .flare--ban,
 html:not([data-theme='night']) .flare__stamp { color: #c43c20; text-shadow: none; }
 
 @keyframes flareLife {
-  0% { opacity: 0; filter: blur(3px); }
-  12% { opacity: 0.62; filter: blur(0); }
+  0% { opacity: 0; }
+  12% { opacity: 0.62; }
   78% { opacity: 0.55; }
-  100% { opacity: 0; filter: blur(2px); transform: rotate(var(--rot, 0deg)) translateY(-12px); }
+  100% { opacity: 0; transform: rotate(var(--rot, 0deg)) translateY(-12px); }
 }
 @keyframes flareType { to { max-width: 60ch; } }
 @keyframes flareCaret { 50% { border-right-color: transparent; } }
