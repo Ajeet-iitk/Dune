@@ -47,7 +47,7 @@ export class AudioEngine extends EventTarget {
     this.droneNodes = [];
     this.playing = false;
     this.mode = 'drone'; // 'drone' | 'ost'
-    this.volume = Math.min(1, Math.max(0, readNumber(STORE.volume, 0.7)));
+    this.volume = Math.min(1, Math.max(0, readNumber(STORE.volume, 0.9)));
     this.muted = readBool(STORE.muted, false);
 
     this.ost = null;
@@ -511,6 +511,79 @@ export class AudioEngine extends EventTarget {
     return this.ctx && !this.muted && this.ctx.state === 'running';
   }
 
+  /* ---------------- sampled effects (embedded CC0 clips, window.__SFX) ---------------- */
+
+  _sample(name) {
+    if (this._sfxBuffers.has(name)) return this._sfxBuffers.get(name);
+    const data = window.__SFX && window.__SFX[name];
+    if (!data || !this.ctx || this._sfxLoading.has(name)) return null;
+    this._sfxLoading.set(name, true);
+    try {
+      const bin = atob(data);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i += 1) bytes[i] = bin.charCodeAt(i);
+      this.ctx.decodeAudioData(bytes.buffer, (buf) => this._sfxBuffers.set(name, buf), () => {});
+    } catch {
+      /* ignore */
+    }
+    return null;
+  }
+
+  playSample(name, { gain = 1, rate = 1, delay = 0, lowpass = 0 } = {}) {
+    if (!this._sfxReady()) return;
+    const buf = this._sample(name);
+    if (!buf) return;
+    const ctx = this.ctx;
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    src.playbackRate.value = rate;
+    const g = ctx.createGain();
+    g.gain.value = gain;
+    let node = src;
+    if (lowpass) {
+      const f = ctx.createBiquadFilter();
+      f.type = 'lowpass';
+      f.frequency.value = lowpass;
+      src.connect(f);
+      node = f;
+    }
+    node.connect(g);
+    g.connect(this.master);
+    src.start(ctx.currentTime + delay);
+  }
+
+  /** Harvester engine bed: level 0..1 fades the loop in and out, pitch follows speed. */
+  setEngine(level, pitch = 1) {
+    if (!this.ctx) return;
+    if (!this._engine) {
+      if (level < 0.02 || this.muted || this.ctx.state !== 'running') return;
+      const buf = this._sample('engine');
+      if (!buf) return;
+      const src = this.ctx.createBufferSource();
+      src.buffer = buf;
+      src.loop = true;
+      const f = this.ctx.createBiquadFilter();
+      f.type = 'lowpass';
+      f.frequency.value = 700;
+      const g = this.ctx.createGain();
+      g.gain.value = 0;
+      src.connect(f);
+      f.connect(g);
+      g.connect(this.master);
+      src.start();
+      this._engine = { src, g, f };
+    }
+    const e = this._engine;
+    const t = this.ctx.currentTime;
+    e.g.gain.setTargetAtTime(this.muted ? 0 : Math.min(1.3, level * 1.3), t, 0.25);
+    e.src.playbackRate.setTargetAtTime(0.7 + pitch * 0.6, t, 0.3);
+    e.f.frequency.setTargetAtTime(500 + pitch * 900, t, 0.3);
+    if (level < 0.015 && e.g.gain.value < 0.01) {
+      try { e.src.stop(); } catch { /* stopped */ }
+      this._engine = null;
+    }
+  }
+
   _env(gain, when, peak, attack, decay) {
     gain.gain.setValueAtTime(0.0001, when);
     gain.gain.exponentialRampToValueAtTime(Math.max(0.0002, peak), when + attack);
@@ -521,6 +594,9 @@ export class AudioEngine extends EventTarget {
     // UI click blips were removed on request; the rest of the effects are untouched.
     if (name === 'tick') return;
     if (!this._sfxReady()) return;
+    if (name === 'breach') this.playSample('roar', { gain: 0.95, rate: 0.9 + Math.random() * 0.2 });
+    else if (name === 'rumble') this.playSample('rumble', { gain: 0.8, rate: 0.85 + Math.random() * 0.3 });
+    else if (name === 'drop') this.playSample('rumble', { gain: 0.6, rate: 1.3 });
     const ctx = this.ctx;
     const now = ctx.currentTime;
 

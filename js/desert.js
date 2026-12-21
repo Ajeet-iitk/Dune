@@ -1201,6 +1201,27 @@ export class DesertEngine {
   }
 
   /* Fremen raids and rider-directed worm hunts, in both the main desert and Dune mode. */
+  /* harvester engine bed: loud and pitch-following for your crawler, a distant chug in Dune mode */
+  _updateEngineAudio(dt) {
+    const a = this.audio;
+    if (!a || !a.setEngine) return;
+    this._engT = (this._engT || 0) - dt;
+    if (this._engT > 0) return;
+    this._engT = 0.12;
+    const g = this.game;
+    let level = 0;
+    let pitch = 0.4;
+    if (g && !g.over && !g.dropping) {
+      const spd = Math.min(1.6, g.player.speed / 118);
+      level = 0.3 + spd * 0.4 + (g.harvesting ? 0.22 : 0);
+      pitch = spd;
+    } else if (this.duneActive && this.sceneVisible) {
+      level = 0.16;
+      pitch = 0.45;
+    }
+    a.setEngine(level, pitch);
+  }
+
   _updateRaids(dt) {
     if (this.game) {
       this._updateGame(dt);
@@ -5716,6 +5737,7 @@ export class DesertEngine {
     this._updateHarvesters(dt);
     this._updateCarryalls(dt);
     this._updateRaids(dt);
+    this._updateEngineAudio(dt);
     this._updateWorms(dt);
     this._updateThumpers(dt);
     this._updateRhythm();
