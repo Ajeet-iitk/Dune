@@ -21,7 +21,7 @@ export const CONFIG = {
   repoBatchSize: 9,
 
   /* Desert inhabitants. */
-  wormCount: 6,
+  wormCount: 3,
   maxThumpers: 3,
   thumperLifetime: 32000, // ms before a thumper sinks back into the sand
 

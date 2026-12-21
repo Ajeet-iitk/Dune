@@ -369,8 +369,8 @@ export class DesertEngine {
       u -= Math.floor(u);
       return u < 0.86 ? Math.pow(u / 0.86, 1.6) : 1 - (u - 0.86) / 0.14;
     };
-    const ca = Math.cos(-0.42);
-    const sa = Math.sin(-0.42);
+    const ca = Math.cos(-1.22);
+    const sa = Math.sin(-1.22);
     const H = new Float32Array(pw * ph);
     for (let y = 0; y < ph; y += 1) {
       const Y = y * inv;
@@ -533,7 +533,7 @@ export class DesertEngine {
         heading,
         speed: rand(56, 96),
         baseSpeed: rand(56, 96),
-        radius: rand(12, 17),
+        radius: rand(8, 11),
         seed: rand(0, 100),
         state: 'roam',
         stateT: 0,
@@ -555,8 +555,8 @@ export class DesertEngine {
       };
       for (let j = 0; j < 38; j += 1) {
         worm.history.push({
-          x: x - Math.cos(heading) * j * 5.2,
-          y: y - Math.sin(heading) * j * 5.2,
+          x: x - Math.cos(heading) * j * 3.6,
+          y: y - Math.sin(heading) * j * 3.6,
         });
       }
       return worm;
@@ -568,7 +568,7 @@ export class DesertEngine {
      ------------------------------------------------------------ */
 
   _makeHarvester(repo, i, prev) {
-    const size = clamp(0.84 + Math.log10(1 + (repo.size || 0)) / 5.4, 0.84, 1.28);
+    const size = clamp(0.84 + Math.log10(1 + (repo.size || 0)) / 5.4, 0.84, 1.28) * 0.68;
     const startX = this.w < 760 ? this.w * 0.25 : this.w * 0.4;
     return {
       repo,
@@ -808,7 +808,7 @@ export class DesertEngine {
   }
 
   _carryallPose(c) {
-    const small = this.w < 760 ? 0.74 : 1;
+    const small = this.w < 760 ? 0.44 : 0.6;
     return { sc: (1 + c.alt * 0.26) * small, ox: c.x, oy: c.y - c.alt * 30 };
   }
 
@@ -1108,8 +1108,8 @@ export class DesertEngine {
     worm.history = [];
     for (let j = 0; j < 38; j += 1) {
       worm.history.push({
-        x: x - Math.cos(worm.heading) * j * 5.2,
-        y: y - Math.sin(worm.heading) * j * 5.2,
+        x: x - Math.cos(worm.heading) * j * 3.6,
+        y: y - Math.sin(worm.heading) * j * 3.6,
       });
     }
     worm.trail = [];
@@ -1503,8 +1503,8 @@ export class DesertEngine {
     worm.history = [];
     for (let j = 0; j < 38; j += 1) {
       worm.history.push({
-        x: x - Math.cos(worm.heading) * j * 5.2,
-        y: y - Math.sin(worm.heading) * j * 5.2,
+        x: x - Math.cos(worm.heading) * j * 3.6,
+        y: y - Math.sin(worm.heading) * j * 3.6,
       });
     }
     worm.trail = [];
@@ -2099,7 +2099,7 @@ export class DesertEngine {
 
       // keep a smooth ridge history
       const moved = dist(prevX, prevY, w.x, w.y);
-      if (moved > 2.8 || w.history.length === 0) {
+      if (moved > 2 || w.history.length === 0) {
         w.history.unshift({ x: w.x, y: w.y });
         if (w.history.length > 34) w.history.pop();
       }
@@ -2109,7 +2109,7 @@ export class DesertEngine {
       if (w.trailTimer > 0.16 && w.speed > 6) {
         w.trailTimer = 0;
         w.trail.unshift({ x: w.x, y: w.y });
-        if (w.trail.length > 150) w.trail.pop();
+        if (w.trail.length > 64) w.trail.pop();
       }
 
       // wake: kicked-up sand and soft surface rings while a worm cruises
@@ -2579,11 +2579,11 @@ export class DesertEngine {
         ctx.lineTo(w.trail[i].x, w.trail[i].y);
       }
       ctx.strokeStyle = rgba(p.shadow, 0.17);
-      ctx.lineWidth = 28;
+      ctx.lineWidth = 17;
       ctx.stroke();
 
       ctx.strokeStyle = rgba(p.duneLight, 0.11);
-      ctx.lineWidth = 9;
+      ctx.lineWidth = 6;
       ctx.stroke();
 
       ctx.strokeStyle = rgba(p.duneLight, 0.16);
@@ -3068,7 +3068,7 @@ export class DesertEngine {
       // maw
       if (w.maw > 0.02) {
         const open = Math.max(0, Math.min(1, w.maw));
-        const r = 26 * open;
+        const r = 17 * open;
         ctx.save();
         ctx.translate(head.x, head.y);
         ctx.rotate(angle);
