@@ -343,6 +343,10 @@ No workflow files, base-path tweaks or build commands are needed: every asset is
 
 </div>
 
+## Cursor sculpting
+
+Moving the cursor ploughs a groove with raised berms into the dune surface (eroded by wind over ~11 s) while grains scatter. **Press and hold** on the desert to dig a swirling sand pit that drains grains inward: release after ~1.5 s to unearth a spice bloom, or hold past 3 s to make Shai-Hulud surface beside you.
+
 ## Worm vs harvester drama (Dune mode)
 
 Every ~10 s a Shai-Hulud hunts a harvester. Usually a Carryall answers the distress call: if it hooks the crawler before the maw closes the harvester is **saved** and dropped far from the worms; if it is late the harvester is **lost**. A small SAVED / LOST score pill tracks the battle (reset each time you enter Dune mode).

@@ -427,6 +427,12 @@ function handleModeChange(armed) {
   if (heroArmLabel) heroArmLabel.textContent = on ? 'Armed · click the dunes' : 'Plant a thumper';
 }
 
+function handleDig(on) {
+  cursorEl.classList.toggle('is-digging', Boolean(on));
+  const label = cursorEl.querySelector('.cursor__label');
+  if (label) label.textContent = on ? 'DIGGING' : 'PLANT';
+}
+
 function setArmed(armed, { quiet = false } = {}) {
   if (!engine) return;
   const next = Boolean(armed);
@@ -829,6 +835,7 @@ engine = new DesertEngine($('desert-canvas'), {
   onHover: handleHover,
   onModeChange: handleModeChange,
   onWormSign: showWormSign,
+  onDig: handleDig,
 });
 spiceField = new SpiceField($('spice-canvas'), { engine });
 

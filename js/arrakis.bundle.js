@@ -899,6 +899,8 @@
         this._updateTheme(dt);
         this._updateDune(dt);
         this._updateGrains(dt);
+        this._updateGrooves(dt);
+        this._updatePit(dt);
         this._updateParticles(dt);
         this._updateRipples(dt);
         this._updateSpice(dt);
@@ -944,6 +946,8 @@
       });
       this.onWormSign = options.onWormSign || (() => {
       });
+      this.onDig = options.onDig || (() => {
+      });
       this.audio = options.audio || null;
       this.w = 0;
       this.h = 0;
@@ -958,6 +962,10 @@
       this.rotateTimer = rand(7, 13);
       this.duneActive = false;
       this.carryalls = [];
+      this.grooves = [];
+      this.pit = null;
+      this._pitCand = null;
+      this._pitDug = 0;
       this.huntTimer = 0;
       this.duneScore = { saved: 0, lost: 0 };
       this.duneMix = 0;
@@ -1059,6 +1067,9 @@
           if (p.inside) {
             p.speed = Math.min(90, p.speed * 0.72 + p.moved * 0.9);
             this._stir(e.clientX, e.clientY, dx, dy);
+            this._addGroove(e.clientX, e.clientY);
+            const c = this._pitCand;
+            if (c && !this.pit && Math.hypot(e.clientX - c.x, e.clientY - c.y) > 36) this._pitCand = null;
           } else {
             p.speed = 0;
           }
@@ -1078,13 +1089,27 @@
         p.x = e.clientX;
         p.y = e.clientY;
         if (this.audio) this.audio.unlock();
+        this._pitCand = null;
+        if ((e.button === void 0 || e.button === 0) && !this.armed && this.sceneVisible) {
+          const t = e.target;
+          const onUi = t && t.closest && t.closest(
+            'a,button,input,select,textarea,label,[role="button"],.repo-card,.modal,.repo-drawer,.nav,.audio-dock,.arm-banner,.mobile-menu,.dune-exit,.dune-tools,.telemetry'
+          );
+          if (!onUi) this._pitCand = { x: e.clientX, y: e.clientY, t0: performance.now() };
+        }
       });
       window.addEventListener(
         "pointerup",
         (e) => {
           if (e.button !== void 0 && e.button > 0) return;
+          this._pitCand = null;
+          if (this.pit) {
+            this._releasePit(true);
+            return;
+          }
           const moved = Math.hypot(e.clientX - this.pointer.downX, e.clientY - this.pointer.downY);
           if (moved > 16) return;
+          if (performance.now() - this._pitDug < 250) return;
           const target = e.target;
           if (target && target.closest && target.closest(
             'a,button,input,select,textarea,label,[role="button"],.repo-card,.modal,.repo-drawer,.nav,.audio-dock,.arm-banner,.mobile-menu,.dune-exit'
@@ -1108,6 +1133,14 @@
       );
       window.addEventListener("pointerleave", () => {
         this.pointer.inside = false;
+      });
+      window.addEventListener("pointercancel", () => {
+        this._pitCand = null;
+        if (this.pit) this._releasePit(false);
+      });
+      window.addEventListener("blur", () => {
+        this._pitCand = null;
+        if (this.pit) this._releasePit(false);
       });
       window.addEventListener(
         "scroll",
@@ -1989,6 +2022,217 @@
         this._ring(x, y, 42 + speed * 1.8, this.pal.duneLight, 1.05, 0.7);
       }
     }
+    /* ---- cursor sculpting: groove trail + hold-to-dig sand pit ---- */
+    _addGroove(x, y) {
+      if (REDUCED || !this.sceneVisible) return;
+      const g = this.grooves;
+      const last = g[g.length - 1];
+      if (last && Math.hypot(x - last.x, y - last.y) < 6) return;
+      g.push({ x, y, age: 0, brk: !last || Math.hypot(x - last.x, y - last.y) > 120 });
+      if (g.length > 110) g.shift();
+    }
+    _updateGrooves(dt) {
+      const g = this.grooves;
+      for (let i = 0; i < g.length; i += 1) g[i].age += dt;
+      while (g.length && g[0].age > 11) g.shift();
+    }
+    _drawGrooves(ctx) {
+      const g = this.grooves;
+      if (g.length < 2) return;
+      const p = this.pal;
+      ctx.save();
+      ctx.lineCap = "butt";
+      ctx.lineJoin = "round";
+      const step = 5;
+      for (let s0 = 0; s0 < g.length - 1; s0 += step) {
+        const e0 = Math.min(g.length - 1, s0 + step);
+        const mid = g[Math.min(g.length - 1, s0 + (step >> 1))];
+        const life = 1 - clamp(mid.age / 11, 0, 1);
+        if (life <= 0.03) continue;
+        const k = life * life * (3 - 2 * life);
+        const trace = (dx, dy) => {
+          ctx.beginPath();
+          let started = false;
+          for (let i = s0; i <= e0; i += 1) {
+            if (g[i].brk && i > s0) {
+              started = false;
+              continue;
+            }
+            if (!started) {
+              ctx.moveTo(g[i].x + dx, g[i].y + dy);
+              started = true;
+            } else ctx.lineTo(g[i].x + dx, g[i].y + dy);
+          }
+        };
+        trace(0, 0);
+        ctx.strokeStyle = rgba(p.duneLight, 0.15 * k);
+        ctx.lineWidth = 24;
+        ctx.stroke();
+        ctx.strokeStyle = rgba(p.shadow, 0.26 * k);
+        ctx.lineWidth = 9;
+        ctx.stroke();
+        trace(2.6, 2.6);
+        ctx.strokeStyle = rgba(p.duneLight, 0.3 * k);
+        ctx.lineWidth = 1.7;
+        ctx.stroke();
+        trace(-2.4, -2.4);
+        ctx.strokeStyle = rgba(p.shadow, 0.3 * k);
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+    _updatePit(dt) {
+      const c = this._pitCand;
+      if (c && !this.pit && performance.now() - c.t0 > 380 && this.sceneVisible) {
+        this.pit = { x: c.x, y: c.y, t: 0, r: 8, bloom: false, summoned: false, sparkT: 0 };
+        this.onDig(true);
+        if (this.audio) this.audio.unlock();
+      }
+      const pit = this.pit;
+      if (!pit) return;
+      pit.t += dt;
+      pit.r = 14 + Math.min(86, pit.t * 38);
+      pit.sparkT -= dt;
+      if (pit.sparkT <= 0 && this.particles.length < 950) {
+        pit.sparkT = 0.035;
+        const a = rand(0, TAU);
+        const rr = pit.r * rand(0.9, 1.5);
+        this.particles.push({
+          x: pit.x + Math.cos(a) * rr,
+          y: pit.y + Math.sin(a) * rr * 0.8,
+          vx: -Math.sin(a) * 90 - Math.cos(a) * 30,
+          vy: -Math.cos(a) * 70 * 0.8 - 14 + Math.sin(a) * 0,
+          life: rand(0.5, 1.1),
+          maxLife: 1.1,
+          size: rand(1, 2.6),
+          color: Math.random() < 0.4 ? this.pal.accentSoft : this.pal.duneLight,
+          drag: 0.94,
+          glow: Math.random() < 0.4
+        });
+      }
+      if (!pit.bloom && pit.t > 1.5) {
+        pit.bloom = true;
+        this._ring(pit.x, pit.y, 140, this.pal.accentSoft, 1.2, 1.6);
+        this.onToast("SPICE STIRS BENEATH \xB7 KEEP DIGGING OR RELEASE", "info");
+      }
+      if (!pit.summoned && pit.t > 3) {
+        pit.summoned = true;
+        this._ring(pit.x, pit.y, 240, this.pal.accent, 1.6, 2);
+        this.shake = Math.max(this.shake, 4);
+        this.onWormSign("DEEP VIBRATION");
+        if (this.audio) this.audio.sfx("rumble");
+      }
+      if (pit.t > 8) this._releasePit(true);
+    }
+    _releasePit(erupt) {
+      const pit = this.pit;
+      this.pit = null;
+      this.onDig(false);
+      if (!pit || !erupt) return;
+      this._pitDug = performance.now();
+      const power = clamp(pit.t / 3, 0.25, 1.3);
+      this._burst(pit.x, pit.y, Math.round(30 + power * 60), [this.pal.duneLight, this.pal.duneMid, this.pal.accentSoft, this.pal.accent], 120 + power * 190);
+      this._ring(pit.x, pit.y, 120 + power * 150, this.pal.duneLight, 1.3, 1.8);
+      this._emitSpiceEvent(pit.x, pit.y, Math.round(8 + power * 14), 0.9 + power * 0.4);
+      this.shake = Math.max(this.shake, 3 + power * 5);
+      for (const g of this.grains) {
+        const dx = g.x - pit.x;
+        const dy = g.y - pit.y;
+        const d = Math.hypot(dx, dy);
+        if (d < pit.r * 3.2 && d > 1) {
+          const f = 1 - d / (pit.r * 3.2);
+          g.vx += dx / d * 520 * f * power;
+          g.vy += dy / d * 520 * f * power;
+          g.hot = Math.max(g.hot, 0.4 + f * 0.6);
+        }
+      }
+      if (pit.bloom) {
+        this.spicePatches.push(this._makeSpice(pit.x, pit.y, 0.85 + power * 0.3));
+        if (this.spicePatches.length > 16) this.spicePatches.shift();
+        this.onToast("SPICE BLOOM UNEARTHED", "success");
+      }
+      if (pit.summoned) {
+        const worm = this.worms.filter((w) => w.state === "roam").sort((a, b) => dist(a.x, a.y, pit.x, pit.y) - dist(b.x, b.y, pit.x, pit.y))[0];
+        if (worm) {
+          const ang = rand(0, TAU);
+          const x = clamp(pit.x + Math.cos(ang) * 150, 60, this.w - 60);
+          const y = clamp(pit.y + Math.sin(ang) * 120, 100, this.h - 50);
+          worm.x = x;
+          worm.y = y;
+          worm.heading = Math.atan2(pit.y - y, pit.x - x);
+          worm.history = [];
+          for (let j = 0; j < 38; j += 1) {
+            worm.history.push({ x: x - Math.cos(worm.heading) * j * 3.6, y: y - Math.sin(worm.heading) * j * 3.6 });
+          }
+          worm.trail = [];
+          worm.state = "surface";
+          worm.stateT = 0;
+          worm.mawTarget = 1;
+          worm.cooldown = rand(4, 7);
+          worm.speed = 0;
+          this.onWormSign("SHAI-HULUD ANSWERS THE DIGGING");
+          this.onToast("YOU DUG TOO DEEP \xB7 SHAI-HULUD SURFACES", "danger");
+        }
+      }
+      this._emitStats(true);
+    }
+    _drawPit(ctx) {
+      const pit = this.pit;
+      if (!pit) return;
+      const p = this.pal;
+      const R = pit.r;
+      ctx.save();
+      ctx.translate(pit.x, pit.y);
+      ctx.scale(1, 0.82);
+      const funnel = ctx.createRadialGradient(0, 0, 0, 0, 0, R * 1.3);
+      funnel.addColorStop(0, "rgba(14,5,2,0.85)");
+      funnel.addColorStop(0.45, rgba(p.shadow, 0.5));
+      funnel.addColorStop(0.85, rgba(p.duneMid, 0.14));
+      funnel.addColorStop(1, rgba(p.duneMid, 0));
+      ctx.fillStyle = funnel;
+      ctx.beginPath();
+      ctx.arc(0, 0, R * 1.3, 0, TAU);
+      ctx.fill();
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(0, 0, R, Math.PI * 0.95, Math.PI * 1.75);
+      ctx.strokeStyle = rgba(p.duneLight, 0.55);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(0, 0, R, -0.1, Math.PI * 0.75);
+      ctx.strokeStyle = rgba(p.shadow, 0.5);
+      ctx.stroke();
+      ctx.lineWidth = 1;
+      ctx.strokeStyle = rgba(p.duneLight, 0.3);
+      for (let k = 0; k < 6; k += 1) {
+        ctx.beginPath();
+        for (let st = 0; st <= 12; st += 1) {
+          const f = st / 12;
+          const ang = k / 6 * TAU + f * 2.6 - this.time * 1.4;
+          const rad = R * (1.15 - f * 1.05);
+          if (st === 0) ctx.moveTo(Math.cos(ang) * rad, Math.sin(ang) * rad);
+          else ctx.lineTo(Math.cos(ang) * rad, Math.sin(ang) * rad);
+        }
+        ctx.stroke();
+      }
+      if (pit.t > 0.8) {
+        ctx.beginPath();
+        ctx.arc(0, 0, R * 0.3, 0, TAU);
+        ctx.fillStyle = rgba(p.accent, clamp((pit.t - 0.8) * 0.4, 0, 0.6) * (0.7 + 0.3 * Math.sin(this.time * 9)));
+        ctx.fill();
+      }
+      ctx.restore();
+      ctx.save();
+      ctx.lineCap = "round";
+      const frac = clamp(pit.t / 3, 0, 1);
+      ctx.beginPath();
+      ctx.arc(pit.x, pit.y, R * 1.4 + 6, -Math.PI / 2, -Math.PI / 2 + frac * TAU);
+      ctx.strokeStyle = rgba(pit.summoned ? p.accent : p.accentSoft, 0.85);
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.restore();
+    }
     _ring(x, y, max, color, duration = 1, width = 1.4) {
       if (this.ripples.length > 90) this.ripples.shift();
       this.ripples.push({
@@ -2125,6 +2369,27 @@
             g.vx += dx / d * 520 * f * f * dt;
             g.vy += dy / d * 520 * f * f * dt;
             if (f > 0.18) g.hot = Math.max(g.hot, 0.28 + f * 0.8);
+          }
+        }
+        const pit = this.pit;
+        if (pit) {
+          const px = g.x - pit.x;
+          const py = g.y - pit.y;
+          const pd2 = px * px + py * py;
+          const reach = pit.r * 2.6;
+          if (pd2 < reach * reach && pd2 > 1) {
+            const pd = Math.sqrt(pd2);
+            const f = 1 - pd / reach;
+            g.vx += (-px / pd * 420 - py / pd * 520) * f * dt;
+            g.vy += (-py / pd * 420 + px / pd * 520) * f * dt;
+            g.hot = Math.max(g.hot, 0.3 + f * 0.7);
+            if (pd < pit.r * 0.22) {
+              const a = rand(0, TAU);
+              g.x = pit.x + Math.cos(a) * reach;
+              g.y = pit.y + Math.sin(a) * reach;
+              g.vx = 0;
+              g.vy = 0;
+            }
           }
         }
         g.hot *= hotDamp;
@@ -2942,8 +3207,10 @@
       this._drawSky(ctx);
       this._drawDunes(ctx);
       this._drawSandStreaks(ctx);
+      this._drawGrooves(ctx);
       this._drawGrains(ctx);
       this._drawSpice(ctx);
+      this._drawPit(ctx);
       this._drawWormTrails(ctx);
       this._drawHarvesterTracks(ctx);
       this._drawThumperGround(ctx);
@@ -5890,6 +6157,11 @@
     if (duneThumperLabel) duneThumperLabel.textContent = on ? "Click the sand" : "Plant thumper";
     if (heroArmLabel) heroArmLabel.textContent = on ? "Armed \xB7 click the dunes" : "Plant a thumper";
   }
+  function handleDig(on) {
+    cursorEl.classList.toggle("is-digging", Boolean(on));
+    const label = cursorEl.querySelector(".cursor__label");
+    if (label) label.textContent = on ? "DIGGING" : "PLANT";
+  }
   function setArmed(armed, { quiet = false } = {}) {
     if (!engine) return;
     const next = Boolean(armed);
@@ -6235,7 +6507,8 @@
     onStats: updateStats,
     onHover: handleHover,
     onModeChange: handleModeChange,
-    onWormSign: showWormSign
+    onWormSign: showWormSign,
+    onDig: handleDig
   });
   spiceField = new SpiceField($3("spice-canvas"), { engine });
   harvest = initHarvest({
