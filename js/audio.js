@@ -405,6 +405,12 @@ export class AudioEngine extends EventTarget {
 
   _routeOst() {
     if (!this.ctx || !this.ost || this.ostRouted) return;
+    // Media from file:// is cross-origin to the page: routing it through Web Audio
+    // would output pure silence. Play it straight from the element instead.
+    if (location.protocol === 'file:') {
+      this.ost.volume = this.muted ? 0 : this.volume;
+      return;
+    }
     try {
       this.ostSource = this.ctx.createMediaElementSource(this.ost);
       this.ostSource.connect(this.master);
@@ -424,6 +430,7 @@ export class AudioEngine extends EventTarget {
     this._routeOst();
     this.stopDrone(true);
     try {
+      if (this.ctx.state === 'suspended') await this.ctx.resume().catch(() => {});
       await this.ost.play();
       this.playing = true;
       this.mode = 'ost';
