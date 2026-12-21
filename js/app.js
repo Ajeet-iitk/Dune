@@ -280,6 +280,25 @@ function sweepDuneVeil() {
   duneVeilTimer = window.setTimeout(() => duneVeil.classList.remove('is-sweeping'), 1850);
 }
 
+const COARSE = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+
+function lockLandscape() {
+  try {
+    const el = document.documentElement;
+    const go = el.requestFullscreen && !document.fullscreenElement ? el.requestFullscreen() : Promise.resolve();
+    Promise.resolve(go)
+      .then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape'))
+      .catch(() => {});
+  } catch (e) { /* unsupported */ }
+}
+
+function unlockLandscape() {
+  try {
+    if (screen.orientation && screen.orientation.unlock) screen.orientation.unlock();
+    if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {});
+  } catch (e) { /* unsupported */ }
+}
+
 function setDuneMode(on, { announce = true } = {}) {
   const next = Boolean(on);
   if (next === duneMode) return;
@@ -301,6 +320,10 @@ function setDuneMode(on, { announce = true } = {}) {
 
   if (engine) engine.setDune(next);
   if (next) sweepDuneVeil();
+  if (COARSE && window.innerWidth < 1000) {
+    if (next) lockLandscape();
+    else unlockLandscape();
+  }
 
   for (const btn of [duneToggle, menuDune]) {
     if (btn) btn.setAttribute('aria-pressed', next ? 'true' : 'false');
@@ -842,6 +865,7 @@ document.addEventListener('click', (event) => {
   if (event.target.closest('#dune-survive')) { startSurvival(); return; }
   if (event.target.closest('#game-thumper')) { if (engine) engine.gameArm(); return; }
   if (event.target.closest('#game-quit')) { if (engine) engine.endGame(); return; }
+  if (event.target.closest('#rotate-lock')) { lockLandscape(); return; }
   if (event.target.closest('#gb-go')) { launchSurvival(); return; }
   if (event.target.closest('#gb-cancel')) { gBrief.hidden = true; return; }
   if (event.target.closest('#go-retry')) { gOver.hidden = true; if (engine) engine.startGame(); return; }
