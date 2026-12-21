@@ -380,7 +380,7 @@ export class AudioEngine extends EventTarget {
       this.ostRouted = false;
     }
     this.ost = new Audio();
-    this.ost.preload = 'auto';
+    this.ost.preload = 'metadata'; // the 3 MB score is fetched when playback starts, not at page load
     this.ost.playsInline = true;
     this.ost.loop = true;
     this.ost.src = url;
