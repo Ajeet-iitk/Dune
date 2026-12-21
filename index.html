@@ -667,8 +667,8 @@
   <!-- Survival mini-game -->
   <div class="game-hud" id="game-hud" aria-live="off" hidden>
     <div class="game-hud__row">
-      <div class="game-bar" title="Harvester reserve — keep harvesting spice"><span>RESERVE</span><i><b id="g-reserve"></b></i></div>
-      <div class="game-stat"><span>SPICE</span><b id="g-spice">0</b></div>
+      <div class="game-bar" title="Fuel — harvesting spice refills it"><span>FUEL</span><i><b id="g-reserve"></b></i></div>
+      <div class="game-bar game-bar--hold" title="Spice hold: fill it and a Carryall takes you home"><span>SPICE</span><i><b id="g-hold"></b></i><em id="g-spice">0/150</em></div>
       <div class="game-stat"><span>TIME</span><b id="g-time">0:00</b></div>
     </div>
     <div class="game-hud__row game-hud__row--sub">
@@ -686,12 +686,12 @@
       <i class="gcard__c gcard__c--tl"></i><i class="gcard__c gcard__c--tr"></i><i class="gcard__c gcard__c--bl"></i><i class="gcard__c gcard__c--br"></i>
       <p class="gcard__kicker">GUILD FIELD ORDER · SECTOR 4-7</p>
       <h3 id="gb-title" class="gcard__title">Last Crawler</h3>
-      <p class="gcard__lead">The Carryalls are lifting every harvester out. One stays. Keep it alive, keep it quiet, and take what the desert will give you.</p>
+      <p class="gcard__lead">The Carryalls are lifting every harvester out. One stays, with an empty hold. Fill it with spice and a Carryall will come to carry you home. Stay alive until it arrives.</p>
       <ul class="gbrief">
         <li><kbd>W A S D</kbd><span><b>Drive.</b> Arrow keys work too. On touch, drag to steer.</span></li>
         <li><kbd>Shift</kbd><span><b>Boost.</b> A short, very loud burst of speed.</span></li>
         <li><kbd>T</kbd><span><b>Thumper.</b> Click the sand or press T to draw worms away. Spice earns more.</span></li>
-        <li><kbd>Park</kbd><span><b>Harvest.</b> Stop on a spice bloom to fill your reserve and your score.</span></li>
+        <li><kbd>Park</kbd><span><b>Harvest.</b> Stop on a spice bloom. It fills your hold and refuels you. Full hold calls the Carryall.</span></li>
         <li><kbd>Ring</kbd><span><b>Noise.</b> The dashed ring is how far worms can hear you. Rhythm kills.</span></li>
         <li><kbd>Dusk</kbd><span><b>Weather.</b> Night and sandstorms swallow your sight. The worms do not need eyes.</span></li>
       </ul>
@@ -710,9 +710,9 @@
       <h3 class="gcard__title" id="go-title">The desert took it.</h3>
       <p class="gcard__lead" id="go-line"></p>
       <dl class="gstats">
-        <div><dt>SURVIVED</dt><dd id="go-time">0:00</dd></div>
-        <div><dt>SPICE</dt><dd id="go-spice">0</dd></div>
-        <div><dt>BEST</dt><dd id="go-best">0</dd></div>
+        <div><dt>TIME</dt><dd id="go-time">0:00</dd></div>
+        <div><dt>HOLD</dt><dd id="go-spice">0</dd></div>
+        <div><dt id="go-best-l">BEST</dt><dd id="go-best">0</dd></div>
       </dl>
       <p class="gcard__badge" id="go-badge" hidden>NEW RECORD</p>
       <div class="gcard__btns">

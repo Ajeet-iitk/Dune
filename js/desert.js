@@ -1382,12 +1382,27 @@ export class DesertEngine {
           if (d < 26) {
             c.state = 'hook';
             c.t = 0;
+            if (c.win && this.game) {
+              this.game.extract = 'lift';
+              this.onWormSign('HOOKED · HOLD STILL');
+            }
           }
         } else {
           const k = Math.min(1, dt * 7);
           c.x += dx * k;
           c.y += dy * k;
           c.alt = Math.max(0.2, 0.4 - c.t * 0.25);
+          if (c.t >= 0.8 && c.win) {
+            h.carried = c;
+            h.fade = 1;
+            if (h.hunted) h.hunted.prey = null;
+            h.hunted = null;
+            this._ring(h.x, h.y, 160, this.pal.accentSoft, 1.2, 1.6);
+            c.state = 'out';
+            c.t = 0;
+            this._gameWin();
+            continue;
+          }
           if (c.t >= 0.8 && c.evac) {
             // evacuation: the crawler is simply lifted away over the Harkonnen wall
             h.carried = c;
@@ -1497,7 +1512,7 @@ export class DesertEngine {
         c.x += Math.cos(c.heading) * sp * dt;
         c.y += Math.sin(c.heading) * sp * dt;
         if (c.x > this.w + 420 || c.y < -420 || c.y > this.h + 420 || c.x < -420) {
-          if (c.evac && c.h) this._removeHarvester(c.h);
+          if ((c.evac || c.win) && c.h) this._removeHarvester(c.h);
           this.carryalls.splice(i, 1);
         }
       }
@@ -2812,6 +2827,8 @@ export class DesertEngine {
       grace: 7,
       reserve: 100,
       spice: 0,
+      cap: 150,
+      extract: null,
       thumpers: 3,
       thumperBank: 0,
       armed: false,
@@ -2848,6 +2865,7 @@ export class DesertEngine {
     if (!g) return;
     this.game = null;
     this.stormK = 0;
+    this.carryalls.forEach((c) => { if (c.win) c.state = 'out'; });
     if (g.player) {
       g.player.player = false;
       g.player.hunted = null;
@@ -2935,6 +2953,8 @@ export class DesertEngine {
       over: g.over,
       reserve: Math.max(0, g.reserve),
       spice: Math.floor(g.spice),
+      cap: g.cap,
+      extract: g.extract,
       time: g.time,
       thumpers: g.thumpers,
       armed: g.armed,
@@ -2982,7 +3002,7 @@ export class DesertEngine {
         iy = dy / d;
       }
     }
-    if (g.over) {
+    if (g.over || g.extract === 'lift') {
       ix = 0;
       iy = 0;
     }
@@ -3019,13 +3039,13 @@ export class DesertEngine {
 
     // spice: park on a bloom and work it, which is loud but keeps you alive
     g.harvesting = false;
-    if (!g.over && h.speed < 26) {
+    if (!g.over && h.speed < 26 && g.spice < g.cap && g.extract !== 'lift') {
       for (const s of this.spicePatches) {
         if (s.amount > 0.05 && dist(h.x, h.y, s.x, s.y) < s.r * 0.55 + 12) {
           g.harvesting = true;
           s.amount -= dt * 0.13;
           const gain = dt * 9;
-          g.spice += gain;
+          g.spice = Math.min(g.cap, g.spice + gain);
           g.reserve = Math.min(100, g.reserve + dt * 14);
           g.thumperBank += gain;
           if (g.thumperBank >= 30) {
@@ -3054,6 +3074,7 @@ export class DesertEngine {
               smoke: true,
             });
           }
+          if (g.spice >= g.cap && !g.extract) this._callCarryall();
           if (s.amount <= 0) {
             s.cooldown = rand(30, 50);
             this._burst(s.x, s.y, 20, [this.pal.accent, this.pal.accentSoft], 80);
@@ -3112,7 +3133,7 @@ export class DesertEngine {
     // what the worms can hear
     const p = g.player;
     const spd = p.speed / 118;
-    const want = clamp(0.1 + spd * 0.5 + (g.harvesting ? 0.5 : 0) + (g.boostT > 0 ? 0.45 : 0), 0, 1);
+    const want = clamp((g.extract ? 0.35 : 0) + 0.1 + spd * 0.5 + (g.harvesting ? 0.5 : 0) + (g.boostT > 0 ? 0.45 : 0), 0, 1);
     g.noise = lerp(g.noise, want, 1 - Math.pow(0.05, dt));
     g.noiseR = (120 + g.noise * 440) * (1 - this.stormK * 0.3);
 
@@ -3173,6 +3194,40 @@ export class DesertEngine {
     }
   }
 
+  _callCarryall() {
+    const g = this.game;
+    if (!g || g.extract || g.over) return;
+    g.extract = 'called';
+    const p = g.player;
+    const sy = clamp(this.wall.padY + rand(-60, 60), 60, this.h - 60);
+    const sx = this.w + 340;
+    this.carryalls.push({
+      x: sx, y: sy, heading: Math.atan2(p.y - sy, p.x - sx), tx: p.x, ty: p.y,
+      alt: 1, state: 'rin', wait: 0, t: 0, speed: 300, rotor: 0, dustT: 0, seed: rand(0, 100),
+      lowerDur: 2.2, rescue: true, win: true, h: p,
+    });
+    this.onToast('HOLD FULL · A CARRYALL IS COMING FOR YOU', 'success');
+    this.onWormSign('HOLD FULL · SURVIVE UNTIL THE CARRYALL REACHES YOU');
+    this._ring(p.x, p.y, 220, this.pal.accentSoft, 1.4, 1.8);
+    if (this.audio) this.audio.sfx('tick');
+  }
+
+  _gameWin() {
+    const g = this.game;
+    if (!g || g.over) return;
+    g.over = true;
+    g.keys = {};
+    g.steer = null;
+    this.stormK = 0;
+    this.onWormSign('EXTRACTION COMPLETE · THE SPICE IS HOME');
+    g.result = { reason: 'win', time: g.time, spice: Math.floor(g.spice), cap: g.cap };
+    window.setTimeout(() => {
+      if (this.game !== g) return;
+      this.onGame(this._gameState());
+      this.onGameEnd(g.result);
+    }, 1600);
+  }
+
   _gameOver(reason, at) {
     const g = this.game;
     if (!g || g.over) return;
@@ -3197,7 +3252,7 @@ export class DesertEngine {
       this.onWormSign('OUT OF SPICE · THE CRAWLER STALLS');
     }
     this.stormK = 0;
-    g.result = { reason, time: g.time, spice: Math.floor(g.spice) };
+    g.result = { reason, time: g.time, spice: Math.floor(g.spice), cap: g.cap };
     this.onGame(this._gameState());
     this.onGameEnd(g.result);
   }

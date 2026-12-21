@@ -321,7 +321,7 @@ function setDuneMode(on, { announce = true } = {}) {
 const gHud = $('game-hud');
 const gOver = $('game-over');
 const gEls = {
-  reserve: $('g-reserve'), spice: $('g-spice'), time: $('g-time'), sky: $('g-sky'),
+  reserve: $('g-reserve'), hold: $('g-hold'), spice: $('g-spice'), time: $('g-time'), sky: $('g-sky'),
   noise: $('g-noise'), boost: $('g-boost'), th: $('g-thumpers'), danger: $('g-danger'),
 };
 let surviving = false;
@@ -357,12 +357,14 @@ function handleGame(g) {
   if (!surviving) setSurviving(true);
   gEls.reserve.style.width = `${Math.max(0, Math.min(100, g.reserve))}%`;
   gEls.reserve.classList.toggle('is-low', g.reserve < 25);
-  setStat(gEls.spice, 'g-spice', String(g.spice));
+  setStat(gEls.spice, 'g-spice', `${g.spice}/${g.cap}`);
+  gEls.hold.style.width = `${Math.min(100, (g.spice / g.cap) * 100)}%`;
+  gEls.hold.classList.toggle('is-full', g.spice >= g.cap);
   setStat(gEls.time, 'g-time', fmtTime(g.time));
   setStat(gEls.th, 'g-th', String(g.thumpers));
-  const sky = g.storm === 'storm' ? 'SANDSTORM' : g.storm === 'warn' ? 'STORM INBOUND' : g.night ? 'NIGHT' : 'DAY';
+  const sky = g.extract === 'lift' ? 'HOLD STILL' : g.extract ? 'CARRYALL INBOUND' : g.storm === 'storm' ? 'SANDSTORM' : g.storm === 'warn' ? 'STORM INBOUND' : g.night ? 'NIGHT' : 'DAY';
   setStat(gEls.sky, 'g-sky', sky);
-  gEls.sky.classList.toggle('is-alert', g.storm === 'warn' || g.storm === 'storm');
+  gEls.sky.classList.toggle('is-alert', g.storm === 'warn' || g.storm === 'storm' || !!g.extract);
   const nz = g.noise > 0.66 ? 'LOUD' : g.noise > 0.33 ? 'NOISY' : 'QUIET';
   setStat(gEls.noise, 'g-noise', nz);
   gEls.noise.classList.toggle('is-alert', g.noise > 0.66);
@@ -374,20 +376,37 @@ function handleGame(g) {
 function handleGameEnd(result) {
   if (!result) { setSurviving(false); return; }
   setSurviving(false);
-  let best = 0;
-  try { best = Number(localStorage.getItem('arrakis:best')) || 0; } catch (e) { /* ignore */ }
+  const win = result.reason === 'win';
   const score = Math.floor(result.spice);
-  const fresh = score > best;
-  if (fresh) { best = score; try { localStorage.setItem('arrakis:best', String(best)); } catch (e) { /* ignore */ } }
-  $('go-kicker').textContent = result.reason === 'devoured' ? 'DEVOURED BY SHAI-HULUD' : 'RESERVES EXHAUSTED';
-  $('go-title').textContent = result.reason === 'devoured' ? 'Shai-Hulud claims the crawler' : 'Dry tanks, silent engines';
-  $('go-line').textContent = result.reason === 'devoured'
-    ? 'The sand rolled, the maw opened, and the Guild lost another machine.'
-    : 'The reserve ran out far from any bloom. The sand keeps what it is given.';
-  $('go-badge').hidden = !(fresh && score > 0);
+  let best = 0;
+  let fresh = false;
+  try {
+    if (win) {
+      best = Number(localStorage.getItem('arrakis:fastest')) || 0;
+      fresh = !best || result.time < best;
+      if (fresh) { best = result.time; localStorage.setItem('arrakis:fastest', String(best)); }
+    } else {
+      best = Number(localStorage.getItem('arrakis:best')) || 0;
+      fresh = score > best;
+      if (fresh) { best = score; localStorage.setItem('arrakis:best', String(best)); }
+    }
+  } catch (e) { /* ignore */ }
+  const titles = {
+    win: ['HOLD FULL · CARRYALL HOME', 'The spice is home', 'The Carryall lifts you clear of the sand. The Guild will remember this run.'],
+    devoured: ['DEVOURED BY SHAI-HULUD', 'Shai-Hulud claims the crawler', 'The sand rolled, the maw opened, and the Guild lost another machine.'],
+    reserve: ['FUEL EXHAUSTED', 'Dry tanks, silent engines', 'The fuel ran out far from any bloom. The sand keeps what it is given.'],
+  };
+  const t = titles[result.reason] || titles.reserve;
+  $('go-kicker').textContent = t[0];
+  $('go-title').textContent = t[1];
+  $('go-line').textContent = t[2];
   $('go-time').textContent = fmtTime(result.time);
-  $('go-spice').textContent = String(score);
-  $('go-best').textContent = String(best);
+  $('go-spice').textContent = `${score}/${result.cap || 150}`;
+  $('go-best-l').textContent = win ? 'FASTEST' : 'BEST HOLD';
+  $('go-best').textContent = win ? fmtTime(best) : String(best);
+  $('go-badge').textContent = win ? 'NEW FASTEST RUN' : 'NEW RECORD';
+  $('go-badge').hidden = !(fresh && (win || score > 0));
+  gOver.classList.toggle('is-win', win);
   gOver.hidden = false;
 }
 
