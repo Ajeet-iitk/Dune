@@ -1124,3 +1124,22 @@ html[data-theme='night'] .modal__panel {
   color: var(--spice-soft);
   font-weight: 500;
 }
+
+
+/* Performance: backdrop blurs over the animated canvas are re-computed every frame.
+   Keep them only on the short-lived scrims; everything else uses a plain translucent fill. */
+.nav,
+.telemetry,
+.audio-dock,
+.toast,
+.panel,
+.arm-banner,
+.repo-tip,
+.btn--ghost,
+.dune-exit,
+.dune-score,
+.dune-tool,
+html .nav {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}

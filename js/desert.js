@@ -1482,7 +1482,7 @@ export class DesertEngine {
     pit.t += dt;
     pit.r = 14 + Math.min(86, pit.t * 38);
     pit.sparkT -= dt;
-    if (pit.sparkT <= 0 && this.particles.length < 950) {
+    if (pit.sparkT <= 0 && this.particles.length < 600) {
       pit.sparkT = 0.035;
       const a = rand(0, TAU);
       const rr = pit.r * rand(0.9, 1.5);
@@ -2181,7 +2181,7 @@ export class DesertEngine {
         h.speed = lerp(h.speed, 0, 1 - Math.pow(0.01, dt));
         h.phase += dt;
         h.smokeT2 = (h.smokeT2 || 0) - dt;
-        if (h.smokeT2 <= 0 && !REDUCED && this.particles.length < 950) {
+        if (h.smokeT2 <= 0 && !REDUCED && this.particles.length < 600) {
           h.smokeT2 = 0.12;
           this.particles.push({
             x: h.x + rand(-5, 5),
@@ -2277,7 +2277,7 @@ export class DesertEngine {
           }
           // working crawlers pour up a billowing plume of spice smoke
           h.smokeT = (h.smokeT || 0) - dt;
-          if (h.smokeT <= 0 && !REDUCED && this.particles.length < 950) {
+          if (h.smokeT <= 0 && !REDUCED && this.particles.length < 600) {
             h.smokeT = rand(0.08, 0.14);
             const fx = h.x + Math.cos(h.heading) * 20 * h.size;
             const fy = h.y + Math.sin(h.heading) * 20 * h.size - 12;
@@ -4059,6 +4059,26 @@ export class DesertEngine {
     }
   }
 
+  _smokeSprite(color) {
+    const key = `${Math.round(color[0] / 6)},${Math.round(color[1] / 6)},${Math.round(color[2] / 6)}`;
+    const cache = this._smokeCache || (this._smokeCache = new Map());
+    let c = cache.get(key);
+    if (!c) {
+      if (cache.size > 40) cache.clear();
+      c = document.createElement('canvas');
+      c.width = c.height = 48;
+      const x = c.getContext('2d');
+      const g = x.createRadialGradient(24, 24, 0, 24, 24, 24);
+      g.addColorStop(0, rgba(color, 0.11));
+      g.addColorStop(0.5, rgba(color, 0.055));
+      g.addColorStop(1, rgba(color, 0));
+      x.fillStyle = g;
+      x.fillRect(0, 0, 48, 48);
+      cache.set(key, c);
+    }
+    return c;
+  }
+
   _drawParticles(ctx) {
     const p = this.pal;
     ctx.save();
@@ -4072,12 +4092,10 @@ export class DesertEngine {
         const r = particle.size * grow * 1.5;
         const fade = Math.min(1, age * 5) * alpha;
         ctx.globalCompositeOperation = this.nightT > 0.4 ? 'lighter' : 'source-over';
-        const g = ctx.createRadialGradient(particle.x, particle.y, 0, particle.x, particle.y, r);
-        g.addColorStop(0, rgba(particle.color, fade * 0.1));
-        g.addColorStop(0.5, rgba(particle.color, fade * 0.05));
-        g.addColorStop(1, rgba(particle.color, 0));
-        ctx.fillStyle = g;
-        ctx.fillRect(particle.x - r, particle.y - r, r * 2, r * 2);
+        // pre-rendered soft sprite: far cheaper than building a gradient per particle per frame
+        ctx.globalAlpha = Math.min(1, fade * 0.9);
+        ctx.drawImage(this._smokeSprite(particle.color), particle.x - r, particle.y - r, r * 2, r * 2);
+        ctx.globalAlpha = 1;
       } else if (particle.puff) {
         ctx.globalCompositeOperation = 'source-over';
         ctx.fillStyle = rgba(particle.color, alpha * 0.2);
@@ -4203,7 +4221,7 @@ export class DesertEngine {
     // keep animating, but at ~20 fps so sections and scrolling stay light.
     if (!this.sceneVisible && !this.armed) {
       this._hiddenAccum += rawDt;
-      if (this._hiddenAccum < 0.05) {
+      if (this._hiddenAccum < 0.066) {
         this._raf = requestAnimationFrame(this._frame);
         return;
       }
@@ -4240,7 +4258,7 @@ export class DesertEngine {
           const avg = this._perfTime / this._perfFrames;
           this._perfFrames = 0;
           this._perfTime = 0;
-          if (avg > 1 / 34) {
+          if (avg > 1 / 44) {
             this.quality += 1;
             this.resize();
             this._draw();
