@@ -1280,7 +1280,22 @@ export class DesertEngine {
           f.t = 0;
         }
       } else if (f.state === 'plant') {
-        if (f.lead && f.t > 1.3 && !party.planted && h && this.harvesters.includes(h)) {
+        if (party.game && f.lead && !party.planted && this.game && !this.game.over) {
+          party.planted = true;
+          const g = this.game;
+          const stolen = Math.min(g.spice, Math.max(12, g.spice * 0.3));
+          g.spice -= stolen;
+          g.reserve = Math.max(8, g.reserve - 12);
+          g.stun = 2.2;
+          h.speed = 0;
+          this.shake = Math.max(this.shake || 0, 6);
+          this._burst(h.x, h.y, 26, [this.pal.accent, this.pal.accentSoft], 120);
+          this._ring(h.x, h.y, 120, this.pal.accent, 1.0, 1.4);
+          this.onWormSign('RAIDERS STRIKE · SPICE STOLEN');
+          this.onToast(stolen > 1 ? `FREMEN STOLE ${Math.round(stolen)} SPICE AND STUNNED YOUR CRAWLER` : 'FREMEN STUNNED YOUR CRAWLER', 'danger');
+          if (this.audio) this.audio.sfx('breach');
+        }
+        if (!party.game && f.lead && f.t > 1.3 && !party.planted && h && this.harvesters.includes(h)) {
           party.planted = true;
           h.charge = { t: 0, dur: 2.8 };
           this.onWormSign('CHARGE PLANTED');
@@ -2759,16 +2774,27 @@ export class DesertEngine {
     }
   }
 
-  startGame() {
+  startGame(opts) {
+    const fresh = !!(opts && opts.fresh);
     if (this.game && !this.game.over) return false;
     if (this.game) this.endGame(false);
     if (!this.duneActive) return false;
     this.setArmed(false);
     this.fremen.length = 0;
     // choose the crawler nearest the middle of the desert, or make one if none are left
-    let free = this.harvesters.filter((h) => !h.leaving && !h.arriving && !h.carried && !h.hunted && !h.charge && !(h.stunT > 0));
+    let free = fresh ? [] : this.harvesters.filter((h) => !h.leaving && !h.arriving && !h.carried && !h.hunted && !h.charge && !(h.stunT > 0));
     free.sort((a, b) => dist(a.x, a.y, this.w * 0.42, this.h * 0.55) - dist(b.x, b.y, this.w * 0.42, this.h * 0.55));
     let player = free[0];
+    let dropping = false;
+    if (!player && fresh && this.repos.length + 1 > 0) {
+      const pool = (this._castArgs && this._castArgs[0]) || this.repos;
+      const repo = pool.length ? pick(pool) : { name: 'player', language: 'JavaScript', stars: 0, size: 100 };
+      // never two crawlers with the same name
+      this.harvesters = this.harvesters.filter((h) => h.repo.name !== repo.name);
+      this.repos = this.repos.filter((r) => r.name !== repo.name);
+      player = this._spawnArrival(repo);
+      dropping = !!(player && player.arriving && player.carried);
+    }
     if (!player) {
       const repo = (this.roster && this.roster[0]) || { name: 'player', language: 'JavaScript', stars: 0, size: 100 };
       player = this._makeHarvester(repo, 0, null);
@@ -2827,7 +2853,10 @@ export class DesertEngine {
       grace: 7,
       reserve: 100,
       spice: 0,
-      cap: 150,
+      cap: 100,
+      stun: 0,
+      raidT: rand(40, 60),
+      dropping,
       extract: null,
       thumpers: 3,
       thumperBank: 0,
@@ -2955,6 +2984,8 @@ export class DesertEngine {
       spice: Math.floor(g.spice),
       cap: g.cap,
       extract: g.extract,
+      dropping: g.dropping,
+      stun: g.stun > 0,
       time: g.time,
       thumpers: g.thumpers,
       armed: g.armed,
@@ -3002,7 +3033,8 @@ export class DesertEngine {
         iy = dy / d;
       }
     }
-    if (g.over || g.extract === 'lift') {
+    if (g.stun > 0) g.stun -= dt;
+    if (g.over || g.extract === 'lift' || g.stun > 0) {
       ix = 0;
       iy = 0;
     }
@@ -3043,8 +3075,8 @@ export class DesertEngine {
       for (const s of this.spicePatches) {
         if (s.amount > 0.05 && dist(h.x, h.y, s.x, s.y) < s.r * 0.55 + 12) {
           g.harvesting = true;
-          s.amount -= dt * 0.13;
-          const gain = dt * 9;
+          s.amount -= dt * 0.09;
+          const gain = dt * 13;
           g.spice = Math.min(g.cap, g.spice + gain);
           g.reserve = Math.min(100, g.reserve + dt * 14);
           g.thumperBank += gain;
@@ -3123,8 +3155,29 @@ export class DesertEngine {
       }
       return;
     }
+    if (g.dropping) {
+      const pd = g.player;
+      this._updateFremen(dt);
+      if (pd.arriving || pd.carried) {
+        g.hudT -= dt;
+        if (g.hudT <= 0) { g.hudT = 0.2; this.onGame(this._gameState()); }
+        return;
+      }
+      g.dropping = false;
+      pd.speed = 0;
+      this._ring(pd.x, pd.y, 200, this.pal.accentSoft, 1.2, 1.6);
+      this.onToast('CRAWLER DOWN · THE SAND IS YOURS', 'success');
+    }
     g.time += dt;
     g.grace = Math.max(0, g.grace - dt);
+    this._updateFremen(dt);
+    if (g.grace <= 0 && !g.extract) {
+      g.raidT -= dt;
+      if (g.raidT <= 0) {
+        g.raidT = rand(75, 120);
+        if (this.opts.raids !== false) this._gameRaid();
+      }
+    }
 
     // difficulty: more worms, faster worms as the minutes pass
     g.activeWorms = g.grace > 0 ? 0 : Math.min(this.worms.length, 1 + Math.floor(g.time / 50));
@@ -3192,6 +3245,31 @@ export class DesertEngine {
       g.hudT = 0.2;
       this.onGame(this._gameState());
     }
+  }
+
+  _gameRaid() {
+    const g = this.game;
+    if (!g || g.over || REDUCED) return;
+    const p = g.player;
+    let x = 0;
+    let y = 0;
+    for (let t = 0; t < 12; t += 1) {
+      const edge = (Math.random() * 3) | 0;
+      if (edge === 0) { x = rand(this.w * 0.1, this.w * 0.8); y = 100; }
+      else if (edge === 1) { x = rand(this.w * 0.1, this.w * 0.8); y = this.h - 24; }
+      else { x = 28; y = rand(130, this.h - 60); }
+      if (dist(x, y, p.x, p.y) > 260) break;
+    }
+    const party = { h: p, planted: false, game: true, id: (this._partySeq = (this._partySeq || 0) + 1) };
+    const n = 3 + ((Math.random() * 2) | 0);
+    for (let i = 0; i < n; i += 1) {
+      this.fremen.push({
+        x: x + rand(-18, 18), y: y + rand(-18, 18), heading: 0, speed: rand(78, 94), phase: rand(0, TAU),
+        state: 'approach', t: 0, party, lead: i === 0, fade: 1, seed: rand(0, 100),
+      });
+    }
+    this.onWormSign('FREMEN RAIDERS · THEY WANT YOUR SPICE');
+    this.onToast('FREMEN RAIDERS CLOSE ON YOUR CRAWLER · OUTRUN THEM', 'warn');
   }
 
   _callCarryall() {
@@ -3408,7 +3486,7 @@ export class DesertEngine {
         continue;
       }
       if (!h.carried && h.fade < 1 && !h.arriving && !h.leaving) h.fade = Math.min(1, h.fade + dt * 2);
-      if (h.player) {
+      if (h.player && !h.arriving) {
         this._updatePlayer(dt, h);
         continue;
       }

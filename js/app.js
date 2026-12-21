@@ -385,9 +385,9 @@ function handleGame(g) {
   gEls.hold.classList.toggle('is-full', g.spice >= g.cap);
   setStat(gEls.time, 'g-time', fmtTime(g.time));
   setStat(gEls.th, 'g-th', String(g.thumpers));
-  const sky = g.extract === 'lift' ? 'HOLD STILL' : g.extract ? 'CARRYALL INBOUND' : g.storm === 'storm' ? 'SANDSTORM' : g.storm === 'warn' ? 'STORM INBOUND' : g.night ? 'NIGHT' : 'DAY';
+  const sky = g.dropping ? 'CARRYALL DELIVERING' : g.stun ? 'STUNNED' : g.extract === 'lift' ? 'HOLD STILL' : g.extract ? 'CARRYALL INBOUND' : g.storm === 'storm' ? 'SANDSTORM' : g.storm === 'warn' ? 'STORM INBOUND' : g.night ? 'NIGHT' : 'DAY';
   setStat(gEls.sky, 'g-sky', sky);
-  gEls.sky.classList.toggle('is-alert', g.storm === 'warn' || g.storm === 'storm' || !!g.extract);
+  gEls.sky.classList.toggle('is-alert', g.storm === 'warn' || g.storm === 'storm' || !!g.extract || g.stun);
   const nz = g.noise > 0.66 ? 'LOUD' : g.noise > 0.33 ? 'NOISY' : 'QUIET';
   setStat(gEls.noise, 'g-noise', nz);
   gEls.noise.classList.toggle('is-alert', g.noise > 0.66);
@@ -424,7 +424,7 @@ function handleGameEnd(result) {
   $('go-title').textContent = t[1];
   $('go-line').textContent = t[2];
   $('go-time').textContent = fmtTime(result.time);
-  $('go-spice').textContent = `${score}/${result.cap || 150}`;
+  $('go-spice').textContent = `${score}/${result.cap || 100}`;
   $('go-best-l').textContent = win ? 'FASTEST' : 'BEST HOLD';
   $('go-best').textContent = win ? fmtTime(best) : String(best);
   $('go-badge').textContent = win ? 'NEW FASTEST RUN' : 'NEW RECORD';
@@ -868,7 +868,7 @@ document.addEventListener('click', (event) => {
   if (event.target.closest('#rotate-lock')) { lockLandscape(); return; }
   if (event.target.closest('#gb-go')) { launchSurvival(); return; }
   if (event.target.closest('#gb-cancel')) { gBrief.hidden = true; return; }
-  if (event.target.closest('#go-retry')) { gOver.hidden = true; if (engine) engine.startGame(); return; }
+  if (event.target.closest('#go-retry')) { gOver.hidden = true; if (engine) engine.startGame({ fresh: true }); return; }
   if (event.target.closest('#go-exit')) { gOver.hidden = true; return; }
 
   if (event.target.closest('#dune-thumper')) { toggleArm(); return; }
