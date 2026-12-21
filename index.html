@@ -183,11 +183,13 @@
         <span class="seal__caption">SPICE<br />BLESSING</span>
       </div>
 
-      <aside class="telemetry" aria-label="Desert telemetry">
-        <header class="telemetry__head">
+      <aside class="telemetry" id="telemetry" aria-label="Desert telemetry">
+        <header class="telemetry__head" id="telemetry-head" role="button" tabindex="0" aria-expanded="false" aria-controls="telemetry-body" title="Hover or click to expand">
           <span>FIELD TELEMETRY</span>
           <span class="live"><i></i>LIVE</span>
+          <svg class="telemetry__chev" viewBox="0 0 12 12" aria-hidden="true"><path d="m2.5 4.5 3.5 3.5 3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
         </header>
+        <div class="telemetry__body" id="telemetry-body"><div class="telemetry__body-in">
         <div class="telemetry__grid">
           <div class="stat">
             <span class="stat__label">SPICE HARVESTED</span>
@@ -217,6 +219,7 @@
         <div class="telemetry__coords">
           <span>28°41′N</span><span>12°09′E</span><span id="stat-coords">X:0000 Y:0000</span>
         </div>
+        </div></div>
       </aside>
 
       <div class="hero__foot">

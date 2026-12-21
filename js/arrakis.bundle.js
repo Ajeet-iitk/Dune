@@ -611,6 +611,7 @@
       gain.gain.exponentialRampToValueAtTime(1e-4, when + attack + decay);
     }
     sfx(name) {
+      if (name === "tick") return;
       if (!this._sfxReady()) return;
       const ctx = this.ctx;
       const now = ctx.currentTime;
@@ -920,6 +921,7 @@
               if (avg > 1 / 34) {
                 this.quality += 1;
                 this.resize();
+                this._draw();
                 this._perfGrace = 1.2;
               }
             }
@@ -1016,7 +1018,10 @@
         this._grainsHotHigh = [];
         this._grainsSparks = [];
       }
-      this._onResize = this._debounce(() => this.resize(), 180);
+      this._onResize = this._debounce(() => {
+        this.resize();
+        this._draw();
+      }, 180);
       this._onVisibility = () => {
         if (document.hidden) {
           this.running = false;
@@ -4884,6 +4889,25 @@
       if (revealObserver) revealObserver.observe(node);
       else node.classList.add("is-in");
     }
+  }
+  var telemetry = $3("telemetry");
+  var telemetryHead = $3("telemetry-head");
+  if (telemetry && telemetryHead) {
+    const setTelemetry = (open) => {
+      telemetry.classList.toggle("is-open", open);
+      telemetryHead.setAttribute("aria-expanded", open ? "true" : "false");
+    };
+    telemetryHead.addEventListener("click", () => setTelemetry(!telemetry.classList.contains("is-open")));
+    telemetryHead.addEventListener("keydown", (event) => {
+      if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        event.stopPropagation();
+        setTelemetry(!telemetry.classList.contains("is-open"));
+      }
+    });
+    document.addEventListener("pointerdown", (event) => {
+      if (!telemetry.contains(event.target)) setTelemetry(false);
+    });
   }
   function sweepThemeVeil() {
     if (REDUCED2 || !themeVeil) return;

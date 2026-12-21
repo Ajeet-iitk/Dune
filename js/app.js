@@ -199,6 +199,28 @@ function observeReveal(rootNode = document) {
   }
 }
 
+/* ---------------- telemetry: collapsed until hover / focus / click ---------------- */
+
+const telemetry = $('telemetry');
+const telemetryHead = $('telemetry-head');
+if (telemetry && telemetryHead) {
+  const setTelemetry = (open) => {
+    telemetry.classList.toggle('is-open', open);
+    telemetryHead.setAttribute('aria-expanded', open ? 'true' : 'false');
+  };
+  telemetryHead.addEventListener('click', () => setTelemetry(!telemetry.classList.contains('is-open')));
+  telemetryHead.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      event.stopPropagation();
+      setTelemetry(!telemetry.classList.contains('is-open'));
+    }
+  });
+  document.addEventListener('pointerdown', (event) => {
+    if (!telemetry.contains(event.target)) setTelemetry(false);
+  });
+}
+
 /* ---------------- theme ---------------- */
 
 function sweepThemeVeil() {

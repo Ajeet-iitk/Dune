@@ -223,15 +223,16 @@ figure {
 .scene-fx__grain {
   position: absolute;
   inset: 0;
-  opacity: 0.22;
-  mix-blend-mode: overlay;
+  opacity: 0.16;
+  transform: translateZ(0);
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.86' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.6'/%3E%3C/svg%3E");
 }
 
 .scene-fx__scan {
   position: absolute;
   inset: 0;
-  opacity: 0.28;
+  opacity: 0.2;
+  transform: translateZ(0);
   background: repeating-linear-gradient(
     0deg,
     rgba(0, 0, 0, 0.05) 0,
@@ -239,7 +240,6 @@ figure {
     transparent 1px,
     transparent 3px
   );
-  mix-blend-mode: multiply;
 }
 
 /* ---------------- global spice drift + cinematic veils ---------------- */
@@ -1288,12 +1288,11 @@ html[data-theme='night'] .seal__center {
 
 .telemetry {
   position: absolute;
-  top: 50%;
+  bottom: 88px;
   right: 36px;
   z-index: 4;
   width: 252px;
-  padding: 18px 18px 16px;
-  transform: translateY(-50%);
+  padding: 14px 18px;
   color: var(--ui-ink);
   background: rgba(15, 10, 7, 0.6);
   border: 1px solid var(--line);
@@ -1302,7 +1301,13 @@ html[data-theme='night'] .seal__center {
   backdrop-filter: blur(16px) saturate(1.2);
   -webkit-backdrop-filter: blur(16px) saturate(1.2);
   animation: heroIn 1s var(--ease) both 0.5s;
-  transition: background-color 2.6s ease, border-color 2.6s ease;
+  transition: background-color 2.6s ease, border-color 2.6s ease, padding 0.4s var(--ease), box-shadow 0.4s ease;
+}
+
+.telemetry:hover,
+.telemetry:focus-within,
+.telemetry.is-open {
+  padding-bottom: 16px;
 }
 
 html[data-theme='night'] .telemetry {
@@ -1313,12 +1318,60 @@ html[data-theme='night'] .telemetry {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding-bottom: 12px;
-  border-bottom: 1px solid var(--line);
+  gap: 12px;
+  padding-bottom: 0;
+  border-bottom: 1px solid transparent;
   font-family: var(--font-mono);
   font-size: 10px;
   letter-spacing: 0.2em;
   color: var(--ui-dim);
+  cursor: pointer;
+  outline: none;
+  transition: padding-bottom 0.4s var(--ease), border-color 0.4s ease;
+}
+
+.telemetry__head .live {
+  margin-left: auto;
+}
+
+.telemetry__chev {
+  width: 12px;
+  height: 12px;
+  flex: none;
+  transition: transform 0.4s var(--ease);
+}
+
+.telemetry:hover .telemetry__head,
+.telemetry:focus-within .telemetry__head,
+.telemetry.is-open .telemetry__head {
+  padding-bottom: 12px;
+  border-bottom-color: var(--line);
+}
+
+.telemetry:hover .telemetry__chev,
+.telemetry:focus-within .telemetry__chev,
+.telemetry.is-open .telemetry__chev {
+  transform: rotate(180deg);
+}
+
+/* collapsed by default: only the head shows until hover / focus / click */
+.telemetry__body {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition: grid-template-rows 0.5s var(--ease), opacity 0.35s ease;
+}
+
+.telemetry__body-in {
+  min-height: 0;
+  overflow: hidden;
+}
+
+.telemetry:hover .telemetry__body,
+.telemetry:focus-within .telemetry__body,
+.telemetry.is-open .telemetry__body {
+  grid-template-rows: 1fr;
+  opacity: 1;
 }
 
 .live {
