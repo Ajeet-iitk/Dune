@@ -8,8 +8,15 @@
   padding: 104px 0 120px;
   color: var(--ui-ink);
   background: var(--section-bg);
-  border-top: 1px solid rgba(255, 255, 255, 0.06);
-  transition: border-color 2.4s ease;
+  border-top: 0;
+}
+
+.hero + .section {
+  background: var(--section-bg-first);
+}
+
+.hero + .section::before {
+  background: var(--section-bg-first-night);
 }
 
 .section::before {
@@ -27,9 +34,6 @@ html[data-theme='night'] .section::before {
   opacity: 1;
 }
 
-.section + .section {
-  border-top-color: rgba(255, 255, 255, 0.04);
-}
 
 .section__inner {
   width: 100%;
@@ -1819,8 +1823,8 @@ input[type='range']::-moz-range-thumb {
   padding: 86px 0 28px;
   color: var(--ui-ink);
   background: radial-gradient(90% 120% at 80% 0%, rgba(255, 120, 40, 0.08) 0%, transparent 55%),
-    linear-gradient(180deg, rgba(16, 11, 7, 0.6) 0%, rgba(16, 11, 7, 0.76) 100%);
-  border-top: 1px solid var(--line);
+    linear-gradient(180deg, rgba(16, 11, 7, 0.5) 0%, rgba(16, 11, 7, 0.76) 100%);
+  border-top: 0;
   overflow: hidden;
   transition: border-color 2.4s ease;
 }
@@ -1832,7 +1836,7 @@ input[type='range']::-moz-range-thumb {
   z-index: -1;
   pointer-events: none;
   background: radial-gradient(90% 120% at 80% 0%, rgba(255, 120, 40, 0.08) 0%, transparent 55%),
-    linear-gradient(180deg, rgba(9, 8, 16, 0.6) 0%, rgba(9, 8, 16, 0.76) 100%);
+    linear-gradient(180deg, rgba(9, 8, 16, 0.46) 0%, rgba(9, 8, 16, 0.76) 100%);
   opacity: 0;
   transition: opacity 2.8s ease;
 }
