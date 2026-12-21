@@ -30,13 +30,15 @@ Want to host your own copy? Follow [Deploying to GitHub Pages](#-deploying-to-gi
 
 **ARRAKIS Field Terminal** is a Dune-inspired, single-page interactive website that turns a GitHub profile into a living desert:
 
-- Every eligible public repository (forks and archived repos filtered out) is listed in the Harvest gallery — shown in batches of `CONFIG.repoBatchSize` with a **See more harvesters** button — and rebuilt as a **spice harvester crawler**; a fresh random cast of `CONFIG.homeHarvesters` crawlers roams the hero dunes on each load or sync.
+- Every eligible public repository (forks and archived repos filtered out) is listed in the Harvest gallery — shown in batches of `CONFIG.repoBatchSize` with a **See more harvesters** button — and rebuilt as a **spice harvester crawler**. A slow, randomly chosen cast of `CONFIG.homeHarvesters` crawlers (6 desktop / 4 mobile) roams the hero dunes, while other harvesters drive in from the dunes and old ones fade away over time, rotating through the full roster.
 - Repository cards and the manifest drawer offer a one-click **Play / Open** link whenever the repo has a homepage or GitHub Pages site (valid `homepage`, otherwise `https://<user>.github.io/<repo>/`).
 - **The whole site sits on the sand** — one fixed full-viewport Canvas desert floats behind *every* section. Harvest, Explore, Transmission and the footer are translucent panes, so dunes, worms, crawlers and spice show through the full length of the page in both day and night themes.
+- **Spice drifts across the entire site** — a lightweight fixed overlay canvas layers glowing spice motes, embers and drifting storms above every section, follows the pointer, and picks up burst events from thumpers, worm clashes and spice blooms.
+- **Dune battle mode** — press <kbd>D</kbd> or choose **Dune** in the nav (or mobile menu): a cinematic sweep of sand dunes wipes the interface away and leaves the full-viewport desert, where harvesters, auto-planted thumpers and Shai-Hulud clash in clouds of spice. Click the sand to plant more thumpers; exit with the on-screen button or <kbd>Esc</kbd>.
 - **Moving the pointer stirs the sand beneath you** — grain by grain on a full-viewport Canvas 2D simulation. A wider, stronger sweep force pushes grains away along your path, lifts warm glowing grains into a curling wake, throws sparks on fast strokes and sends out ripples, on every section of the page (not only the hero). Wind-driven sand streaks and hot-grain trails layer over the dunes.
 - **Plant a thumper** anywhere in the dunes and watch it hammer out concentric ground waves. Each activation plays a recorded thumper-drum hit, and worms within 560 m turn toward it, breach in a ring of teeth and sand, swallow the drum, and leave a bloom of raw spice behind.
 - **Six Shai-Hulud** roam below the surface — faster, curvier patrols, shaded cylindrical bodies with a sunlit ridge, richer breaching maws, kicked-up sand wakes, thicker visible trails, spontaneous deep-vibration breaches every few seconds and a quick lunge when a thumper calls.
-- **Day/night mode** re-paints the entire scene: cream dunes and amber rock at day; indigo sands, two moons and glowing spice at night — interpolated smoothly in the canvas and cross-faded in CSS.
+- **Day/night mode** re-paints the entire scene with motion: cream dunes and amber rock at day; indigo sands, two moons and glowing spice at night. The sun sinks below the dunes as the moons rise, stars fade in, the palette glides through a 3.6-second eased sweep on the canvas, section veils cross-fade over 2.8 seconds, and a soft light veil washes across the page.
 - **Hans Zimmer's Dune soundtrack** is the default background score and starts on your first click, tap or key press (browser autoplay rules permitting). A ready **soundtrack slot** still lets you drop in your own OST (file picker, drag-and-drop, or a permanent file in `assets/audio/`), and the generative four-oscillator drone waits as track 01.
 - An **Explore** section of eight field notes doubles as a launcher for every mechanism on the page.
 - A **live GitHub API sync** (paginated, with cached data, a curated offline archive, and an editable callsign) is built straight into the wave. Typography is sized for readability across the site, with larger labels, body copy and controls.
@@ -51,15 +53,17 @@ No frameworks, no bundler, no npm install, no image assets for the scene — jus
 |---|---|---|
 | 🏜️ | **Living sand** | ~2,500 sand grains rendered every frame on a fixed full-viewport canvas. Moving the pointer applies a wide radial stir force (190 px aura) plus a trailing sweep push, lifts glowing warm grains into a curved wake with spiral gust arcs and sand sprays, and on fast strokes emits expanding ripples. Batched wind streaks curve over the dunes, fast hot grains leave short glowing trails, and gusts kick both airborne dust and the sand bed. Grains also react to wind, gusts, thumper waves, worm wakes, harvesters and spice fallout. An adaptive quality pass trims DPR and grain density if the frame rate sags, and the desert idles at ~20 fps as a backdrop once the hero scrolls away. |
 | 🏝️ | **Whole site on the sand** | Every section sits over the live desert: section veils are translucent day and night, while cards, console panels, drawers and the footer are dark frosted glass (with `backdrop-filter`) so dune lines, worm trails and passing crawlers stay visible underneath Harvest, Explore, Transmission and the footer. |
-| 🚜 | **Repositories as harvesters** | Every eligible public repo becomes an animated crawler with treads, hoppers, livery coloured by language, labels, dust trails, staggered idling and a roaming AI. A random cast of 16 roams the hero dunes (and any repo outside it can be located and promoted on demand); the full roster lives in the Harvest gallery. Size maps to crawler class, stars to hopper glow. Cards show a **Play / Open** pill when the repo has a live GitHub Page or homepage. |
+| ✨ | **Global spice drift** | A fixed, pointer-transparent overlay canvas (`js/spice.js`) floats above every section with layered glowing spice motes, embers, twinkling sprites and cursor-reactive eddies. It follows the desert's day/night palette in smooth steps, scales density with quality and reduced-motion preferences, and receives burst events from thumpers, worm clashes and spice blooms. |
+| 🎬 | **Dune battle mode** | **Dune** in the nav (or mobile menu), or <kbd>D</kbd>, triggers a sweeping sand-dune veil that fades the whole interface away and leaves only the living desert. The engine runs at full frame rate, plants thumpers automatically, sends Shai-Hulud surfacing beside harvesters every few seconds, blooms new spice patches, and feeds spice storms into the overlay. Click the dunes to plant thumpers yourself; exit with the **EXIT DUNE** pill or <kbd>Esc</kbd>. |
+| 🚜 | **Repositories as harvesters** | Every eligible public repo becomes an animated crawler with treads, hoppers, livery coloured by language, labels, dust trails, staggered idling and a slow roaming AI. A rotating cast of 6 crawlers on desktop (4 on mobile) wanders the hero dunes: newcomers fade in from the edges while old ones fade out, drawing fresh repos from the full roster. Any repo outside the cast can be located and promoted on demand. Size maps to crawler class, stars to hopper glow. Cards show a **Play / Open** pill when the repo has a live GitHub Page or homepage. |
 | 🥁 | **Thumpers anywhere** | Arm, click the dunes (or tap on mobile). Up to three drums can sing at once; each pulses for ~32 seconds before sinking, sending ground-wave rings across the sand. Activation plays a layered thumper-drum sample (with a synthesised fallback), and each hammer beat thumps in rhythm. Plant one while the dunes are scrolled off-screen and the page pulls you back to the sand. |
 | 🪱 | **Shai-Hulud** | Six worms patrol under the sand at higher speed (56–96 px/s, up to 136 px/s when lured) with curvier roaming, visible wake trails, a shaded belly ribbon, sunlit back ridge, subtle body undulation, rim-lit snout and pressure-ringed maw. Spontaneous breaches fire roughly every 9–16 seconds when no thumper is planted, and the lure radius is 560 px. A worm that reaches a thumper opens a ringed maw, consumes it and grows a spice bloom where the drum used to be. You can also summon one directly. |
-| ☀️/🌙 | **Day / night** | Smoothly interpolated canvas palette plus CSS variables on `html[data-theme]`. Defaults to the time of day (night after 19:00, before 06:00), remembered afterwards. The full UI, frosted panels, blueprint and toy-desk palette follow the switch. |
+| ☀️/🌙 | **Day / night** | Eased 3.6-second canvas palette sweep with motion: the sun sinks below the dunes, the two moons climb out of the east, stars fade and twinkle in, and dune light shifts. Section and footer veils cross-fade over 2.8 seconds, UI colors transition over 2.6 seconds, and a soft theme veil washes across the page. Defaults to the time of day (night after 19:00, before 06:00), remembered afterwards. |
 | 🎛️ | **Audio console** | A real Web Audio transport: play/pause, mute, volume sliders in the console and the floating dock, live spectrum bars, a timeline, an engine readout and a two-track rack (`DRONE` + `OST`). |
 | 🎵 | **Soundtrack slot** | **Hans Zimmer's Dune soundtrack** ships as the default score (`CONFIG.music.src`) and begins on the first non-audio interaction. Drop your own audio file onto **Soundtrack Slot // 02**, or replace the permanent track in `assets/audio/` + `CONFIG.music.src`. Files never leave the browser tab. |
 | 🔊 | **Sound effects** | Thumper activation uses a recorded drum sample layered with a low sub hit; periodic hammer thuds, subterranean rumble, worm breach, spice bloom, sand gust, UI ticks and drops are synthesised live in Web Audio and silenced when muted. |
 | 🧭 | **Explore field notes** | Eight cards (Cursor Wind, Thumper Protocol, Shai-Hulud, Nightfall on Arrakis, Resonance & OST Slot, Seismic Archive, Field Manual) each explain a mechanism and act as a one-click trigger. |
-| 📡 | **Live GitHub sync** | `GET /users/:username/repos` is paged (`per_page=100`, up to `CONFIG.maxRepoPages` pages) so every public repo — including future ones — is pulled in; forks and archived repos are filtered out and the rest sorted by latest push. The gallery pages through the roster with **See more harvesters** (`CONFIG.repoBatchSize`, 9 at a time) while a random subset of `CONFIG.homeHarvesters` crawls the hero. 30-minute `localStorage` cache, loading skeletons, friendly error states, and an offline archive fallback. |
+| 📡 | **Live GitHub sync** | `GET /users/:username/repos` is paged (`per_page=100`, up to `CONFIG.maxRepoPages` pages) so every public repo — including future ones — is pulled in; forks and archived repos are filtered out and the rest sorted by latest push. The gallery pages through the roster with **See more harvesters** (`CONFIG.repoBatchSize`, 9 at a time) while the desert rotates a cast of `CONFIG.homeHarvesters` (6 desktop / 4 mobile) through the roster. 30-minute `localStorage` cache, loading skeletons, friendly error states, and an offline archive fallback. |
 | 🪪 | **Harvester manifest drawer** | Click any card (or crawler) for a blueprint-style side panel: language livery, estimated yield bar, stars, forks, footprint, crawler class, last push, topics, GitHub link, a **Play / Open live site** button when deployed, and a **Locate in desert** ping. |
 | 🖱️ | **Custom reticle cursor** | A lagging dual-ring reticle that snaps onto harvesters, shows a hover tip (`name · language · stars · class`), and morphs into an armed crosshair when a thumper is primed. |
 | 📱 | **Mobile-friendly** | Responsive from 320 px to wide desktops: slide-in navigation sheet, touch-placed thumpers, tap-and-drag sand, full-width drawer, compact dock, no horizontal overflow. |
@@ -98,12 +102,15 @@ No `npm install`, no build, no environment variables.
 | Cancel arming | **CANCEL** in the top banner | <kbd>Esc</kbd> |
 | Summon a worm | **Call a Worm** note in Explore | <kbd>W</kbd> |
 | Toggle day / night | Sun / moon icon in the navbar, Explore note, or mobile menu | <kbd>N</kbd> |
+| Enter / exit Dune mode | **Dune** in the navbar or mobile menu; **EXIT DUNE** pill in Dune mode | <kbd>D</kbd> to enter, <kbd>Esc</kbd> to exit |
 | Play / pause audio | Play button in the console or floating dock | <kbd>Space</kbd> (when not focused on a control) |
 | Mute / unmute | Speaker icon in the navbar, console or dock | <kbd>M</kbd> |
 | Open the field manual | Footer link, Explore note, or **?** button | <kbd>?</kbd> |
 | Close menu / drawer / modal | Click the scrim, ✕ button | <kbd>Esc</kbd> |
 
-**On the desert:** hovering a crawler highlights it and shows a tooltip; clicking it opens its manifest. On the harvest grid, hovering a card lights that harvester's locator beacon in the dunes above; **Locate** jumps back to the sand and pulses the harvester for a few seconds. The gallery shows nine cards at a time — press **See more harvesters** to append the next batch, or pick a language filter to reset the list.
+**On the desert:** hovering a crawler highlights it and shows a tooltip; clicking it opens its manifest. Harvesters join and leave the active cast over time, so the dunes slowly cycle through the full roster. On the harvest grid, hovering a card lights that harvester's locator beacon in the dunes above; **Locate** jumps back to the sand and pulses the harvester for a few seconds. The gallery shows nine cards at a time — press **See more harvesters** to append the next batch, or pick a language filter to reset the list.
+
+**In Dune mode:** the nav, sections, dock and overlays fade into the dunes behind a cinematic sand sweep. The desert runs at full frame rate while thumpers auto-plant and worms erupt beside harvesters; clicking or tapping the sand plants a thumper immediately. Press <kbd>Esc</kbd> or the **EXIT DUNE** button to return.
 
 **Thumper etiquette:** a thumper lives ~32 seconds and up to three can be active. A worm needs one within 560 m to be lured; if the drum sinks or is consumed before it arrives, the worm loses interest. Each consumed thumper leaves a spice bloom (and the **Spice harvested** telemetry climbs).
 
@@ -136,6 +143,12 @@ No `npm install`, no build, no environment variables.
 | Thumper planted — lure radius visible | Worm sign — a breach flashes across the title |
 |---|---|
 | <img src="assets/screenshots/thumper-armed.jpg" alt="Thumper planted in the dunes with lure radius ring and status toasts" width="100%" /> | <img src="assets/screenshots/worm-sign.jpg" alt="Worm sign overlay flashing across the ARRAKIS hero title" width="100%" /> |
+
+### Dune battle mode
+
+<img src="assets/screenshots/dune-mode.jpg" alt="Dune mode — the interface is gone, leaving the full-screen desert with harvesters, thumpers, sandworms and spice storms" width="100%" />
+
+<sub>**Dune mode** — interface faded away; harvesters, thumpers, Shai-Hulud and spice storms fill the viewport.</sub>
 
 | GitHub callsign — sync any public account | Field manual — keyboard and rites |
 |---|---|
@@ -216,7 +229,8 @@ Everything a site owner normally changes lives in [`js/config.js`](js/config.js)
 | Key | Default | Purpose |
 |---|---|---|
 | `githubUsername` | `'Ajeet-iitk'` | Default GitHub account whose repositories become harvesters. |
-| `homeHarvesters` | `16` | Size of the random cast of repos that crawls the hero dunes; the Harvest gallery always lists the full roster. |
+| `homeHarvesters` | `6` | Size of the rotating cast of repos that crawls the hero dunes on desktop; the Harvest gallery always lists the full roster. |
+| `homeHarvestersMobile` | `4` | Smaller active cast on screens narrower than 760 px. |
 | `repoBatchSize` | `9` | Cards rendered per **See more harvesters** batch in the Harvest gallery. |
 | `maxRepoPages` | `5` | Maximum GitHub API pages of 100 repos to page through (auto-includes future repos). |
 | `wormCount` | `6` | Number of worms patrolling beneath the sand. |
@@ -263,6 +277,7 @@ Dune/
    ├─ github.js               # GitHub API client, normalisation, cache, fallbacks
    ├─ audio.js                # AudioEngine: drone synthesis, OST playback, SFX, analyser
    ├─ desert.js               # DesertEngine: sand, harvesters, thumpers, worms, rendering
+   ├─ spice.js                # SpiceField: global spice particle overlay across every section
    ├─ console.js              # Audio console UI, spectrum visualisers, OST slot
    ├─ harvest.js              # Repo cards, filters, archive sync, drawer, settings modal
    └─ app.js                  # Boot + glue: theme, cursor, modals, navigation, shortcuts
@@ -273,8 +288,9 @@ Dune/
 - Pointer handler (`_stir`) pushes grains along the pointer's velocity plus an outward curl in a radius of 150–320 px, adds warm "hot" grains that glow and grow, sprays sand particles and emits a ripple on fast strokes. Each animation frame (`_updateGrains`) also applies a 190 px radial stir aura around the pointer on any section, so the sand keeps moving even during a slow drag or a pause. `_drawPointerWake` draws spiral gust arcs and orbiting lifted grains around a moving cursor.
 - Procedural dunes, moons, rock spires, crawlers (treads, hopper, beacon, intake glow, dust, labels), thumper drums with pulsing ground waves and a 560 px lure ring, six tapered worm ribbons with shaded belly ribbons, sunlit back ridges, body undulation, rim-lit snouts, pressure-ringed breaching maws, sand wakes and spice blooms, plus wind-driven sand streaks, hot-grain trails and drifting spice motes.
 - Rendering is batched and cached for smoothness: grains, sand streaks, hot-grain trails and spark motes are bucketed or stroked in single paths; spice dots are batched into two paths per bloom with a cached glow sprite; background, vignette, sun and moon gradients are cached across frames; harvester bodies use flat fills with batched tread strokes and cached label widths; worm ribbon arrays and grain buckets are reused between frames; the pointer-aura decay is precomputed once per frame instead of per grain. The extra streaks, grain trails and worm wake particles are skipped or thinned on the lower adaptive quality tiers and under `prefers-reduced-motion`.
-- Palette interpolates between **day** (cream sand, amber haze, espresso ink) and **night** (indigo dunes, twin moons, glowing orange spice) with a smoothed `nightT` value — no hard switch.
-- Respects `prefers-reduced-motion` by lowering grain counts and pausing spontaneous breaches.
+- Palette interpolates between **day** (cream sand, amber haze, espresso ink) and **night** (indigo dunes, twin moons, glowing orange spice) with an eased 3.6-second `nightT` sweep. The sun arcs down behind the dunes while the two moons rise from the east, stars fade and twinkle in, and CSS section/footer veils cross-fade in sync. `setDune(on)` switches the engine into battle mode: full frame rate, wider worm lure radius, faster rotations, auto-planted thumpers and periodic worm-vs-harvester clashes.
+- Harvester cast rotation: `setRepos(cast, roster)` seeds the active cast while keeping the full roster; every 9–17 s (4–8 s in Dune mode) `_rotateCast()` fades one crawler out toward the nearest edge and brings a fresh repo in from another edge, while `addHarvester()` promotes any located repo on demand. Crawlers move at a slower 15 px/s patrol, 14 px/s while harvesting and 58 px/s when panicking.
+- Respects `prefers-reduced-motion` by lowering grain counts, shortening the theme tween, skipping the dune/theme veil animations and pausing spontaneous breaches.
 
 **Audio (`js/audio.js`)**
 - Generative drone: four detuned oscillators through a low-pass filter with slow LFO movement, plus filtered noise for desert wind, all routed through a master gain.
@@ -326,3 +342,9 @@ No workflow files, base-path tweaks or build commands are needed: every asset is
 **Long live the fighters. May the spice flow.** 🏜️
 
 </div>
+
+## Automatic repo updates
+
+- The page reads your repositories live from the GitHub API and re-checks every 30 minutes while open.
+- `.github/workflows/update-repos.yml` runs daily (03:17 UTC) and commits `data/repos.json`, the archive used when the API is slow or rate-limited. Enable Actions and run it once via **Actions → Update repo archive → Run workflow** to populate it.
+- Every card has a **Play** button: it opens the repo's homepage or GitHub Pages site, and is greyed out for repos with no live build.

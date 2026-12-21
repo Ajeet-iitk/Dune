@@ -1,5 +1,5 @@
 import { CONFIG } from './config.js';
-import { fetchRepos, getFallbackRepos, relativeTime } from './github.js';
+import { fetchRepos, fetchArchive, getFallbackRepos, relativeTime } from './github.js';
 
 /* ============================================================
    ARRAKIS FIELD TERMINAL — harvesters, archive sync, manifests
@@ -74,7 +74,9 @@ function cardHTML(repo, idx) {
     ? `<a class="repo-card__play" href="${esc(repo.liveUrl)}" target="_blank" rel="noopener" title="${liveKind === 'play' ? 'Play the live site' : 'Open the live site'}">
         <svg class="icon"><use href="#i-play"/></svg>${repo.liveLabel || (liveKind === 'play' ? 'Play' : 'Open')}
       </a>`
-    : '';
+    : `<span class="repo-card__play is-off" aria-disabled="true" title="No live build published for this repository yet">
+        <svg class="icon"><use href="#i-play"/></svg>Play
+      </span>`;
   return `<article class="repo-card reveal" tabindex="0" role="group" aria-label="${esc(repo.name)} · GitHub repository harvester" data-repo="${esc(repo.name)}" style="--card-accent:${esc(color)}">
     <div class="repo-card__top">
       <span class="repo-card__id">H-<b>${pad(idx + 1)}</b> // ${esc(lang)}</span>
@@ -107,7 +109,7 @@ function pickHomeRepos(repos) {
     const j = Math.floor(Math.random() * (i + 1));
     [pool[i], pool[j]] = [pool[j], pool[i]];
   }
-  const size = Math.max(1, Number(CONFIG.homeHarvesters) || 16);
+  const size = Math.max(1, Number(CONFIG.homeHarvesters) || 6);
   return pool.slice(0, size);
 }
 
@@ -357,6 +359,9 @@ export function initHarvest({
     sfx('tick');
   }
 
+  const signature = (list) =>
+    list.map((r) => `${r.name}|${r.updated}|${r.liveUrl}|${r.stars}`).join(';');
+
   function applyRepos(repos, kind, extra = {}) {
     state.repos = repos;
     state.source = kind;
@@ -371,7 +376,7 @@ export function initHarvest({
       repo.rosterIndex = index;
     });
     state.homeRepos = pickHomeRepos(repos);
-    engine.setRepos(state.homeRepos);
+    engine.setRepos(state.homeRepos, repos);
     renderFilters();
     renderCards();
     setSyncState(kind, { ...extra, count: repos.length, user: extra.user || state.username });
@@ -742,7 +747,33 @@ export function initHarvest({
 
   const boot = getFallbackRepos();
   applyRepos(boot, 'archive', { archiveUser: CONFIG.githubUsername, user: state.username });
+
+  // Daily archive (kept fresh by a GitHub Action) beats the baked-in list if live GitHub is slow.
+  fetchArchive(state.username).then((repos) => {
+    if (repos && state.source === 'archive' && signature(repos) !== signature(state.repos)) {
+      applyRepos(repos, 'archive', { archiveUser: state.username, user: state.username });
+    }
+  });
   sync(state.username, { force: false, announce: false });
+
+  // Keep a long-open tab current: re-check every 30 min; only touch the desert if something changed.
+  async function backgroundSync() {
+    if (document.hidden) return;
+    try {
+      const result = await fetchRepos(state.username, { force: false });
+      const repos = result.repos || [];
+      if (repos.length && signature(repos) !== signature(state.repos)) {
+        applyRepos(repos, 'live', { fetchedAt: result.fetchedAt, user: state.username });
+        toast('NEW REPOSITORIES DETECTED · HARVESTERS UPDATED', 'success');
+      }
+    } catch {
+      /* stay quiet; the next tick tries again */
+    }
+  }
+  window.setInterval(backgroundSync, Math.max(60000, Number(CONFIG.repoCacheTTL) || 1800000));
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) backgroundSync();
+  });
 
   return {
     openDrawer,

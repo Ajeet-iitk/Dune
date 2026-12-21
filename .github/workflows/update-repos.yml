@@ -1,0 +1,39 @@
+name: Update repo archive
+
+# Refreshes data/repos.json once a day so new repositories appear on the site
+# automatically (the page also asks GitHub live; this is the offline/rate-limit archive).
+on:
+  schedule:
+    - cron: '17 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch public repositories
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          OWNER: ${{ github.repository_owner }}
+        run: |
+          gh api --paginate "users/$OWNER/repos?per_page=100&type=owner&sort=pushed" \
+            | jq -s --arg now "$(date -u +%FT%TZ)" --arg owner "$OWNER" '{
+                generatedAt: $now,
+                username: $owner,
+                repos: (add | map({name, description, language, stargazers_count, forks_count, size,
+                  pushed_at, updated_at, html_url, homepage, has_pages, fork, archived, topics,
+                  owner: {login: .owner.login}}))
+              }' > data/repos.json
+      - name: Commit if changed
+        run: |
+          # ignore the timestamp-only change so we only commit when repos change
+          if git diff --quiet -I'"generatedAt"' -- data/repos.json; then echo "No repo changes"; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/repos.json
+          git commit -m "chore: daily repo archive update"
+          git push

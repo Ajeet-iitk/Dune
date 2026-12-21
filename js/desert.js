@@ -108,7 +108,14 @@ export class DesertEngine {
     this.sceneVisible = true;
 
     this.repos = [];
+    this.roster = [];
     this.harvesters = [];
+    this.rotateTimer = rand(7, 13);
+    this.duneActive = false;
+    this.duneMix = 0;
+    this.duneTimer = 0;
+    this.duneClashTimer = 0;
+    this.duneSpiceTimer = 0;
     this.worms = [];
     this.thumpers = [];
     this.spicePatches = [];
@@ -140,6 +147,9 @@ export class DesertEngine {
     this.spiceBursts = 0;
     this.nightT = 0;
     this.nightTarget = 0;
+    this.nightFrom = 0;
+    this.nightElapsed = 0;
+    this.nightDur = REDUCED ? 0.7 : 3.6;
     this.pal = this._palette(0);
     this.palT = -1;
     this.breachTimer = rand(4, 8);
@@ -237,14 +247,14 @@ export class DesertEngine {
           target &&
           target.closest &&
           target.closest(
-            'a,button,input,select,textarea,label,[role="button"],.repo-card,.modal,.repo-drawer,.nav,.audio-dock,.arm-banner,.mobile-menu'
+            'a,button,input,select,textarea,label,[role="button"],.repo-card,.modal,.repo-drawer,.nav,.audio-dock,.arm-banner,.mobile-menu,.dune-exit'
           )
         ) {
           return;
         }
 
-        if (this.armed) {
-          if (window.scrollY > this.h * 0.9) {
+        if (this.armed || this.duneActive) {
+          if (!this.duneActive && window.scrollY > this.h * 0.9) {
             this.onToast('Return to the desert to plant a thumper.', 'warn');
             return;
           }
@@ -267,7 +277,7 @@ export class DesertEngine {
     window.addEventListener(
       'scroll',
       () => {
-        this.sceneVisible = window.scrollY < this.h * 0.82;
+        this.sceneVisible = this.duneActive || window.scrollY < this.h * 0.82;
         if (!this.sceneVisible && this.hoverRepo) {
           this.hoverRepo = null;
           this.onHover(null);
@@ -296,7 +306,7 @@ export class DesertEngine {
     this.canvas.style.width = `${this.w}px`;
     this.canvas.style.height = `${this.h}px`;
     this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
-    this.sceneVisible = window.scrollY < this.h * 0.82;
+    this.sceneVisible = this.duneActive || window.scrollY < this.h * 0.82;
 
     this._buildDunes();
     this._seedSandStreaks();
@@ -465,41 +475,145 @@ export class DesertEngine {
     const startX = this.w < 760 ? this.w * 0.25 : this.w * 0.4;
     return {
       repo,
-      index: i,
+      index: Number.isInteger(repo.rosterIndex) ? repo.rosterIndex : i,
       x: prev ? prev.x : rand(startX, this.w * 0.94),
       y: prev ? prev.y : rand(this.h * 0.16, this.h * 0.9),
       heading: prev ? prev.heading : rand(0, TAU),
-      speed: 0,
+      speed: prev ? prev.speed : 0,
       size,
-      phase: rand(0, TAU),
+      phase: prev ? prev.phase : rand(0, TAU),
       seed: rand(0, 100),
       target: null,
       harvestT: 0,
       panic: 0,
       drum: rand(0, TAU),
       spice: 0,
-      history: [],
+      history: prev ? prev.history : [],
       pingT: rand(0, 2),
+      fade: prev ? prev.fade : 1,
+      arriving: false,
+      leaving: false,
     };
   }
 
-  setRepos(repos) {
-    this.repos = repos.slice();
-    const old = new Map(this.harvesters.map((h) => [h.repo.name, h]));
-    this.harvesters = this.repos.map((repo, i) => this._makeHarvester(repo, i, old.get(repo.name)));
+  _castSize() {
+    const full = this.roster.length || this.repos.length;
+    const base = this.w < 760 ? CONFIG.homeHarvestersMobile || 4 : CONFIG.homeHarvesters || 6;
+    return Math.max(1, Math.min(full, base));
   }
 
-  /* Bring a repository that wasn't in the random hero cast onto the dunes. */
+  setRepos(repos, roster) {
+    const full = Array.isArray(roster) && roster.length ? roster.slice() : repos.slice();
+    this.roster = full;
+    const old = new Map(this.harvesters.map((h) => [h.repo.name, h]));
+    const active = [];
+    const seen = new Set();
+    for (const repo of repos) {
+      if (!repo || !repo.name || seen.has(repo.name)) continue;
+      seen.add(repo.name);
+      active.push(repo);
+    }
+    const limit = this._castSize();
+    if (active.length > limit) active.length = limit;
+    this.repos = active;
+    this.harvesters = active.map((repo, i) => this._makeHarvester(repo, i, old.get(repo.name)));
+    this.rotateTimer = rand(7, 13);
+    this._emitStats(true);
+  }
+
+  _spawnArrival(repo) {
+    if (!repo || !repo.name) return null;
+    const padX = 44;
+    const topY = 90;
+    const botY = this.h - 34;
+    const edge = (Math.random() * 4) | 0;
+    let x;
+    let y;
+    let heading;
+    if (edge === 0) {
+      x = rand(this.w * 0.18, this.w * 0.82);
+      y = topY + 4;
+      heading = Math.PI / 2 + rand(-0.5, 0.5);
+    } else if (edge === 1) {
+      x = this.w - padX - 4;
+      y = rand(topY + 20, botY - 20);
+      heading = Math.PI + rand(-0.5, 0.5);
+    } else if (edge === 2) {
+      x = rand(this.w * 0.18, this.w * 0.82);
+      y = botY - 4;
+      heading = -Math.PI / 2 + rand(-0.5, 0.5);
+    } else {
+      x = padX + 4;
+      y = rand(topY + 20, botY - 20);
+      heading = rand(-0.5, 0.5);
+    }
+    const h = this._makeHarvester(repo, this.harvesters.length, null);
+    h.x = clamp(x, padX, this.w - padX);
+    h.y = clamp(y, topY, botY);
+    h.heading = heading;
+    h.speed = 0;
+    h.fade = 0;
+    h.arriving = true;
+    h.leaving = false;
+    this.harvesters.push(h);
+    if (!this.repos.some((r) => r.name === repo.name)) this.repos.push(repo);
+    this._ring(h.x, h.y, 70, this.pal.duneLight, 1.1, 0.8);
+    this._emitStats(true);
+    return h;
+  }
+
+  _rotateCast() {
+    if (!this.roster.length) return;
+    const target = this._castSize();
+    const now = performance.now();
+    const activeNames = new Set();
+    for (const h of this.harvesters) activeNames.add(h.repo.name);
+
+    const leavingCount = this.harvesters.filter((h) => h.leaving).length;
+    const live = this.harvesters.filter((h) => !h.leaving);
+    const pickLeaver = () => {
+      const candidates = live.filter(
+        (h) => !(this.highlight.name === h.repo.name && now < this.highlight.until)
+      );
+      return candidates.length ? pick(candidates) : null;
+    };
+
+    if (live.length > target) {
+      const h = pickLeaver();
+      if (h) h.leaving = true;
+    }
+
+    if (live.length <= target || Math.random() < 0.55) {
+      const inactive = this.roster.filter((r) => r && r.name && !activeNames.has(r.name));
+      if (inactive.length && live.length <= target + leavingCount) {
+        if (live.length >= target) {
+          const h = pickLeaver();
+          if (h) h.leaving = true;
+        }
+        const repo = pick(inactive);
+        this._spawnArrival(repo);
+      }
+    }
+  }
+
+  /* Bring a repository that wasn't in the active cast onto the dunes. */
   addHarvester(repo) {
     if (!repo || !repo.name) return null;
     const existing = this.harvesters.find((h) => h.repo.name === repo.name);
-    if (existing) return existing;
+    if (existing) {
+      existing.leaving = false;
+      return existing;
+    }
+    if (!this.roster.some((r) => r.name === repo.name)) this.roster.push(repo);
     const index = this.harvesters.length;
     const h = this._makeHarvester(repo, index, null);
     // Arrive somewhere visible, away from the edges.
     h.x = rand(this.w * 0.28, this.w * 0.76);
     h.y = rand(this.h * 0.24, this.h * 0.7);
     h.heading = rand(0, TAU);
+    h.fade = 0;
+    h.arriving = true;
+    h.leaving = false;
     this.repos.push(repo);
     this.harvesters.push(h);
     this._burst(h.x, h.y, 18, [this.pal.duneLight, this.pal.accentSoft], 70);
@@ -508,8 +622,37 @@ export class DesertEngine {
     return h;
   }
 
-  setTheme(theme) {
-    this.nightTarget = theme === 'night' ? 1 : 0;
+  setTheme(theme, { instant = false } = {}) {
+    const next = theme === 'night' ? 1 : 0;
+    if (instant) {
+      this.nightT = next;
+      this.nightFrom = next;
+      this.nightTarget = next;
+      this.nightElapsed = this.nightDur;
+      this.pal = this._palette(next);
+      return;
+    }
+    if (next === this.nightTarget) return;
+    this.nightFrom = this.nightT;
+    this.nightTarget = next;
+    this.nightElapsed = 0;
+    this.nightDur = REDUCED ? 0.7 : 3.6;
+  }
+
+  setDune(on) {
+    const next = Boolean(on);
+    if (next === this.duneActive) return;
+    this.duneActive = next;
+    if (next) {
+      this.sceneVisible = true;
+      this.duneTimer = 0.5;
+      this.duneClashTimer = 1.3;
+      this.duneSpiceTimer = 0.15;
+      this.rotateTimer = Math.min(this.rotateTimer, 2.2);
+      if (this.breachTimer > 2.5) this.breachTimer = 2.5;
+    } else {
+      this.sceneVisible = window.scrollY < this.h * 0.82;
+    }
   }
 
   setArmed(armed) {
@@ -756,6 +899,7 @@ export class DesertEngine {
     let best = null;
     let bestD = Infinity;
     for (const h of this.harvesters) {
+      if (h.leaving || h.fade < 0.35) continue;
       const d = dist(x, y, h.x, h.y);
       if (d < 36 * h.size + 8 && d < bestD) {
         best = h;
@@ -806,9 +950,14 @@ export class DesertEngine {
   }
 
   _updateTheme(dt) {
-    if (Math.abs(this.nightT - this.nightTarget) > 0.0005) {
-      this.nightT = lerp(this.nightT, this.nightTarget, 1 - Math.pow(0.0018, dt));
+    if (this.nightT !== this.nightTarget) {
+      this.nightElapsed += dt;
+      const raw = clamp(this.nightElapsed / this.nightDur, 0, 1);
+      // easeInOutCubic: slow lift-off, long glide, soft landing
+      const eased = raw < 0.5 ? 4 * raw * raw * raw : 1 - Math.pow(-2 * raw + 2, 3) / 2;
+      this.nightT = raw >= 1 ? this.nightTarget : lerp(this.nightFrom, this.nightTarget, eased);
       this.pal = this._palette(this.nightT);
+      if (raw >= 1) this.nightT = this.nightTarget;
     }
     this.wind = 10 + Math.sin(this.time * 0.17) * 5 + Math.sin(this.time * 0.041 + 1.2) * 4;
   }
@@ -937,8 +1086,146 @@ export class DesertEngine {
     }
   }
 
+  _emitSpiceEvent(x, y, count = 6, power = 1) {
+    if (typeof window === 'undefined' || !window.dispatchEvent) return;
+    try {
+      window.dispatchEvent(
+        new CustomEvent('arrakis:spice', {
+          detail: { x, y, count, power },
+        })
+      );
+    } catch {
+      /* older browsers without CustomEvent constructor */
+    }
+  }
+
+  _duneClash() {
+    if (!this.harvesters.length || !this.worms.length) return;
+    const active = this.harvesters.filter((h) => !h.leaving && !h.arriving);
+    if (!active.length) return;
+    const h = pick(active);
+    let worm = null;
+    let wd = Infinity;
+    for (const w of this.worms) {
+      if (w.state === 'rise' || w.state === 'surface') continue;
+      const d = dist(w.x, w.y, h.x, h.y);
+      if (d < wd) {
+        wd = d;
+        worm = w;
+      }
+    }
+    if (!worm) worm = pick(this.worms);
+    const ang = rand(0, TAU);
+    const x = clamp(h.x + Math.cos(ang) * rand(74, 128), 60, this.w - 60);
+    const y = clamp(h.y + Math.sin(ang) * rand(64, 104), 100, this.h - 50);
+    worm.x = x;
+    worm.y = y;
+    worm.heading = rand(0, TAU);
+    worm.history = [];
+    for (let j = 0; j < 38; j += 1) {
+      worm.history.push({
+        x: x - Math.cos(worm.heading) * j * 5.2,
+        y: y - Math.sin(worm.heading) * j * 5.2,
+      });
+    }
+    worm.trail = [];
+    worm.state = 'surface';
+    worm.stateT = 0;
+    worm.cooldown = rand(3, 6);
+    worm.mawTarget = 1;
+    worm.lure = null;
+    worm.speed = 0;
+    h.panic = Math.max(h.panic, 3.2);
+
+    this.shake = Math.max(this.shake, 7);
+    this._ring(x, y, 200, this.pal.accent, 1.5, 1.6);
+    this._burst(x, y, 44, [this.pal.duneLight, this.pal.duneMid, this.pal.accent, this.pal.accentSoft], 180);
+    this._emitSpice(x, y, 18);
+    this._emitSpiceEvent(x, y, 16, 1.5);
+    if (this.audio) this.audio.sfx('rumble');
+    this.onWormSign('SHAI-HULUD STRIKES');
+    this.onToast(`SHAI-HULUD SURFACES BESIDE ${h.repo.name.toUpperCase()}`, 'danger');
+
+    if (Math.random() < 0.55) {
+      const bloom = this._makeSpice(x + rand(-28, 28), y + rand(-22, 22), rand(0.82, 1.15));
+      this.spicePatches.push(bloom);
+      if (this.spicePatches.length > 16) this.spicePatches.shift();
+    }
+  }
+
+  _updateDune(dt) {
+    const target = this.duneActive ? 1 : 0;
+    this.duneMix = lerp(this.duneMix, target, 1 - Math.pow(0.05, dt));
+    if (!this.duneActive && this.duneMix < 0.01) {
+      this.duneMix = 0;
+      return;
+    }
+    if (this.duneMix < 0.02) return;
+
+    // Auto-planted thumpers keep the worms hunting through the battle.
+    this.duneTimer -= dt;
+    if (this.duneTimer <= 0) {
+      this.duneTimer = rand(3.2, 5.4);
+      const cap = Math.min(3, CONFIG.maxThumpers);
+      if (this.thumpers.length < cap) {
+        const x = rand(this.w * 0.16, this.w * 0.84);
+        const y = rand(this.h * 0.28, this.h * 0.82);
+        this.placeThumper(x, y);
+      }
+    }
+
+    // A worm erupts beside a harvester every few seconds.
+    this.duneClashTimer -= dt;
+    if (this.duneClashTimer <= 0) {
+      this.duneClashTimer = rand(1.7, 3.4);
+      this._duneClash();
+    }
+
+    // Spice storms rising from the blooms, mirrored into the global overlay.
+    this.duneSpiceTimer -= dt;
+    if (this.duneSpiceTimer <= 0) {
+      this.duneSpiceTimer = rand(0.16, 0.36);
+      const live = this.spicePatches.filter((s) => s.amount > 0.05);
+      const bloom = live.length ? pick(live) : null;
+      if (bloom) {
+        const sx = bloom.x + rand(-bloom.r, bloom.r);
+        const sy = bloom.y + rand(-bloom.r * 0.7, bloom.r * 0.7);
+        this._emitSpice(sx, sy, 2);
+        this._emitSpiceEvent(sx, sy, 4 + ((Math.random() * 4) | 0), 0.8 + this.duneMix * 0.4);
+      }
+    }
+  }
+
   _updateHarvesters(dt) {
     const wormsDanger = this.worms.filter((w) => w.maw > 0.15 || w.state === 'rise');
+
+    this.rotateTimer -= dt;
+    if (this.rotateTimer <= 0) {
+      this.rotateTimer = this.duneActive ? rand(4, 8) : rand(9, 17);
+      this._rotateCast();
+    }
+
+    // Harvesters drift in and fade out of the cast.
+    for (let i = this.harvesters.length - 1; i >= 0; i -= 1) {
+      const h = this.harvesters[i];
+      if (h.leaving) {
+        h.fade = Math.max(0, h.fade - dt / 1.5);
+        if (h.fade <= 0.01) {
+          const repo = h.repo;
+          this.harvesters.splice(i, 1);
+          this.repos = this.repos.filter((r) => r.name !== repo.name);
+          if (this.hoverRepo === repo) {
+            this.hoverRepo = null;
+            this.onHover(null);
+          }
+          this._burst(h.x, h.y, 12, [this.pal.duneLight, this.pal.duneMid], 48);
+          this._emitStats(true);
+        }
+      } else if (h.arriving) {
+        h.fade = Math.min(1, h.fade + dt / 1.6);
+        if (h.fade >= 1) h.arriving = false;
+      }
+    }
 
     for (const h of this.harvesters) {
       h.phase += dt;
@@ -963,9 +1250,25 @@ export class DesertEngine {
       }
 
       let desired = h.heading;
-      let targetSpeed = 34;
+      let targetSpeed = 15;
 
-      if (h.panic > 0) {
+      if (h.leaving) {
+        const dl = h.x;
+        const dr = this.w - h.x;
+        const dtp = h.y - 90;
+        const db = this.h - 34 - h.y;
+        const m = Math.min(dl, dr, dtp, db);
+        if (m === dl) desired = Math.PI;
+        else if (m === dr) desired = 0;
+        else if (m === dtp) desired = -Math.PI / 2;
+        else desired = Math.PI / 2;
+        targetSpeed = 32;
+        h.harvestT = 0;
+      } else if (h.arriving) {
+        desired = Math.atan2(this.h * 0.52 - h.y, this.w * 0.52 - h.x);
+        targetSpeed = 22;
+        h.harvestT = 0;
+      } else if (h.panic > 0) {
         let threat = null;
         let td = Infinity;
         for (const w of this.worms) {
@@ -976,20 +1279,23 @@ export class DesertEngine {
           }
         }
         if (threat) desired = Math.atan2(h.y - threat.y, h.x - threat.x);
-        targetSpeed = 118;
+        targetSpeed = 58;
         h.harvestT = 0;
       } else if (target && bestD < 340) {
         h.target = target;
         desired = Math.atan2(target.y - h.y, target.x - h.x);
-        targetSpeed = 32;
+        targetSpeed = 14;
         if (bestD < target.r * 0.5 + 10) {
           targetSpeed = 0;
           h.harvestT += dt;
-          target.amount -= dt * 0.115;
+          target.amount -= dt * (this.duneActive ? 0.2 : 0.115);
           this.spiceHarvested += dt * (1.2 + h.repo.stars * 0.4);
           h.drum += dt * 8;
-          if (Math.random() < dt * 9) {
+          if (Math.random() < dt * (this.duneActive ? 16 : 9)) {
             this._emitSpice(target.x + rand(-10, 10), target.y + rand(-10, 10), 1);
+          }
+          if (this.duneActive && Math.random() < dt * 2.4) {
+            this._emitSpiceEvent(target.x, target.y, 4, 0.8);
           }
           if (this.audio && h.pingT <= 0) {
             h.pingT = rand(1.8, 3.8);
@@ -1000,6 +1306,7 @@ export class DesertEngine {
             h.target = null;
             this.spiceBursts += 1;
             this._burst(target.x, target.y, 24, [this.pal.accent, this.pal.accentSoft], 80);
+            this._emitSpiceEvent(target.x, target.y, 12, 1.2);
             if (this.audio) this.audio.sfx('spice');
             this.onToast(`SPICE BLOWN · ${h.repo.name.toUpperCase()}`, 'info');
           }
@@ -1010,7 +1317,7 @@ export class DesertEngine {
           h.heading +
           Math.sin(this.time * 0.35 + h.seed) * 0.9 * dt +
           Math.sin(this.time * 0.13 + h.seed * 2) * 0.5 * dt;
-        targetSpeed = 36;
+        targetSpeed = 15;
 
         if (h.x < 90) desired = lerp(desired, 0, 0.08);
         if (h.x > this.w - 90) desired = lerp(desired, Math.PI, 0.08);
@@ -1019,7 +1326,7 @@ export class DesertEngine {
       }
 
       const diff = angleDiff(h.heading, desired);
-      h.heading += clamp(diff, -1.7 * dt, 1.7 * dt);
+      h.heading += clamp(diff, -1.15 * dt, 1.15 * dt);
       h.speed = lerp(h.speed, targetSpeed, 1 - Math.pow(0.02, dt));
 
       if (h.speed > 1) {
@@ -1059,10 +1366,10 @@ export class DesertEngine {
         targetSpeed = w.baseSpeed * (0.86 + 0.3 * Math.sin(this.time * 0.6 + w.seed * 1.7));
 
         // every so often a roaming worm decides to surface on its own
-        if (w.cooldown <= 0 && Math.random() < dt * 0.045) {
+        if (w.cooldown <= 0 && Math.random() < dt * (this.duneActive ? 0.13 : 0.045)) {
           w.state = 'surface';
           w.stateT = 0;
-          w.cooldown = 6;
+          w.cooldown = this.duneActive ? 3.5 : 6;
           w.mawTarget = 1;
           this.shake = Math.max(this.shake, 5);
           this.onWormSign('DEEP VIBRATION');
@@ -1071,7 +1378,7 @@ export class DesertEngine {
 
         if (w.cooldown <= 0) {
           let lure = null;
-          let lureD = 560;
+          let lureD = this.duneActive ? 2400 : 560;
           for (const t of this.thumpers) {
             const d = dist(w.x, w.y, t.x, t.y);
             if (d < lureD) {
@@ -1105,7 +1412,7 @@ export class DesertEngine {
           w.cooldown = 1.2;
         } else {
           desired = Math.atan2(t.y - w.y, t.x - w.x);
-          targetSpeed = 136;
+          targetSpeed = this.duneActive ? 172 : 136;
           const d = dist(w.x, w.y, t.x, t.y);
           if (d < 34) {
             w.state = 'rise';
@@ -1263,7 +1570,7 @@ export class DesertEngine {
     if (!REDUCED && this.thumpers.length === 0) {
       this.breachTimer -= dt;
       if (this.breachTimer <= 0) {
-        this.breachTimer = rand(9, 16);
+        this.breachTimer = this.duneActive ? rand(4, 8) : rand(9, 16);
         const candidates = this.worms.filter((w) => w.state === 'roam' && w.cooldown <= 0);
         if (candidates.length) {
           const w = pick(candidates);
@@ -1393,26 +1700,31 @@ export class DesertEngine {
     const p = this.pal;
     const w = this.w;
     const h = this.h;
+    const nt = this.nightT;
+    const minDim = Math.min(w, h);
 
-    // night stars (one fillStyle, twinkle via size so no per-star style churn)
-    if (this.nightT > 0.03) {
-      ctx.fillStyle = rgba(p.moon, this.nightT * 0.55);
+    // night stars fade and twinkle in as the sky darkens
+    if (nt > 0.03) {
+      const starA = Math.pow(nt, 1.4) * 0.6;
+      ctx.fillStyle = rgba(p.moon, starA);
       for (const s of this.stars) {
         const tw = 0.55 + 0.45 * Math.sin(this.time * 1.3 + s.phase);
-        const r = s.r * (0.6 + 0.6 * tw * s.bright);
+        const r = s.r * (0.6 + 0.6 * tw * s.bright) * (0.7 + 0.5 * nt);
         ctx.fillRect(s.x * w, s.y * h, r, r);
       }
     }
 
-    const cx = w * 0.79;
-    const cy = h * 0.17;
-    const dayGlow = 1 - this.nightT;
-    const skyKey = w + 'x' + h + ':' + Math.round(this.nightT * 80);
+    // The sun sinks below the dunes while the two moons climb out of the east.
+    const sunK = nt;
+    const sunX = w * (0.79 - 0.2 * sunK) + Math.sin(this.time * 0.05) * 10;
+    const sunY = h * (0.17 + 0.62 * sunK * sunK) + Math.cos(this.time * 0.04) * 6;
+    const dayGlow = 1 - nt;
+    const skyKey = `${w}x${h}:${Math.round(nt * 120)}:${Math.round(sunX)}:${Math.round(sunY)}`;
 
     if (dayGlow > 0.01) {
       let sun = this._sunGrad;
       if (!sun || this._skyKey !== skyKey) {
-        sun = ctx.createRadialGradient(cx, cy, 0, cx, cy, Math.max(w, h) * 0.42);
+        sun = ctx.createRadialGradient(sunX, sunY, 0, sunX, sunY, Math.max(w, h) * 0.42);
         sun.addColorStop(0, rgba(p.haze, 0.62 * dayGlow));
         sun.addColorStop(0.25, rgba(p.haze, 0.22 * dayGlow));
         sun.addColorStop(1, rgba(p.haze, 0));
@@ -1422,17 +1734,23 @@ export class DesertEngine {
       ctx.fillRect(0, 0, w, h);
 
       ctx.beginPath();
-      ctx.arc(cx, cy, Math.min(w, h) * 0.048, 0, TAU);
-      ctx.fillStyle = rgba([255, 249, 230], 0.55 * dayGlow);
+      ctx.arc(sunX, sunY, minDim * 0.048, 0, TAU);
+      ctx.fillStyle = rgba([255, 249, 230], 0.62 * dayGlow);
       ctx.fill();
     }
 
-    if (this.nightT > 0.01) {
+    if (nt > 0.01) {
+      const rise = 1 - Math.pow(1 - nt, 2.2);
+      const moonX = w * (0.79 + 0.03 * rise) + Math.sin(this.time * 0.07 + 1.4) * 14;
+      const moonY = h * lerp(0.66, 0.17, rise) + Math.cos(this.time * 0.055) * 8;
+      const moonA = Math.pow(nt, 1.15);
+      const moonKey = `${skyKey}:${Math.round(moonX)}:${Math.round(moonY)}:${Math.round(moonA * 60)}`;
       let moonGlow = this._moonGrad;
-      if (!moonGlow || this._skyKey !== skyKey) {
-        moonGlow = ctx.createRadialGradient(cx, cy, 0, cx, cy, Math.max(w, h) * 0.5);
-        moonGlow.addColorStop(0, rgba(p.moon, 0.3 * this.nightT));
-        moonGlow.addColorStop(0.3, rgba(p.haze, 0.12 * this.nightT));
+      if (!moonGlow || this._moonKey !== moonKey) {
+        this._moonKey = moonKey;
+        moonGlow = ctx.createRadialGradient(moonX, moonY, 0, moonX, moonY, Math.max(w, h) * 0.5);
+        moonGlow.addColorStop(0, rgba(p.moon, 0.32 * moonA));
+        moonGlow.addColorStop(0.3, rgba(p.haze, 0.13 * moonA));
         moonGlow.addColorStop(1, rgba(p.haze, 0));
         this._moonGrad = moonGlow;
       }
@@ -1441,13 +1759,19 @@ export class DesertEngine {
 
       // Arrakis' two moons
       ctx.beginPath();
-      ctx.arc(cx, cy, Math.min(w, h) * 0.042, 0, TAU);
-      ctx.fillStyle = rgba(p.moon, 0.8 * this.nightT);
+      ctx.arc(moonX, moonY, minDim * 0.042, 0, TAU);
+      ctx.fillStyle = rgba(p.moon, 0.82 * moonA);
       ctx.fill();
 
       ctx.beginPath();
-      ctx.arc(cx + Math.min(w, h) * 0.085, cy + Math.min(w, h) * 0.052, Math.min(w, h) * 0.016, 0, TAU);
-      ctx.fillStyle = rgba(p.moon, 0.42 * this.nightT);
+      ctx.arc(
+        moonX + minDim * 0.085 + Math.sin(this.time * 0.09) * 4,
+        moonY + minDim * 0.052 + Math.cos(this.time * 0.08) * 3,
+        minDim * 0.016,
+        0,
+        TAU
+      );
+      ctx.fillStyle = rgba(p.moon, 0.44 * moonA);
       ctx.fill();
     }
     this._skyKey = skyKey;
@@ -1754,6 +2078,7 @@ export class DesertEngine {
 
     for (let hi = 0; hi < this.harvesters.length; hi += 1) {
       const h = this.harvesters[hi];
+      if (h.fade < 0.02) continue;
       const size = h.size;
       const harvesting = h.speed < 6 && h.target;
       const highlighted =
@@ -1764,17 +2089,18 @@ export class DesertEngine {
         const pulse = 0.5 + 0.5 * Math.sin(this.time * 4);
         ctx.beginPath();
         ctx.arc(h.x, h.y, (52 + pulse * 16) * size, 0, TAU);
-        ctx.strokeStyle = rgba(p.accent, 0.4 + pulse * 0.3);
+        ctx.strokeStyle = rgba(p.accent, (0.4 + pulse * 0.3) * h.fade);
         ctx.lineWidth = 1.5;
         ctx.stroke();
         ctx.beginPath();
         ctx.arc(h.x, h.y, 34 * size, 0, TAU);
-        ctx.strokeStyle = rgba(p.accentSoft, 0.18);
+        ctx.strokeStyle = rgba(p.accentSoft, 0.18 * h.fade);
         ctx.lineWidth = 8;
         ctx.stroke();
       }
 
       ctx.save();
+      ctx.globalAlpha = h.fade;
       ctx.translate(h.x, h.y);
       ctx.rotate(h.heading);
       ctx.scale(size, size);
@@ -1888,6 +2214,7 @@ export class DesertEngine {
     for (let pass = 0; pass < 2; pass += 1) {
       for (let hi = 0; hi < this.harvesters.length; hi += 1) {
         const h = this.harvesters[hi];
+        if (h.fade < 0.25) continue;
         const highlighted =
           this.highlight.name === h.repo.name && performance.now() < this.highlight.until;
         const hovered = this.hoverRepo === h.repo;
@@ -1917,6 +2244,7 @@ export class DesertEngine {
         }
         rects.push([lx, top, lx + width, bottom]);
 
+        ctx.globalAlpha = h.fade;
         ctx.fillStyle = rgba(p.shadow, primary ? 0.78 : 0.52);
         roundRect(ctx, lx, ly - 9, width, 18, 4);
         ctx.fill();
@@ -1933,6 +2261,7 @@ export class DesertEngine {
         ctx.moveTo(h.x, ly + 9);
         ctx.lineTo(h.x, h.y - 17 * h.size);
         ctx.stroke();
+        ctx.globalAlpha = 1;
       }
     }
   }
@@ -2364,6 +2693,7 @@ export class DesertEngine {
     this.time += dt;
 
     this._updateTheme(dt);
+    this._updateDune(dt);
     this._updateGrains(dt);
     this._updateParticles(dt);
     this._updateRipples(dt);

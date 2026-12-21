@@ -9,8 +9,10 @@ export const CONFIG = {
   githubUsername: 'Ajeet-iitk',
 
   /* How many repositories crawl the hero dunes at once. Harvest lists the
-     full public roster; the desert draws a fresh random cast of this size. */
-  homeHarvesters: 16,
+     full public roster; the desert rotates a small random cast of this size,
+     with harvesters driving in and leaving over time. */
+  homeHarvesters: 6,
+  homeHarvestersMobile: 4,
 
   /* Max pages of 100 repositories to page through on GitHub (auto-adds future repos). */
   maxRepoPages: 5,

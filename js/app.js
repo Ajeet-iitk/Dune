@@ -1,6 +1,7 @@
 import { CONFIG } from './config.js';
 import { AudioEngine } from './audio.js';
 import { DesertEngine } from './desert.js';
+import { SpiceField } from './spice.js';
 import { initConsole } from './console.js';
 import { initHarvest } from './harvest.js';
 
@@ -55,6 +56,12 @@ const menuScrim = $('menu-scrim');
 const settingsModal = $('settings-modal');
 const manualModal = $('manual-modal');
 const yearEl = $('year');
+const duneToggle = $('dune-toggle');
+const menuDune = $('menu-dune');
+const duneExit = $('dune-exit');
+const duneVeil = $('dune-veil');
+const themeVeil = $('theme-veil');
+const duneLabels = document.querySelectorAll('[data-dune-label]');
 
 const stat = {
   spice: $('stat-spice'),
@@ -72,8 +79,13 @@ const stat = {
 const audio = new AudioEngine();
 let consoleUI = null;
 let engine = null;
+let spiceField = null;
 let harvest = null;
 let currentTheme = root.dataset.theme === 'night' ? 'night' : 'day';
+let duneMode = false;
+let duneVeilTimer = 0;
+let themeVeilTimer = 0;
+let themeReady = false;
 let heroArmLabel = null;
 let modalReturnFocus = null;
 let menuReturnFocus = null;
@@ -186,13 +198,23 @@ function observeReveal(rootNode = document) {
 
 /* ---------------- theme ---------------- */
 
+function sweepThemeVeil() {
+  if (REDUCED || !themeVeil) return;
+  window.clearTimeout(themeVeilTimer);
+  themeVeil.classList.remove('is-shifting');
+  // restart the CSS animation
+  void themeVeil.offsetWidth;
+  themeVeil.classList.add('is-shifting');
+  themeVeilTimer = window.setTimeout(() => themeVeil.classList.remove('is-shifting'), 2800);
+}
+
 function applyTheme(theme, { announce = false } = {}) {
   const next = theme === 'night' ? 'night' : 'day';
   const changed = currentTheme !== next;
   currentTheme = next;
   root.dataset.theme = next;
   storeSet(STORE_THEME, next);
-  if (engine) engine.setTheme(next);
+  if (engine) engine.setTheme(next, { instant: !themeReady });
 
   const night = next === 'night';
   themeToggle.setAttribute('aria-label', night ? 'Switch to day mode' : 'Switch to night mode');
@@ -201,6 +223,7 @@ function applyTheme(theme, { announce = false } = {}) {
   if (meta) meta.setAttribute('content', night ? '#0c0b17' : '#191108');
 
   if (announce && changed) {
+    sweepThemeVeil();
     toast(
       night
         ? 'NIGHTFALL · THE TWO MOONS RISE OVER ARRAKIS'
@@ -213,6 +236,57 @@ function applyTheme(theme, { announce = false } = {}) {
 
 function toggleTheme() {
   applyTheme(currentTheme === 'night' ? 'day' : 'night', { announce: true });
+}
+
+/* ---------------- dune mode ---------------- */
+
+function sweepDuneVeil() {
+  if (REDUCED || !duneVeil) return;
+  window.clearTimeout(duneVeilTimer);
+  duneVeil.classList.remove('is-sweeping');
+  void duneVeil.offsetWidth;
+  duneVeil.classList.add('is-sweeping');
+  duneVeilTimer = window.setTimeout(() => duneVeil.classList.remove('is-sweeping'), 1850);
+}
+
+function setDuneMode(on, { announce = true } = {}) {
+  const next = Boolean(on);
+  if (next === duneMode) return;
+
+  if (next) {
+    if (menu.classList.contains('is-open')) closeMenu(false);
+    const openModalEl = document.querySelector('.modal.is-open');
+    if (openModalEl) closeModal(openModalEl, false);
+    if (harvest && harvest.isDrawerOpen()) harvest.closeDrawer(false);
+    if (engine && engine.armed) engine.setArmed(false);
+    if (hoverRepo) handleHover(null);
+  }
+
+  duneMode = next;
+  root.classList.toggle('dune-mode', next);
+  document.body.classList.toggle('dune-mode', next);
+  if (next) document.body.dataset.locked = 'true';
+  else updateBodyLock();
+
+  if (engine) engine.setDune(next);
+  if (next) sweepDuneVeil();
+
+  for (const btn of [duneToggle, menuDune]) {
+    if (btn) btn.setAttribute('aria-pressed', next ? 'true' : 'false');
+  }
+  duneLabels.forEach((el) => {
+    el.textContent = next ? 'Exit Dune mode' : 'Enter Dune mode';
+  });
+  if (duneToggle) duneToggle.title = next ? 'Exit Dune mode (D)' : 'Dune mode (D)';
+
+  if (announce) {
+    if (!next) toast('THE DESERT RECEDES · INTERFACE RESTORED', 'info');
+    sfx('tick');
+  }
+}
+
+function toggleDune() {
+  setDuneMode(!duneMode);
 }
 
 /* ---------------- stats + worm sign ---------------- */
@@ -280,7 +354,9 @@ function handleHover(repo) {
   cursorEl.classList.toggle('is-hover', on);
   if (repo) {
     const list = (engine && engine.repos) || [];
-    const idx = list.findIndex((item) => item.name === repo.name);
+    const idx = Number.isInteger(repo.rosterIndex)
+      ? repo.rosterIndex
+      : list.findIndex((item) => item.name === repo.name);
     tipName.textContent = repo.name;
     tipMeta.textContent = `H-${pad(idx + 1)} · ${String(repo.language || 'UNKNOWN').toUpperCase()} · ★ ${Number(repo.stars) || 0} · ${crawlerClass(repo.size || 0)}`;
     placeTip();
@@ -335,12 +411,11 @@ function gust() {
 function locate(name) {
   if (!name || !engine) return;
   let repo = (engine.repos || []).find((item) => item.name === name);
+  if (!repo && engine.roster) repo = engine.roster.find((item) => item.name === name);
   if (!repo && harvest) repo = harvest.findRepo(name);
   if (!repo) return;
-  // Repos outside the random hero cast join the dunes on demand.
+  // Repos outside the active cast join the dunes on demand.
   if (!engine.repos.some((item) => item.name === name)) {
-    const home = harvest && harvest.getHomeRepos ? harvest.getHomeRepos() : null;
-    if (home && !home.includes(repo)) home.push(repo);
     if (typeof engine.addHarvester === 'function') engine.addHarvester(repo);
   }
   window.scrollTo({ top: 0, behavior: SMOOTH });
@@ -516,6 +591,11 @@ window.addEventListener('keydown', (event) => {
       harvest.closeDrawer();
       return;
     }
+    if (duneMode) {
+      event.preventDefault();
+      setDuneMode(false);
+      return;
+    }
     if (engine && engine.armed) {
       event.preventDefault();
       setArmed(false);
@@ -565,6 +645,10 @@ window.addEventListener('keydown', (event) => {
       event.preventDefault();
       toggleTheme();
       break;
+    case 'd':
+      event.preventDefault();
+      toggleDune();
+      break;
     case 'm':
       event.preventDefault();
       audio.unlock();
@@ -579,6 +663,14 @@ window.addEventListener('keydown', (event) => {
 /* ---------------- delegated clicks ---------------- */
 
 document.addEventListener('click', (event) => {
+  const duneBtn = event.target.closest('[data-dune-toggle], #dune-exit');
+  if (duneBtn) {
+    event.preventDefault();
+    if (duneBtn.id === 'dune-exit') setDuneMode(false);
+    else toggleDune();
+    return;
+  }
+
   const modalClose = event.target.closest('[data-close-modal]');
   if (modalClose) {
     closeModal(modalClose.closest('.modal'));
@@ -684,6 +776,7 @@ engine = new DesertEngine($('desert-canvas'), {
   onModeChange: handleModeChange,
   onWormSign: showWormSign,
 });
+spiceField = new SpiceField($('spice-canvas'), { engine });
 
 harvest = initHarvest({
   engine,
@@ -721,6 +814,7 @@ function init() {
   heroArm.setAttribute('aria-pressed', 'false');
 
   applyTheme(currentTheme, { announce: false });
+  themeReady = true;
   observeReveal(document);
   runScroll();
   window.requestAnimationFrame(frame);

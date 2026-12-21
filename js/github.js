@@ -131,6 +131,20 @@ function writeCache(username, repos) {
   }
 }
 
+/* Daily-refreshed archive written by .github/workflows/update-repos.yml. */
+export async function fetchArchive(username) {
+  try {
+    const res = await fetch(`data/repos.json?d=${new Date().toISOString().slice(0, 10)}`, { cache: 'no-cache' });
+    if (!res.ok) return null;
+    const data = await res.json();
+    if (!data || !Array.isArray(data.repos) || !data.repos.length) return null;
+    if (String(data.username || '').toLowerCase() !== String(username).toLowerCase()) return null;
+    return normalizeRepos(data.repos);
+  } catch {
+    return null;
+  }
+}
+
 export function clearRepoCache(username) {
   try {
     localStorage.removeItem(cacheKey(username));

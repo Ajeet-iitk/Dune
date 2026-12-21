@@ -42,6 +42,7 @@
   --echo-stroke: rgba(36, 23, 8, 0.26);
   --veil-rgb: 16, 11, 7;
   --section-bg: linear-gradient(180deg, rgba(16, 11, 7, 0) 0%, rgba(16, 11, 7, 0.48) 8%, rgba(16, 11, 7, 0.62) 100%);
+  --section-bg-night: linear-gradient(180deg, rgba(9, 8, 16, 0) 0%, rgba(9, 8, 16, 0.42) 8%, rgba(9, 8, 16, 0.58) 100%);
 }
 
 html[data-theme='night'] {
@@ -54,7 +55,6 @@ html[data-theme='night'] {
   --hero-scrim-rgb: 8, 7, 14;
   --echo-stroke: rgba(241, 227, 200, 0.26);
   --veil-rgb: 9, 8, 16;
-  --section-bg: linear-gradient(180deg, rgba(9, 8, 16, 0) 0%, rgba(9, 8, 16, 0.42) 8%, rgba(9, 8, 16, 0.58) 100%);
 }
 
 *,
@@ -78,7 +78,7 @@ body {
   overflow-x: hidden;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  transition: background-color 0.8s ease;
+  transition: background-color 2.6s ease, color 2.6s ease;
 }
 
 body[data-locked='true'] {
@@ -240,6 +240,264 @@ figure {
     transparent 3px
   );
   mix-blend-mode: multiply;
+}
+
+/* ---------------- global spice drift + cinematic veils ---------------- */
+
+.spice-canvas {
+  position: fixed;
+  inset: 0;
+  z-index: 3;
+  width: 100vw;
+  height: 100vh;
+  pointer-events: none;
+  opacity: 0.9;
+  transition: opacity 1.2s ease;
+}
+
+html.dune-mode .spice-canvas {
+  opacity: 1;
+}
+
+.theme-veil {
+  position: fixed;
+  inset: 0;
+  z-index: 56;
+  pointer-events: none;
+  opacity: 0;
+  background:
+    radial-gradient(75% 58% at 78% 16%, rgba(255, 198, 130, 0.34), transparent 64%),
+    linear-gradient(180deg, rgba(16, 10, 32, 0.22), rgba(255, 132, 62, 0.14));
+  mix-blend-mode: soft-light;
+}
+
+.theme-veil.is-shifting {
+  animation: themeVeil 2.6s ease-in-out both;
+}
+
+@keyframes themeVeil {
+  0% {
+    opacity: 0;
+  }
+  38% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+.dune-veil {
+  position: fixed;
+  inset: 0;
+  z-index: 88;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.dune-veil__band {
+  position: absolute;
+  left: -30%;
+  width: 160%;
+  border-radius: 50% 50% 0 0 / 100% 100% 0 0;
+  box-shadow: 0 -22px 70px rgba(255, 196, 122, 0.35);
+  transform: translate3d(-140%, 0, 0);
+  will-change: transform;
+}
+
+.dune-veil__band--1 {
+  top: 2%;
+  height: 50%;
+  background: linear-gradient(180deg, #f2d3a0 0%, #dca862 46%, #ad6f32 100%);
+}
+
+.dune-veil__band--2 {
+  top: 28%;
+  height: 54%;
+  background: linear-gradient(180deg, #e7ba7c 0%, #c98c49 55%, #915826 100%);
+}
+
+.dune-veil__band--3 {
+  top: 57%;
+  height: 52%;
+  background: linear-gradient(180deg, #d9a462 0%, #aa6d35 58%, #72441e 100%);
+}
+
+.dune-veil.is-sweeping .dune-veil__band--1 {
+  animation: duneSweep 1.55s cubic-bezier(0.5, 0, 0.2, 1) both;
+}
+
+.dune-veil.is-sweeping .dune-veil__band--2 {
+  animation: duneSweep 1.55s cubic-bezier(0.5, 0, 0.2, 1) 0.08s both;
+}
+
+.dune-veil.is-sweeping .dune-veil__band--3 {
+  animation: duneSweep 1.55s cubic-bezier(0.5, 0, 0.2, 1) 0.16s both;
+}
+
+@keyframes duneSweep {
+  0% {
+    transform: translate3d(-140%, 8%, 0) rotate(-3deg);
+  }
+  45% {
+    transform: translate3d(-8%, 0, 0) rotate(0deg);
+  }
+  55% {
+    transform: translate3d(8%, 0, 0) rotate(0deg);
+  }
+  100% {
+    transform: translate3d(140%, -6%, 0) rotate(3deg);
+  }
+}
+
+.dune-veil__title {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(3rem, 12vw, 9rem);
+  line-height: 1;
+  letter-spacing: 0.22em;
+  color: rgba(255, 247, 228, 0.92);
+  text-shadow: 0 12px 44px rgba(84, 42, 12, 0.6);
+  opacity: 0;
+  transform: translate(-50%, -50%);
+  white-space: nowrap;
+}
+
+.dune-veil.is-sweeping .dune-veil__title {
+  animation: duneTitle 1.55s ease both;
+}
+
+@keyframes duneTitle {
+  0%,
+  32% {
+    opacity: 0;
+    transform: translate(-50%, -42%) scale(0.94);
+  }
+  48%,
+  58% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -57%) scale(1.04);
+  }
+}
+
+/* ---------------- Dune battle mode ---------------- */
+
+html main,
+html footer {
+  transition: opacity 0.9s ease, transform 1s var(--ease), filter 0.9s ease;
+}
+
+html .nav {
+  transition: background-color 0.5s ease, border-color 0.5s ease, height 0.4s var(--ease),
+    backdrop-filter 0.4s ease, opacity 0.55s ease, filter 0.55s ease;
+}
+
+html .audio-dock {
+  transition: background-color 2.4s ease, border-color 2.4s ease, transform 0.5s var(--ease),
+    opacity 0.6s ease, filter 0.6s ease;
+}
+
+html .toasts {
+  transition: opacity 0.5s ease;
+}
+
+html .arm-banner,
+html .worm-sign,
+html .repo-tip {
+  transition-property: opacity, transform, filter;
+  transition-duration: 0.5s, 0.55s, 0.5s;
+  transition-timing-function: ease, var(--ease), ease;
+}
+
+html.dune-mode main,
+html.dune-mode footer,
+html.dune-mode .nav,
+html.dune-mode .audio-dock,
+html.dune-mode .toasts,
+html.dune-mode .arm-banner,
+html.dune-mode .worm-sign,
+html.dune-mode .repo-tip {
+  opacity: 0 !important;
+  pointer-events: none !important;
+  filter: blur(10px);
+}
+
+html.dune-mode main {
+  transform: translateY(36px) scale(0.985);
+}
+
+html.dune-mode footer {
+  transform: translateY(28px);
+}
+
+html.dune-mode .nav {
+  transform: translateY(-26px);
+}
+
+html.dune-mode .audio-dock {
+  transform: translateY(30px);
+}
+
+.dune-exit {
+  position: fixed;
+  left: 50%;
+  bottom: 26px;
+  z-index: 90;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 20px;
+  border: 1px solid rgba(255, 190, 120, 0.52);
+  border-radius: 999px;
+  background: rgba(16, 10, 6, 0.74);
+  color: var(--ui-ink);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.16em;
+  line-height: 1;
+  cursor: pointer;
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(-50%, 18px);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  transition: opacity 0.5s ease 0.55s, transform 0.6s var(--ease) 0.55s,
+    border-color 0.25s ease, color 0.25s ease;
+}
+
+.dune-exit:hover {
+  border-color: var(--spice-soft);
+  color: #fff1da;
+}
+
+.dune-exit__dot {
+  width: 8px;
+  height: 8px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--spice);
+  box-shadow: 0 0 14px var(--spice);
+  animation: livePulse 1.4s ease-out infinite;
+}
+
+.dune-exit__hint {
+  color: var(--ui-dim);
+  font-size: 10px;
+  letter-spacing: 0.12em;
+}
+
+html.dune-mode .dune-exit {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translate(-50%, 0);
+  transition-delay: 0.75s, 0.75s, 0s, 0s;
 }
 
 .cursor {
@@ -679,6 +937,26 @@ html[data-theme='night'] .btn--ghost:hover {
   box-shadow: inset 0 0 0 1px var(--line);
 }
 
+.nav__link--dune {
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  font-weight: 400;
+}
+
+.nav__link--dune:hover {
+  color: var(--spice-soft);
+  background: rgba(255, 122, 47, 0.12);
+}
+
+.nav__link--dune[aria-pressed='true'] {
+  color: var(--spice-soft);
+  background: rgba(255, 122, 47, 0.16);
+  box-shadow: inset 0 0 0 1px rgba(255, 150, 80, 0.48);
+}
+
 .nav__actions {
   display: flex;
   align-items: center;
@@ -747,7 +1025,7 @@ body.is-playing .dock__play .icon--pause {
   padding: 112px 48px 92px;
   overflow: hidden;
   color: var(--fg);
-  transition: color 0.8s ease;
+  transition: color 2.6s ease;
 }
 
 .hero__scrim {
@@ -756,7 +1034,7 @@ body.is-playing .dock__play .icon--pause {
   pointer-events: none;
   background: radial-gradient(120% 90% at 0% 45%, rgba(var(--hero-scrim-rgb), 0.88) 0%, rgba(var(--hero-scrim-rgb), 0.55) 34%, rgba(var(--hero-scrim-rgb), 0) 64%),
     linear-gradient(180deg, rgba(var(--hero-scrim-rgb), 0.5) 0%, rgba(var(--hero-scrim-rgb), 0) 22%, rgba(var(--hero-scrim-rgb), 0) 78%, rgba(var(--hero-scrim-rgb), 0.35) 100%);
-  transition: background 0.8s ease;
+  transition: background 2.6s ease;
 }
 
 .hero__copy {
@@ -813,7 +1091,7 @@ body.is-playing .dock__play .icon--pause {
   -webkit-text-stroke: 1px var(--echo-stroke);
   pointer-events: none;
   user-select: none;
-  transition: -webkit-text-stroke-color 0.8s ease;
+  transition: -webkit-text-stroke-color 2.6s ease;
 }
 
 .hero__kicker {
@@ -886,7 +1164,7 @@ html[data-theme='night'] .hero__kicker span {
   color: var(--fg-dim);
   opacity: 0.8;
   pointer-events: none;
-  transition: color 0.8s ease;
+  transition: color 2.6s ease;
 }
 
 .seal__ring {
@@ -909,7 +1187,7 @@ html[data-theme='night'] .hero__kicker span {
   width: calc(100% - 76px);
   height: calc(100% - 76px);
   color: var(--spice-deep);
-  transition: color 0.8s ease;
+  transition: color 2.6s ease;
 }
 
 html[data-theme='night'] .seal__center {
@@ -948,7 +1226,7 @@ html[data-theme='night'] .seal__center {
   backdrop-filter: blur(16px) saturate(1.2);
   -webkit-backdrop-filter: blur(16px) saturate(1.2);
   animation: heroIn 1s var(--ease) both 0.5s;
-  transition: background-color 0.8s ease, border-color 0.8s ease;
+  transition: background-color 2.6s ease, border-color 2.6s ease;
 }
 
 html[data-theme='night'] .telemetry {
