@@ -356,8 +356,13 @@ export class DesertEngine {
     this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     this.sceneVisible = this.duneActive || window.scrollY < this.h * 0.82;
 
-    this._buildWall();
-    this._buildRocks();
+    // the landscape is fixed: same seed every time, rebuilt only if the window size really changed
+    const lk = `${this.w}x${this.h}`;
+    if (this._landKey !== lk) {
+      this._landKey = lk;
+      this._buildWall();
+      this._buildRocks();
+    }
     this._buildDunes();
     this._buildRelief();
     this._seedSandStreaks();
@@ -387,7 +392,19 @@ export class DesertEngine {
      rock outcroppings, cliffs and the Harkonnen settlement under the Shield Wall
      ------------------------------------------------------------ */
 
+  _seeded(seed) {
+    let s = seed * 9301 + 49297;
+    const next = () => {
+      s = (s * 9301 + 49297) % 233280;
+      return s / 233280;
+    };
+    const f = (a, b) => a + next() * (b - a);
+    f.next = next;
+    return f;
+  }
+
   _buildRocks() {
+    const rand = this._seeded(7);
     const rocks = [];
     const circles = [];
     const seedBoulder = (rx, ry, hgt) => {
@@ -403,7 +420,7 @@ export class DesertEngine {
         const b = base[i];
         top.push([b[0] * 0.66 + rand(-3, 3), b[1] * 0.66 - hgt + rand(-3, 3)]);
       }
-      return { base, top, hgt, cracks: [(Math.random() * n) | 0, (Math.random() * n) | 0] };
+      return { base, top, hgt, cracks: [(rand.next() * n) | 0, (rand.next() * n) | 0] };
     };
     const reserve = this.wall.w + 60;
     const spots = [];
@@ -427,7 +444,7 @@ export class DesertEngine {
       if (!at) continue;
       const ang = rand(-0.5, 0.5);
       const boulders = [];
-      const len = (3 + ((Math.random() * 3) | 0));
+      const len = (3 + ((rand.next() * 3) | 0));
       for (let i = 0; i < len; i += 1) {
         const t = (i - len / 2) * 38 * small;
         boulders.push({
@@ -444,7 +461,7 @@ export class DesertEngine {
       const at = tryPlace(170);
       if (!at) continue;
       const boulders = [];
-      const cnt = 2 + ((Math.random() * 3) | 0);
+      const cnt = 2 + ((rand.next() * 3) | 0);
       for (let i = 0; i < cnt; i += 1) {
         boulders.push({
           ox: rand(-26, 26) * small,
@@ -538,6 +555,7 @@ export class DesertEngine {
   }
 
   _buildWall() {
+    const rand = this._seeded(19);
     const narrow = this.w < 760;
     const ww = narrow ? 46 : clamp(this.w * 0.085, 96, 150);
     const pts = [];
@@ -545,9 +563,13 @@ export class DesertEngine {
     const blds = [];
     for (let y = 10; y < this.h - 20; y += rand(42, 86)) {
       const w = rand(narrow ? 14 : 22, narrow ? 24 : 46);
-      blds.push({ y, w, h: rand(24, 64), x: rand(10, Math.max(12, ww - w - 18)), tower: Math.random() < 0.25, seed: Math.random() });
+      blds.push({ y, w, h: rand(24, 64), x: rand(10, Math.max(12, ww - w - 18)), tower: rand.next() < 0.25, seed: rand.next() });
     }
-    this.wall = { w: ww, pts, blds, padY: this.h * 0.52, cache: null, key: '' };
+    const strata = [];
+    for (let i = 0; i < 46; i += 1) {
+      strata.push({ y: rand(0, this.h), lit: rand.next() < 0.5, lw: rand(0.8, 2.4), a: rand(-4, 20), b1: rand(-8, 8), b2: rand(-10, 10), b3: rand(-12, 12) });
+    }
+    this.wall = { w: ww, pts, blds, strata, padY: this.h * 0.52, cache: null, key: '' };
   }
 
   _wallRender() {
@@ -577,13 +599,12 @@ export class DesertEngine {
     // strata and fissures across the rock face
     g.save();
     g.clip();
-    for (let i = 0; i < 46; i += 1) {
-      const y = rand(0, this.h);
-      g.strokeStyle = Math.random() < 0.5 ? rgba(p.duneLight, 0.1) : rgba(p.shadow, 0.28);
-      g.lineWidth = rand(0.8, 2.4);
+    for (const st of wl.strata) {
+      g.strokeStyle = st.lit ? rgba(p.duneLight, 0.1) : rgba(p.shadow, 0.28);
+      g.lineWidth = st.lw;
       g.beginPath();
-      g.moveTo(x0 + rand(-4, 20), y);
-      g.bezierCurveTo(x0 + ww * 0.3, y + rand(-8, 8), x0 + ww * 0.6, y + rand(-10, 10), x0 + ww + 10, y + rand(-12, 12));
+      g.moveTo(x0 + st.a, st.y);
+      g.bezierCurveTo(x0 + ww * 0.3, st.y + st.b1, x0 + ww * 0.6, st.y + st.b2, x0 + ww + 10, st.y + st.b3);
       g.stroke();
     }
     g.restore();
@@ -1602,7 +1623,7 @@ export class DesertEngine {
   }
 
   placeThumper(x, y) {
-    x = clamp(x, 46, this.w - 46);
+    x = clamp(x, 46, this.w - this.wall.w - 70);
     y = clamp(y, 96, this.h - 36);
 
     if (this.thumpers.length >= CONFIG.maxThumpers) {
@@ -2912,7 +2933,7 @@ export class DesertEngine {
         }
 
         if (w.x < 150) desired = lerp(desired, 0, 0.22);
-        if (w.x > this.w - 150) desired = lerp(desired, Math.PI, 0.22);
+        if (w.x > this.w - this.wall.w - 170) desired = lerp(desired, Math.PI, 0.3);
         if (w.y < 140) desired = lerp(desired, Math.PI / 2, 0.22);
         if (w.y > this.h - 100) desired = lerp(desired, -Math.PI / 2, 0.22);
       } else if (w.state === 'hunt') {
@@ -3080,7 +3101,7 @@ export class DesertEngine {
         w.speed = lerp(w.speed, targetSpeed * this.opts.wormSpeed, 1 - Math.pow(0.05, dt));
         w.x += Math.cos(w.heading) * w.speed * dt;
         w.y += Math.sin(w.heading) * w.speed * dt;
-        w.x = clamp(w.x, 40, this.w - 40);
+        w.x = clamp(w.x, 40, this.w - this.wall.w - 56);
         w.y = clamp(w.y, 80, this.h - 30);
       }
 
