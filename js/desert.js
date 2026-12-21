@@ -2874,7 +2874,7 @@ export class DesertEngine {
       grace: 7,
       reserve: 100,
       spice: 0,
-      cap: 100,
+      cap: 1000,
       stun: 0,
       raidT: rand(40, 60),
       dropping,
@@ -3096,13 +3096,13 @@ export class DesertEngine {
       for (const s of this.spicePatches) {
         if (s.amount > 0.05 && dist(h.x, h.y, s.x, s.y) < s.r * 0.95 + 26) {
           g.harvesting = true;
-          s.amount -= dt * 0.07;
-          const gain = dt * 28;
+          const gain = dt * 38;
+          s.amount -= gain / 260; // a bloom holds about 260 spice
           g.spice = Math.min(g.cap, g.spice + gain);
           g.reserve = Math.min(100, g.reserve + dt * 14);
           g.thumperBank += gain;
-          if (g.thumperBank >= 30) {
-            g.thumperBank -= 30;
+          if (g.thumperBank >= 140) {
+            g.thumperBank -= 140;
             if (g.thumpers < 4) {
               g.thumpers += 1;
               this.onToast('A NEW THUMPER IS READY', 'success');
@@ -3538,7 +3538,7 @@ export class DesertEngine {
         continue;
       }
       if (!h.carried && h.fade < 1 && !h.arriving && !h.leaving) h.fade = Math.min(1, h.fade + dt * 2);
-      if (h.player && !h.arriving) {
+      if (h.player && !h.arriving && !h.carried) {
         this._updatePlayer(dt, h);
         continue;
       }

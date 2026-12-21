@@ -424,7 +424,7 @@ function handleGameEnd(result) {
   $('go-title').textContent = t[1];
   $('go-line').textContent = t[2];
   $('go-time').textContent = fmtTime(result.time);
-  $('go-spice').textContent = `${score}/${result.cap || 100}`;
+  $('go-spice').textContent = `${score}/${result.cap || 1000}`;
   $('go-best-l').textContent = win ? 'FASTEST' : 'BEST HOLD';
   $('go-best').textContent = win ? fmtTime(best) : String(best);
   $('go-badge').textContent = win ? 'NEW FASTEST RUN' : 'NEW RECORD';

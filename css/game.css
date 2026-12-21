@@ -55,7 +55,7 @@ html.is-surviving .dune-tools,html.is-surviving .dune-score{display:none!importa
 @media (max-width:640px){.game-hint{display:none}.game-hud{top:8px}.game-bar{flex-basis:100%}}
 .game-bar--hold b{background:linear-gradient(90deg,#8a5a14,#ffd36a)}
 .game-bar--hold b.is-full{animation:gpulse .5s infinite alternate}
-.game-bar em{font-style:normal;color:#ffd98a;font-size:12px;min-width:56px;text-align:right}
+.game-bar em{font-style:normal;color:#ffd98a;font-size:12px;min-width:74px;text-align:right}
 .game-over.is-win .gcard__kicker{color:#8fd6a0}
 .game-over.is-win .gcard{border-color:rgba(143,214,160,.6)}
 
