@@ -42,6 +42,7 @@
     <symbol id="i-play" viewBox="0 0 24 24"><path d="M7.5 4.8v14.4L19.5 12z" fill="currentColor" stroke="none"/></symbol>
     <symbol id="i-pause" viewBox="0 0 24 24"><rect x="6.5" y="5" width="4" height="14" rx="1" fill="currentColor" stroke="none"/><rect x="13.5" y="5" width="4" height="14" rx="1" fill="currentColor" stroke="none"/></symbol>
     <symbol id="i-github" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M12 .5C5.65.5.5 5.65.5 12c0 5.1 3.29 9.41 7.86 10.94.58.1.79-.25.79-.56v-2.17c-3.2.7-3.88-1.36-3.88-1.36-.52-1.33-1.28-1.69-1.28-1.69-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.68 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.18 1.18a11.1 11.1 0 0 1 5.79 0c2.21-1.49 3.18-1.18 3.18-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.83 1.19 3.09 0 4.41-2.69 5.38-5.26 5.67.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"/></symbol>
+    <symbol id="i-ship" viewBox="0 0 24 24"><path d="M2.5 7.5h19l-2 5.5h-4.5l-1.2 2h-3.6L9 13H4.5zM6 7.5V5M12 7.5V4.2M18 7.5V5M9.5 18.5v2M12 18v3M14.5 18.5v2"/></symbol>
     <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M18.7 5.3l-2.1 2.1M7.4 16.6l-2.1 2.1"/><circle cx="12" cy="12" r="6.5" stroke-dasharray="3 4"/></symbol>
     <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
     <symbol id="i-arrow-ur" viewBox="0 0 24 24"><path d="M7 17 17 7M9 7h8v8"/></symbol>
@@ -62,6 +63,7 @@
 
   <!-- ============ LIVING DESERT ============ -->
   <canvas id="desert-canvas" class="desert" aria-hidden="true"></canvas>
+  <div class="ai-flares" id="ai-flares" aria-hidden="true"></div>
   <div class="scene-fx" aria-hidden="true">
     <div class="scene-fx__grain"></div>
     <div class="scene-fx__scan"></div>
@@ -116,6 +118,9 @@
       <button class="btn-icon" id="sound-toggle" type="button" aria-label="Play or pause sound" title="Sound (M)">
         <svg class="icon icon--on"><use href="#i-volume" /></svg>
         <svg class="icon icon--off"><use href="#i-mute" /></svg>
+      </button>
+      <button class="btn-icon" id="ship-open" type="button" aria-label="Open the Harkonnen command deck (settings)" title="Command deck (C)">
+        <svg class="icon"><use href="#i-ship" /></svg>
       </button>
       <button class="btn-icon" id="settings-open" type="button" aria-label="GitHub call sign settings" title="GitHub settings">
         <svg class="icon"><use href="#i-github" /></svg>
@@ -303,7 +308,7 @@
           </div>
           <div class="section__head-side">
             <p class="section__lede">
-              Eight small mechanisms hide in this desert. Each note below is a door — pull one
+              Twelve small mechanisms hide in this desert. Each note below is a door — pull one
               and something on the page answers. Nothing here is a video; it is all made of wind, code and spite.
             </p>
           </div>
@@ -320,28 +325,28 @@
           <article class="note reveal" data-tone="thumper">
             <div class="note__top"><span class="note__num">02</span><svg class="icon note__icon"><use href="#i-thumper" /></svg></div>
             <h3 class="note__title">THUMPER PROTOCOL</h3>
-            <p class="note__copy">The Fremen call it a thumper: a spring-loaded drum hammered into the sand. Arm one, click the dunes, and let rhythm do the talking. Up to three drums can sing at once.</p>
+            <p class="note__copy">The Fremen call it a thumper: a spring-loaded drum hammered into the sand. Arm one, click the dunes, and let rhythm do the talking. A planted drum is heard across the whole basin: every worm drops what it is doing and comes. Up to three can sing at once.</p>
             <button class="note__action" type="button" data-action="arm"><span>Arm a thumper</span><svg class="icon"><use href="#i-arrow-ur" /></svg></button>
           </article>
 
           <article class="note reveal" data-tone="worm">
             <div class="note__top"><span class="note__num">03</span><svg class="icon note__icon"><use href="#i-worm" /></svg></div>
             <h3 class="note__title">SHAI-HULUD</h3>
-            <p class="note__copy">Three great worms circle beneath the dunes, day and night. They follow vibration. Get close enough and a maw opens under your thumper - then a spice bloom grows where the drum used to be.</p>
+            <p class="note__copy">Three great worms circle beneath the dunes, day and night, banded hide and rings of curved teeth. They follow vibration. Get close enough and a maw opens under your thumper, then a spice bloom grows where the drum used to be. A few carry a Fremen rider on their back.</p>
             <button class="note__action" type="button" data-action="summon"><span>Call a worm</span><svg class="icon"><use href="#i-arrow-ur" /></svg></button>
           </article>
 
           <article class="note reveal" data-tone="night">
             <div class="note__top"><span class="note__num">04</span><svg class="icon note__icon"><use href="#i-moon" /></svg></div>
             <h3 class="note__title">NIGHTFALL ON ARRAKIS</h3>
-            <p class="note__copy">Switch to night and watch the palette turn: two moons over indigo dunes, stars bleeding through the sand, spice glowing warmer against the dark. The whole interface follows.</p>
+            <p class="note__copy">Switch to night and watch the palette turn through a copper dusk: two cratered moons over indigo dunes, shooting stars, spice glowing warmer against the dark. The whole interface follows.</p>
             <button class="note__action" type="button" data-action="theme"><span>Toggle nightfall</span><svg class="icon"><use href="#i-arrow-ur" /></svg></button>
           </article>
 
           <article class="note reveal" data-tone="harvest">
             <div class="note__top"><span class="note__num">05</span><svg class="icon note__icon"><use href="#i-harvester" /></svg></div>
             <h3 class="note__title">THE HARVEST</h3>
-            <p class="note__copy">Every eligible GitHub repository, rebuilt as a crawler. A fresh random cast roams the hero dunes; the full roster lives in the harvest below. Each crawler seeks a spice bloom, fills its hopper, and carries its language stripe across the sand.</p>
+            <p class="note__copy">Every eligible GitHub repository, rebuilt as a crawler and airlifted in by a Carryall. A fresh random cast roams the hero dunes; the full roster lives in the harvest below. Each crawler seeks a spice bloom, fills its hopper, and belches spice smoke while it works.</p>
             <button class="note__action" type="button" data-action="harvest"><span>Open the harvest</span><svg class="icon"><use href="#i-arrow-ur" /></svg></button>
           </article>
 
@@ -362,8 +367,36 @@
           <article class="note reveal" data-tone="manual">
             <div class="note__top"><span class="note__num">08</span><svg class="icon note__icon"><use href="#i-book" /></svg></div>
             <h3 class="note__title">FIELD MANUAL</h3>
-            <p class="note__copy">Shortcuts for the desert-wise: <span class="kbd">T</span> arms a thumper, <span class="kbd">W</span> wakes a worm, <span class="kbd">G</span> gusts, <span class="kbd">N</span> turns night, <span class="kbd">M</span> mutes, <span class="kbd">SPACE</span> plays. The full codex waits inside.</p>
+            <p class="note__copy">Shortcuts for the desert-wise: <span class="kbd">T</span> arms a thumper, <span class="kbd">W</span> wakes a worm, <span class="kbd">G</span> gusts, <span class="kbd">N</span> turns night, <span class="kbd">D</span> enters Dune mode, <span class="kbd">M</span> mutes, <span class="kbd">SPACE</span> plays. The full codex waits inside.</p>
             <button class="note__action" type="button" data-action="manual"><span>Open the manual</span><svg class="icon"><use href="#i-arrow-ur" /></svg></button>
+          </article>
+
+          <article class="note reveal" data-tone="dune">
+            <div class="note__top"><span class="note__num">09</span><svg class="icon note__icon"><use href="#i-spice" /></svg></div>
+            <h3 class="note__title">DUNE MODE</h3>
+            <p class="note__copy">The interface melts away and the desert takes over: bigger swarms, hungrier worms, a live SAVED / LOST scoreboard. You get a toolbar of your own to plant thumpers, wake worms and whip up gusts.</p>
+            <button class="note__action" type="button" data-action="dune"><span>Enter Dune mode</span><svg class="icon"><use href="#i-arrow-ur" /></svg></button>
+          </article>
+
+          <article class="note reveal" data-tone="fremen">
+            <div class="note__top"><span class="note__num">10</span><svg class="icon note__icon"><use href="#i-locate" /></svg></div>
+            <h3 class="note__title">FREMEN RAIDERS</h3>
+            <p class="note__copy">Tiny hooded figures with blue-in-blue eyes cross the dunes on foot, strap a blinking charge to a harvester and run. In the main desert it is crippled for a while; in Dune mode it is gone. Some ride the worms themselves.</p>
+            <button class="note__action" type="button" data-action="raid"><span>Send a raid</span><svg class="icon"><use href="#i-arrow-ur" /></svg></button>
+          </article>
+
+          <article class="note reveal" data-tone="carryall">
+            <div class="note__top"><span class="note__num">11</span><svg class="icon note__icon"><use href="#i-harvester" /></svg></div>
+            <h3 class="note__title">CARRYALL RESCUE</h3>
+            <p class="note__copy">When a maw opens under a crawler, a Carryall races in, hooks it out of the sand and sets it down somewhere safe. Usually. Dune mode keeps score of the ones it reaches in time and the ones it does not.</p>
+            <button class="note__action" type="button" data-action="hunt"><span>Start a hunt</span><svg class="icon"><use href="#i-arrow-ur" /></svg></button>
+          </article>
+
+          <article class="note reveal" data-tone="machine">
+            <div class="note__top"><span class="note__num">12</span><svg class="icon note__icon"><use href="#i-gear" /></svg></div>
+            <h3 class="note__title">THE GHOST IN THE MACHINE</h3>
+            <p class="note__copy">An irony: this desert was written with an AI, yet in Dune thinking machines were outlawed after the Butlerian Jihad. Watch the faint machine-text drift through the background. Each line is typed, then struck out by the Jihad.</p>
+            <button class="note__action" type="button" data-action="machine"><span>Summon the ghost</span><svg class="icon"><use href="#i-arrow-ur" /></svg></button>
           </article>
         </div>
 
@@ -618,10 +651,7 @@
   <div class="toasts" id="toasts" aria-live="polite" aria-atomic="false"></div>
 
   <!-- Audio dock -->
-  <div class="audio-dock" id="audio-dock" aria-label="Audio controls">
-    <button class="dock__collapse" id="dock-collapse" type="button" aria-expanded="true" aria-label="Collapse audio player" title="Collapse / expand player">
-      <svg class="icon" viewBox="0 0 12 12" aria-hidden="true"><path d="m2.5 4.5 3.5 3.5 3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
-    </button>
+  <div class="audio-dock is-collapsed" id="audio-dock" aria-label="Audio controls">
     <button class="dock__play" id="dock-play" type="button" aria-label="Play or pause audio">
       <svg class="icon icon--play"><use href="#i-play" /></svg>
       <svg class="icon icon--pause"><use href="#i-pause" /></svg>

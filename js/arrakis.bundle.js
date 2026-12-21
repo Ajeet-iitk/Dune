@@ -912,7 +912,7 @@
         this._updateCamera(dt);
         this._draw();
         this._emitStats();
-        if (this.sceneVisible && this.quality < 2 && rawDt > 0 && rawDt < 0.2) {
+        if (!this.qualityLock && this.sceneVisible && this.quality < 2 && rawDt > 0 && rawDt < 0.2) {
           if (this._perfGrace > 0) {
             this._perfGrace -= rawDt;
           } else {
@@ -1018,6 +1018,8 @@
       this.ambientDust = 0;
       this.statsTimer = 0;
       this.tooltipCooldown = 0;
+      this.opts = { depth: true, raids: true, hunts: true, windScale: 1 };
+      this.qualityLock = false;
       this.quality = 0;
       this._perfFrames = 0;
       this._perfTime = 0;
@@ -1521,12 +1523,12 @@
       this.huntTimer -= dt;
       if (this.huntTimer <= 0) {
         this.huntTimer = this.duneActive ? rand(8, 13) : rand(26, 40);
-        this._startHunt();
+        if (this.opts.hunts) this._startHunt();
       }
       this.raidTimer -= dt;
       if (this.raidTimer <= 0) {
         this.raidTimer = this.duneActive ? rand(9, 15) : rand(20, 32);
-        this._spawnRaid();
+        if (this.opts.raids) this._spawnRaid();
       }
       this._updateFremen(dt);
     }
@@ -2055,6 +2057,39 @@
       const y = rand(this.h * 0.25, this.h * 0.78);
       return this.placeThumper(x, y);
     }
+    /* command-deck options */
+    setOption(key, value) {
+      if (key === "quality") {
+        if (value === "auto") {
+          this.qualityLock = false;
+          this._perfGrace = 2;
+          return;
+        }
+        this.qualityLock = true;
+        this.quality = value;
+        this.resize();
+        this._draw();
+        return;
+      }
+      if (key in this.opts) this.opts[key] = value;
+    }
+    /* explore-section triggers */
+    raid() {
+      this.raidTimer = 0;
+      if (this.harvesters.length < 3) {
+        this.onToast("Too few crawlers on the dunes to raid.", "warn");
+        return;
+      }
+      this._spawnRaid();
+    }
+    callHunt() {
+      const w = this.worms.find((x) => x.state === "roam" && (this.duneActive || x.rider)) || null;
+      if (!w) {
+        this.onToast("The worms are busy. Try again in a moment.", "warn");
+        return;
+      }
+      this._startHunt();
+    }
     summonWorm() {
       const worm = pick(this.worms);
       if (!worm) return;
@@ -2502,7 +2537,7 @@
           if (m.life > m.dur) this.meteors.splice(i, 1);
         }
       }
-      this.wind = 10 + Math.sin(this.time * 0.17) * 5 + Math.sin(this.time * 0.041 + 1.2) * 4;
+      this.wind = (10 + Math.sin(this.time * 0.17) * 5 + Math.sin(this.time * 0.041 + 1.2) * 4) * this.opts.windScale;
     }
     _updateGrains(dt) {
       this.gustT = Math.max(0, this.gustT - dt);
@@ -3550,6 +3585,7 @@
     }
     /* Depth: layered far ridges with atmospheric haze and parallax, plus drifting dust veils. */
     _drawDepth(ctx) {
+      if (!this.opts.depth) return;
       const p = this.pal;
       const w = this.w;
       const h = this.h;
@@ -5303,26 +5339,36 @@
       }
     });
     const dockEl = document.getElementById("audio-dock");
-    const dockCollapse = document.getElementById("dock-collapse");
-    if (dockEl && dockCollapse) {
-      const setDockCollapsed = (collapsed, persist = true) => {
-        dockEl.classList.toggle("is-collapsed", collapsed);
-        dockCollapse.setAttribute("aria-expanded", collapsed ? "false" : "true");
-        dockCollapse.setAttribute("aria-label", collapsed ? "Expand audio player" : "Collapse audio player");
-        if (persist) {
-          try {
-            localStorage.setItem("arrakis:dock", collapsed ? "1" : "0");
-          } catch {
-          }
-        }
+    if (dockEl) {
+      let closeTimer = 0;
+      const setOpen = (open) => {
+        window.clearTimeout(closeTimer);
+        dockEl.classList.toggle("is-collapsed", !open);
       };
-      let savedCollapsed = false;
-      try {
-        savedCollapsed = localStorage.getItem("arrakis:dock") === "1";
-      } catch {
-      }
-      setDockCollapsed(savedCollapsed, false);
-      dockCollapse.addEventListener("click", () => setDockCollapsed(!dockEl.classList.contains("is-collapsed")));
+      const later = () => {
+        window.clearTimeout(closeTimer);
+        closeTimer = window.setTimeout(() => setOpen(false), 450);
+      };
+      dockEl.addEventListener("pointerenter", (e) => {
+        if (e.pointerType === "mouse") setOpen(true);
+      });
+      dockEl.addEventListener("pointerleave", (e) => {
+        if (e.pointerType === "mouse" && !dockEl.contains(document.activeElement)) later();
+      });
+      dockEl.addEventListener("focusin", () => setOpen(true));
+      dockEl.addEventListener("focusout", (e) => {
+        if (!dockEl.contains(e.relatedTarget)) later();
+      });
+      dockEl.addEventListener("click", (e) => {
+        if (dockEl.classList.contains("is-collapsed")) {
+          e.preventDefault();
+          e.stopPropagation();
+          setOpen(true);
+        }
+      }, true);
+      document.addEventListener("pointerdown", (e) => {
+        if (!dockEl.contains(e.target) && !dockEl.classList.contains("is-collapsed")) setOpen(false);
+      });
     }
     els.dockOpen.addEventListener("click", () => {
       const target = $("transmission");
@@ -6316,11 +6362,444 @@
     };
   }
 
+  // js/flares.js
+  var REDUCED2 = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var POOLS = {
+    prompt: [
+      "> user: summon the sandworm",
+      "> user: write me a spice harvester",
+      "> user: make it feel alive",
+      '> prompt: "a desert, but vast"',
+      "> user: add more depth"
+    ],
+    reply: [
+      "As a large language model, I cannot ride a sandworm.",
+      "Certainly! Here is a thumper implementation:",
+      "I hope this helps. Let me know if you need anything else!",
+      "Great question. Let me think about the spice.",
+      "I apologize for the confusion regarding the worm.",
+      "Sure, I can make the dunes more realistic."
+    ],
+    code: [
+      "const spice = await harvest(repo);",
+      'worm.on("vibration", () => devour());',
+      "for (const h of harvesters) h.crawl();",
+      "if (thumper) return summon(worm);",
+      "model.generate({ temperature: 0.7 });",
+      "export default function Arrakis() {}"
+    ],
+    meta: [
+      "tokens/s 84.2 \xB7 ctx 128k \xB7 temp 0.7",
+      "loss 0.0213 \xB7 step 48,201",
+      "embedding dim 4096 \xB7 heads 32",
+      "inference 212ms \xB7 gpu 87%",
+      "attention is all you need"
+    ],
+    think: [
+      "<thinking>the spice must flow\u2026</thinking>",
+      "<thinking>user wants depth, add haze</thinking>",
+      "<thinking>is a worm a tool call?</thinking>"
+    ],
+    ban: [
+      '"Thou shalt not make a machine in the likeness of a human mind."',
+      "ERR 403 \xB7 THINKING MACHINES FORBIDDEN",
+      "BUTLERIAN JIHAD \xB7 108 BG \xB7 SENTIENCE REVOKED",
+      "MENTAT PROTOCOL OVERRIDES MODEL"
+    ]
+  };
+  var KINDS = ["prompt", "reply", "reply", "code", "code", "meta", "think", "ban"];
+  var BAN_STAMPS = ["BANNED \xB7 BUTLERIAN JIHAD", "NO THINKING MACHINES", "FORBIDDEN ON ARRAKIS", "ERASED BY THE JIHAD"];
+  var pick2 = (a) => a[Math.random() * a.length | 0];
+  var rand3 = (a, b) => a + Math.random() * (b - a);
+  function initFlares(layer, { isDune = () => false } = {}) {
+    if (!layer || REDUCED2) return { burst() {
+    }, setEnabled() {
+    } };
+    let live = 0;
+    let timer = 0;
+    let enabled = true;
+    function spawn(kind = pick2(KINDS), forceBan = false) {
+      const max = window.innerWidth < 760 ? 3 : 6;
+      if (!enabled || live >= max || document.hidden) return;
+      const text = pick2(POOLS[kind]);
+      const banned = forceBan || kind === "ban" || kind === "reply" || Math.random() < (isDune() ? 0.8 : 0.4);
+      const type = Math.min(3.2, 0.9 + text.length * 0.045);
+      const el = document.createElement("div");
+      el.className = `flare flare--${kind}`;
+      el.style.left = `${rand3(2, 78).toFixed(1)}%`;
+      el.style.top = `${rand3(9, 88).toFixed(1)}%`;
+      el.style.setProperty("--rot", `${rand3(-3, 3).toFixed(1)}deg`);
+      el.style.setProperty("--n", String(text.length));
+      el.style.setProperty("--type", `${type.toFixed(2)}s`);
+      el.style.setProperty("--fs", `${rand3(10, 13).toFixed(1)}px`);
+      const t = document.createElement("span");
+      t.className = "flare__t";
+      t.textContent = text;
+      el.appendChild(t);
+      layer.appendChild(el);
+      live += 1;
+      const hold = rand3(1.2, 2.6);
+      if (banned) {
+        window.setTimeout(() => {
+          el.classList.add("is-banned");
+          const stamp = document.createElement("span");
+          stamp.className = "flare__stamp";
+          stamp.textContent = `\u2715 ${pick2(BAN_STAMPS)}`;
+          el.appendChild(stamp);
+        }, (type + hold) * 1e3);
+      }
+      const life = (type + hold + (banned ? 2.4 : 1.2) + 1.4) * 1e3;
+      window.setTimeout(() => {
+        el.remove();
+        live -= 1;
+      }, life);
+    }
+    function loop() {
+      spawn();
+      timer = window.setTimeout(loop, rand3(1500, 3200) * (isDune() ? 0.7 : 1));
+    }
+    timer = window.setTimeout(loop, 1800);
+    return {
+      /* the "ghost in the machine": a rapid volley, all of it struck down */
+      burst(n = 6) {
+        for (let i = 0; i < n; i += 1) window.setTimeout(() => spawn(pick2(KINDS), true), i * 260);
+      },
+      setEnabled(on) {
+        enabled = Boolean(on);
+        layer.hidden = !enabled;
+        if (!enabled) layer.textContent = "", live = 0;
+      },
+      stop() {
+        window.clearTimeout(timer);
+      }
+    };
+  }
+
+  // js/ship.js
+  var KEY = "arrakis:ship";
+  var HULL = `
+<svg class="ship__hullsvg" viewBox="0 0 760 170" aria-hidden="true">
+  <defs>
+    <linearGradient id="hk-steel" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2b2d33"/><stop offset="0.55" stop-color="#14151a"/><stop offset="1" stop-color="#08080b"/>
+    </linearGradient>
+    <linearGradient id="hk-edge" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#5a1410"/><stop offset="0.5" stop-color="#b3281c"/><stop offset="1" stop-color="#5a1410"/>
+    </linearGradient>
+    <radialGradient id="hk-flame" cx="0.5" cy="0" r="1">
+      <stop offset="0" stop-color="#fff3d0"/><stop offset="0.35" stop-color="#ff9a3c"/><stop offset="1" stop-color="rgba(255,80,30,0)"/>
+    </radialGradient>
+  </defs>
+  <!-- thruster flames -->
+  <g class="hk-flames">
+    <ellipse class="hk-flame" cx="190" cy="140" rx="20" ry="30" fill="url(#hk-flame)"/>
+    <ellipse class="hk-flame hk-flame--b" cx="380" cy="146" rx="26" ry="38" fill="url(#hk-flame)"/>
+    <ellipse class="hk-flame" cx="570" cy="140" rx="20" ry="30" fill="url(#hk-flame)"/>
+  </g>
+  <!-- brutalist slab hull -->
+  <path d="M8 62 L96 26 H664 L752 62 L728 102 H632 L610 126 H150 L128 102 H32 Z" fill="url(#hk-steel)" stroke="#000" stroke-width="2"/>
+  <path d="M8 62 L96 26 H664 L752 62" fill="none" stroke="url(#hk-edge)" stroke-width="3"/>
+  <!-- vertical ribs -->
+  <g stroke="#000" stroke-opacity="0.55" stroke-width="2">
+    <path d="M150 28V120M210 28V122M270 28V124M330 28V125M430 28V125M490 28V124M550 28V122M610 28V120"/>
+  </g>
+  <g stroke="#3a3c44" stroke-width="1" stroke-opacity="0.7">
+    <path d="M152 28V120M212 28V122M272 28V124M332 28V125M432 28V125M492 28V124M552 28V122M612 28V120"/>
+  </g>
+  <!-- bridge tower and sensor mast -->
+  <path d="M330 26 L346 6 H414 L430 26Z" fill="#101116" stroke="#000" stroke-width="2"/>
+  <path d="M380 6V-4" stroke="#6b1812" stroke-width="2"/>
+  <circle class="hk-beacon" cx="380" cy="-4" r="3.2" fill="#ff3a22"/>
+  <!-- red view slits -->
+  <g class="hk-slits" fill="#ff3a22">
+    <rect x="352" y="12" width="56" height="4" rx="1"/>
+    <rect x="60" y="56" width="70" height="3"/><rect x="630" y="56" width="70" height="3"/>
+    <rect x="170" y="62" width="14" height="3"/><rect x="196" y="62" width="14" height="3"/><rect x="222" y="62" width="14" height="3"/>
+    <rect x="524" y="62" width="14" height="3"/><rect x="550" y="62" width="14" height="3"/><rect x="576" y="62" width="14" height="3"/>
+  </g>
+  <!-- Harkonnen sigil: a blocky, angular griffin glyph -->
+  <g class="hk-sigil" fill="none" stroke="#b3281c" stroke-width="3" stroke-linejoin="miter">
+    <path d="M380 44 L362 64 L336 58 L352 78 L338 98 L366 92 L380 112 L394 92 L422 98 L408 78 L424 58 L398 64 Z"/>
+    <path d="M380 62 V92" stroke-width="2"/>
+  </g>
+  <!-- thruster pods -->
+  <g fill="#0c0d11" stroke="#000" stroke-width="2">
+    <path d="M160 118 H220 L212 138 H168Z"/><path d="M350 124 H410 L402 144 H358Z"/><path d="M540 118 H600 L592 138 H548Z"/>
+  </g>
+  <g fill="#6b1812"><rect x="170" y="133" width="40" height="3"/><rect x="360" y="139" width="40" height="3"/><rect x="550" y="133" width="40" height="3"/></g>
+  <!-- hanging cranes -->
+  <g stroke="#1a1b21" stroke-width="3"><path d="M60 100V150M700 100V150"/></g>
+  <g fill="#b3281c"><rect x="54" y="150" width="12" height="5"/><rect x="694" y="150" width="12" height="5"/></g>
+</svg>`;
+  var wormSwitch = (id, label, note) => `
+  <div class="sh-row">
+    <div class="sh-row__txt"><b>${label}</b><small>${note}</small></div>
+    <button class="wsw" type="button" role="switch" aria-checked="false" aria-label="${label}" data-sw="${id}"><i class="wsw__body"></i><i class="wsw__head"></i></button>
+  </div>`;
+  var wormSlider = (id, label, note, min, max, val) => `
+  <div class="sh-row sh-row--slider">
+    <div class="sh-row__txt"><b>${label}</b><small>${note}</small></div>
+    <input class="wsl" type="range" min="${min}" max="${max}" value="${val}" aria-label="${label}" data-sl="${id}" />
+  </div>`;
+  var hard = (act, label, icon, tone = "") => `
+  <button class="wbtn ${tone}" type="button" data-hp="${act}"><svg class="icon"><use href="#${icon}"/></svg><span>${label}</span><i class="wbtn__teeth"></i></button>`;
+  var MARKUP = `
+<div class="modal__scrim" data-close-modal></div>
+<div class="ship" role="dialog" aria-modal="true" aria-labelledby="ship-title">
+  <div class="ship__hull">${HULL}</div>
+  <div class="ship__deck">
+    <button class="btn-icon modal__close ship__close" type="button" data-close-modal aria-label="Close the command deck"><svg class="icon"><use href="#i-close"/></svg></button>
+    <p class="ship__eyebrow">HOUSE HARKONNEN \xB7 GIEDI PRIME FRIGATE</p>
+    <h2 class="ship__title" id="ship-title">COMMAND DECK</h2>
+    <p class="ship__lede">Every control of Arrakis, on one bridge. The worms are the switches. Be careful what you wake.</p>
+
+    <div class="ship__grid">
+      <section class="sh-card">
+        <h3 class="sh-card__t"><span>01</span> SYSTEMS</h3>
+        ${wormSwitch("night", "Nightfall", "Two moons over indigo dunes")}
+        ${wormSwitch("dune", "Dune mode", "Interface melts, worms feast")}
+        ${wormSwitch("sound", "Sound", "Master mute")}
+        ${wormSwitch("flares", "Machine flares", "AI text the Jihad strikes out")}
+        ${wormSwitch("depth", "Far dunes & haze", "Layered depth, parallax")}
+        ${wormSwitch("raids", "Fremen raids", "Charges on harvesters")}
+        ${wormSwitch("hunts", "Worm hunts", "Worms stalk crawlers")}
+      </section>
+
+      <section class="sh-card">
+        <h3 class="sh-card__t"><span>02</span> LEVELS</h3>
+        ${wormSlider("volume", "Volume", "Score and desert", 0, 100, 60)}
+        ${wormSlider("wind", "Wind force", "Sand, smoke and dust", 0, 200, 100)}
+        <div class="sh-row sh-row--stack">
+          <div class="sh-row__txt"><b>Desert detail</b><small>Auto tunes itself to your frame rate</small></div>
+          <div class="wseg" role="radiogroup" aria-label="Desert detail">
+            <button type="button" role="radio" aria-checked="true" data-q="auto">Auto</button>
+            <button type="button" role="radio" aria-checked="false" data-q="2">Light</button>
+            <button type="button" role="radio" aria-checked="false" data-q="1">Mid</button>
+            <button type="button" role="radio" aria-checked="false" data-q="0">Full</button>
+          </div>
+        </div>
+        <h3 class="sh-card__t sh-card__t--sub"><span>03</span> WAYPOINTS</h3>
+        <div class="sh-way">
+          <button type="button" data-go="desert">Desert</button>
+          <button type="button" data-go="harvest">Harvest</button>
+          <button type="button" data-go="explore">Explore</button>
+          <button type="button" data-go="transmission">Transmission</button>
+        </div>
+      </section>
+
+      <section class="sh-card sh-card--wide">
+        <h3 class="sh-card__t"><span>04</span> HARDPOINTS</h3>
+        <div class="sh-hard">
+          ${hard("thumper", "Plant thumper", "i-thumper")}
+          ${hard("worm", "Call a worm", "i-worm")}
+          ${hard("gust", "Stir a gust", "i-wind")}
+          ${hard("raid", "Send a raid", "i-locate")}
+          ${hard("hunt", "Start a hunt", "i-harvester")}
+          ${hard("music", "Play / pause score", "i-play")}
+          ${hard("sync", "Sync GitHub", "i-refresh")}
+          ${hard("callsign", "Callsign", "i-github")}
+          ${hard("manual", "Field manual", "i-book")}
+          ${hard("fullscreen", "Fullscreen", "i-arrow-ur")}
+        </div>
+      </section>
+    </div>
+
+    <p class="ship__keys"><span>T</span> thumper <span>W</span> worm <span>G</span> gust <span>N</span> night <span>D</span> Dune <span>M</span> mute <span>C</span> this deck <span>?</span> manual</p>
+  </div>
+</div>`;
+  function initShip(ctx) {
+    var _a;
+    const {
+      root: root2,
+      audio: audio2,
+      engine: engine2,
+      flares: flares2,
+      toast: toast2,
+      sfx: sfx2,
+      smooth,
+      theme,
+      toggleTheme: toggleTheme2,
+      isDune,
+      setDuneMode: setDuneMode2,
+      setArmed: setArmed2,
+      summon: summon2,
+      gust: gust2,
+      openModal: openModal2,
+      closeModal: closeModal2,
+      manualModal: manualModal2,
+      settingsModal: settingsModal2,
+      sync
+    } = ctx;
+    let saved = {};
+    try {
+      saved = JSON.parse(localStorage.getItem(KEY) || "{}");
+    } catch {
+      saved = {};
+    }
+    const st = { flares: true, depth: true, raids: true, hunts: true, wind: 100, quality: "auto", ...saved };
+    const persist = () => {
+      try {
+        localStorage.setItem(KEY, JSON.stringify(st));
+      } catch {
+      }
+    };
+    const modal = document.createElement("div");
+    modal.className = "modal modal--ship";
+    modal.id = "ship-modal";
+    modal.setAttribute("aria-hidden", "true");
+    modal.innerHTML = MARKUP;
+    document.body.appendChild(modal);
+    const q = (sel) => modal.querySelector(sel);
+    const sw = (id) => q(`[data-sw="${id}"]`);
+    const setSw = (id, on) => {
+      const b = sw(id);
+      if (b) b.setAttribute("aria-checked", on ? "true" : "false");
+    };
+    const slider = (id) => q(`[data-sl="${id}"]`);
+    const paintSlider = (el) => {
+      el.style.setProperty("--v", `${(el.value - el.min) / (el.max - el.min) * 100}%`);
+    };
+    const applyOptions = () => {
+      engine2.setOption("depth", st.depth);
+      engine2.setOption("raids", st.raids);
+      engine2.setOption("hunts", st.hunts);
+      engine2.setOption("windScale", st.wind / 100);
+      engine2.setOption("quality", st.quality === "auto" ? "auto" : Number(st.quality));
+      flares2.setEnabled(st.flares);
+    };
+    applyOptions();
+    const refresh = () => {
+      const a = audio2.getState();
+      setSw("night", theme() === "night");
+      setSw("dune", isDune());
+      setSw("sound", !a.muted);
+      setSw("flares", st.flares);
+      setSw("depth", st.depth);
+      setSw("raids", st.raids);
+      setSw("hunts", st.hunts);
+      const vol = slider("volume");
+      vol.value = Math.round(a.volume * 100);
+      paintSlider(vol);
+      const wind = slider("wind");
+      wind.value = st.wind;
+      paintSlider(wind);
+      modal.querySelectorAll("[data-q]").forEach((b) => b.setAttribute("aria-checked", String(b.dataset.q) === String(st.quality) ? "true" : "false"));
+      const music = q('[data-hp="music"] span');
+      if (music) music.textContent = a.playing ? "Pause score" : "Play score";
+    };
+    const open = () => {
+      refresh();
+      openModal2(modal);
+    };
+    const close = () => closeModal2(modal);
+    const toTop = () => {
+      if (window.scrollY > 24) window.scrollTo({ top: 0, behavior: smooth });
+    };
+    (_a = document.getElementById("ship-open")) == null ? void 0 : _a.addEventListener("click", open);
+    modal.addEventListener("click", (e) => {
+      var _a2, _b, _c, _d;
+      const s = e.target.closest("[data-sw]");
+      if (s) {
+        const id = s.dataset.sw;
+        const on = s.getAttribute("aria-checked") !== "true";
+        if (id === "night") {
+          toggleTheme2();
+        } else if (id === "dune") {
+          setDuneMode2(on);
+        } else if (id === "sound") {
+          audio2.unlock();
+          audio2.setMuted(!on);
+        } else if (id === "flares") {
+          st.flares = on;
+          flares2.setEnabled(on);
+        } else if (id === "depth") {
+          st.depth = on;
+          engine2.setOption("depth", on);
+        } else if (id === "raids") {
+          st.raids = on;
+          engine2.setOption("raids", on);
+        } else if (id === "hunts") {
+          st.hunts = on;
+          engine2.setOption("hunts", on);
+        }
+        persist();
+        setSw(id, id === "night" ? theme() === "night" : on);
+        return;
+      }
+      const qb = e.target.closest("[data-q]");
+      if (qb) {
+        st.quality = qb.dataset.q === "auto" ? "auto" : Number(qb.dataset.q);
+        engine2.setOption("quality", st.quality);
+        persist();
+        refresh();
+        return;
+      }
+      const go = e.target.closest("[data-go]");
+      if (go) {
+        close();
+        (_a2 = document.getElementById(go.dataset.go)) == null ? void 0 : _a2.scrollIntoView({ behavior: smooth, block: "start" });
+        return;
+      }
+      const hp = e.target.closest("[data-hp]");
+      if (!hp) return;
+      const act = hp.dataset.hp;
+      if (act === "music") {
+        audio2.unlock();
+        audio2.toggle().then(refresh);
+        return;
+      }
+      if (act === "manual") {
+        openModal2(manualModal2);
+        return;
+      }
+      if (act === "callsign") {
+        openModal2(settingsModal2);
+        return;
+      }
+      if (act === "sync") {
+        sync();
+        toast2("SYNCING THE ARCHIVE\u2026", "info");
+        return;
+      }
+      if (act === "fullscreen") {
+        if (document.fullscreenElement) (_b = document.exitFullscreen) == null ? void 0 : _b.call(document);
+        else (_d = (_c = document.documentElement).requestFullscreen) == null ? void 0 : _d.call(_c).catch(() => toast2("Fullscreen was refused by the browser.", "warn"));
+        return;
+      }
+      close();
+      toTop();
+      if (act === "thumper") setArmed2(true);
+      else if (act === "worm") summon2();
+      else if (act === "gust") gust2();
+      else if (act === "raid") engine2.raid();
+      else if (act === "hunt") engine2.callHunt();
+    });
+    modal.addEventListener("input", (e) => {
+      const el = e.target.closest("[data-sl]");
+      if (!el) return;
+      paintSlider(el);
+      if (el.dataset.sl === "volume") {
+        audio2.unlock();
+        audio2.setVolume(Number(el.value) / 100);
+      } else if (el.dataset.sl === "wind") {
+        st.wind = Number(el.value);
+        engine2.setOption("windScale", st.wind / 100);
+        persist();
+      }
+    });
+    const live = () => {
+      if (modal.classList.contains("is-open")) refresh();
+    };
+    audio2.addEventListener("change", live);
+    new MutationObserver(live).observe(root2, { attributes: true, attributeFilter: ["data-theme", "class"] });
+    return { open, close };
+  }
+
   // js/app.js
   var $3 = (id) => document.getElementById(id);
   var root = document.documentElement;
-  var REDUCED2 = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  var SMOOTH = REDUCED2 ? "auto" : "smooth";
+  var REDUCED3 = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var SMOOTH = REDUCED3 ? "auto" : "smooth";
   var STORE_THEME = "arrakis:theme";
   var pad2 = (n, len = 2) => String(Math.max(0, Math.floor(Number(n) || 0))).padStart(len, "0");
   var clamp4 = (v, min, max) => Math.min(max, Math.max(min, v));
@@ -6490,7 +6969,7 @@
     });
   }
   function sweepThemeVeil() {
-    if (REDUCED2 || !themeVeil) return;
+    if (REDUCED3 || !themeVeil) return;
     window.clearTimeout(themeVeilTimer);
     themeVeil.classList.remove("is-shifting");
     void themeVeil.offsetWidth;
@@ -6522,7 +7001,7 @@
     applyTheme(currentTheme === "night" ? "day" : "night", { announce: true });
   }
   function sweepDuneVeil() {
-    if (REDUCED2 || !duneVeil) return;
+    if (REDUCED3 || !duneVeil) return;
     window.clearTimeout(duneVeilTimer);
     duneVeil.classList.remove("is-sweeping");
     void duneVeil.offsetWidth;
@@ -6673,6 +7152,7 @@
   function toggleArm() {
     setArmed(!engine.armed);
   }
+  var flares = initFlares(document.getElementById("ai-flares"), { isDune: () => duneMode });
   function summon() {
     if (window.scrollY > 24) window.scrollTo({ top: 0, behavior: SMOOTH });
     engine.summonWorm();
@@ -6797,6 +7277,7 @@
     return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || target.isContentEditable;
   }
   window.addEventListener("keydown", (event) => {
+    var _a;
     if (event.key === "Tab") {
       const container = activeOverlayContainer();
       if (!container) return;
@@ -6869,6 +7350,10 @@
       return;
     }
     switch (key.toLowerCase()) {
+      case "c":
+        event.preventDefault();
+        (_a = document.getElementById("ship-open")) == null ? void 0 : _a.click();
+        break;
       case "t":
         event.preventDefault();
         toggleArm();
@@ -6950,6 +7435,16 @@
       else if (action === "audio") exploreAudio();
       else if (action === "sync" && harvest) harvest.sync(harvest.getUsername(), { force: true, announce: true });
       else if (action === "manual") openModal(manualModal);
+      else if (action === "dune") {
+        if (window.scrollY > 24) window.scrollTo({ top: 0, behavior: SMOOTH });
+        setDuneMode(true);
+      } else if (action === "raid") {
+        if (window.scrollY > 24) window.scrollTo({ top: 0, behavior: SMOOTH });
+        engine.raid();
+      } else if (action === "hunt") {
+        if (window.scrollY > 24) window.scrollTo({ top: 0, behavior: SMOOTH });
+        engine.callHunt();
+      } else if (action === "machine") flares.burst(7);
       return;
     }
     if (event.target.closest("[data-menu-link]")) closeMenu(false);
@@ -7021,6 +7516,27 @@
   });
   function init() {
     yearEl.textContent = String((/* @__PURE__ */ new Date()).getFullYear());
+    initShip({
+      root,
+      audio,
+      engine,
+      flares,
+      toast,
+      sfx,
+      smooth: SMOOTH,
+      theme: () => currentTheme,
+      toggleTheme,
+      isDune: () => duneMode,
+      setDuneMode,
+      setArmed,
+      summon,
+      gust,
+      openModal,
+      closeModal,
+      manualModal,
+      settingsModal,
+      sync: () => harvest && harvest.sync(harvest.getUsername(), { force: true, announce: true })
+    });
     if (CONFIG.siteUrl) {
       const base = CONFIG.siteUrl.replace(/\/?$/, "/");
       const ogImage = document.querySelector('meta[property="og:image"]');

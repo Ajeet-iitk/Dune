@@ -1214,3 +1214,80 @@ html .nav {
   .brand__mark .bm-ring, .brand__mark .bm-crest, .brand__mark .bm-core { animation: none !important; }
   .brand__word { -webkit-text-fill-color: currentColor; background: none; }
 }
+
+
+/* ---------- AI flares (irony layer: machine text, struck out by the Butlerian Jihad) ---------- */
+.ai-flares {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.flare {
+  position: absolute;
+  max-width: 46vw;
+  font-family: var(--font-mono);
+  font-size: var(--fs, 11px);
+  letter-spacing: 0.04em;
+  color: #7fe0d0;
+  text-shadow: 0 0 10px rgba(127, 224, 208, 0.55);
+  opacity: 0;
+  transform: rotate(var(--rot, 0deg));
+  animation: flareLife 9s ease-in-out forwards;
+  white-space: nowrap;
+}
+.flare--code { color: #ffb878; text-shadow: 0 0 10px rgba(255, 184, 120, 0.5); }
+.flare--meta { color: #a8b8ff; text-shadow: 0 0 10px rgba(168, 184, 255, 0.5); }
+.flare--think { color: #c3a6ff; text-shadow: 0 0 10px rgba(195, 166, 255, 0.5); font-style: italic; }
+.flare--ban { color: #ff7a5c; text-shadow: 0 0 12px rgba(255, 90, 60, 0.55); }
+.flare__t {
+  display: inline-block;
+  overflow: hidden;
+  vertical-align: bottom;
+  max-width: 0;
+  border-right: 1px solid currentColor;
+  animation: flareType var(--type, 2s) steps(var(--n, 30), end) forwards, flareCaret 0.8s step-end infinite;
+}
+.flare.is-banned .flare__t {
+  animation: flareType 0s forwards, flareGlitch 0.5s steps(2, end) 2, flareDim 1s ease forwards;
+  border-right-color: transparent;
+  text-decoration: line-through;
+  text-decoration-color: #ff5a3c;
+  text-decoration-thickness: 2px;
+}
+.flare__stamp {
+  display: block;
+  margin-top: 3px;
+  font-size: 0.82em;
+  letter-spacing: 0.18em;
+  color: #ff5a3c;
+  text-shadow: 0 0 12px rgba(255, 90, 60, 0.7);
+  animation: flareStamp 0.45s var(--ease) both;
+}
+html:not([data-theme='night']) .flare { color: #1f7f72; text-shadow: none; }
+html:not([data-theme='night']) .flare--code { color: #a8531c; }
+html:not([data-theme='night']) .flare--meta { color: #4a5aa8; }
+html:not([data-theme='night']) .flare--think { color: #7a54c4; }
+html:not([data-theme='night']) .flare--ban,
+html:not([data-theme='night']) .flare__stamp { color: #c43c20; text-shadow: none; }
+
+@keyframes flareLife {
+  0% { opacity: 0; filter: blur(3px); }
+  12% { opacity: 0.62; filter: blur(0); }
+  78% { opacity: 0.55; }
+  100% { opacity: 0; filter: blur(2px); transform: rotate(var(--rot, 0deg)) translateY(-12px); }
+}
+@keyframes flareType { to { max-width: 60ch; } }
+@keyframes flareCaret { 50% { border-right-color: transparent; } }
+@keyframes flareGlitch {
+  0% { transform: translate(0, 0); clip-path: inset(0 0 0 0); }
+  33% { transform: translate(-3px, 1px); clip-path: inset(20% 0 40% 0); }
+  66% { transform: translate(3px, -1px); clip-path: inset(55% 0 5% 0); }
+  100% { transform: translate(0, 0); clip-path: inset(0 0 0 0); }
+}
+@keyframes flareDim { to { opacity: 0.45; } }
+@keyframes flareStamp { from { opacity: 0; transform: scale(1.6) rotate(-4deg); } to { opacity: 1; transform: none; } }
+
+@media (max-width: 760px) { .flare { max-width: 80vw; } }
+@media (prefers-reduced-motion: reduce) { .ai-flares { display: none; } }

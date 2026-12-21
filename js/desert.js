@@ -170,6 +170,8 @@ export class DesertEngine {
     this.ambientDust = 0;
     this.statsTimer = 0;
     this.tooltipCooldown = 0;
+    this.opts = { depth: true, raids: true, hunts: true, windScale: 1 };
+    this.qualityLock = false;
     this.quality = 0; // 0 = full, 1 = trimmed, 2 = light (auto-tuned from frame rate)
     this._perfFrames = 0;
     this._perfTime = 0;
@@ -707,12 +709,12 @@ export class DesertEngine {
     this.huntTimer -= dt;
     if (this.huntTimer <= 0) {
       this.huntTimer = this.duneActive ? rand(8, 13) : rand(26, 40);
-      this._startHunt();
+      if (this.opts.hunts) this._startHunt();
     }
     this.raidTimer -= dt;
     if (this.raidTimer <= 0) {
       this.raidTimer = this.duneActive ? rand(9, 15) : rand(20, 32);
-      this._spawnRaid();
+      if (this.opts.raids) this._spawnRaid();
     }
     this._updateFremen(dt);
   }
@@ -1277,6 +1279,44 @@ export class DesertEngine {
     return this.placeThumper(x, y);
   }
 
+  /* command-deck options */
+  setOption(key, value) {
+    if (key === 'quality') {
+      // 'auto' hands control back to the frame-rate tuner; 0/1/2 pin the level
+      if (value === 'auto') {
+        this.qualityLock = false;
+        this._perfGrace = 2;
+        return;
+      }
+      this.qualityLock = true;
+      this.quality = value;
+      this.resize();
+      this._draw();
+      return;
+    }
+    if (key in this.opts) this.opts[key] = value;
+  }
+
+  /* explore-section triggers */
+  raid() {
+    this.raidTimer = 0;
+    if (this.harvesters.length < 3) {
+      this.onToast('Too few crawlers on the dunes to raid.', 'warn');
+      return;
+    }
+    this._spawnRaid();
+  }
+
+  callHunt() {
+    // make sure a worm is eligible: in the main desert only ridden worms hunt
+    const w = this.worms.find((x) => x.state === 'roam' && (this.duneActive || x.rider)) || null;
+    if (!w) {
+      this.onToast('The worms are busy. Try again in a moment.', 'warn');
+      return;
+    }
+    this._startHunt();
+  }
+
   summonWorm() {
     const worm = pick(this.worms);
     if (!worm) return;
@@ -1761,7 +1801,7 @@ export class DesertEngine {
         if (m.life > m.dur) this.meteors.splice(i, 1);
       }
     }
-    this.wind = 10 + Math.sin(this.time * 0.17) * 5 + Math.sin(this.time * 0.041 + 1.2) * 4;
+    this.wind = (10 + Math.sin(this.time * 0.17) * 5 + Math.sin(this.time * 0.041 + 1.2) * 4) * this.opts.windScale;
   }
 
   _updateGrains(dt) {
@@ -2932,6 +2972,7 @@ export class DesertEngine {
 
   /* Depth: layered far ridges with atmospheric haze and parallax, plus drifting dust veils. */
   _drawDepth(ctx) {
+    if (!this.opts.depth) return;
     const p = this.pal;
     const w = this.w;
     const h = this.h;
@@ -4325,7 +4366,7 @@ export class DesertEngine {
     this._emitStats();
 
     // Adaptive quality: if the frame rate sags, step DPR and grain density down.
-    if (this.sceneVisible && this.quality < 2 && rawDt > 0 && rawDt < 0.2) {
+    if (!this.qualityLock && this.sceneVisible && this.quality < 2 && rawDt > 0 && rawDt < 0.2) {
       if (this._perfGrace > 0) {
         this._perfGrace -= rawDt;
       } else {

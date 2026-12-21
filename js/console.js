@@ -289,22 +289,33 @@ export function initConsole(audio, { toast }) {
     }
   });
 
-  // Collapsible player: remembers its state between visits.
+  // Compact player: just the play button. Hover (mouse), focus (keyboard) or a tap (touch) expands it.
   const dockEl = document.getElementById('audio-dock');
-  const dockCollapse = document.getElementById('dock-collapse');
-  if (dockEl && dockCollapse) {
-    const setDockCollapsed = (collapsed, persist = true) => {
-      dockEl.classList.toggle('is-collapsed', collapsed);
-      dockCollapse.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
-      dockCollapse.setAttribute('aria-label', collapsed ? 'Expand audio player' : 'Collapse audio player');
-      if (persist) {
-        try { localStorage.setItem('arrakis:dock', collapsed ? '1' : '0'); } catch { /* ignore */ }
-      }
+  if (dockEl) {
+    let closeTimer = 0;
+    const setOpen = (open) => {
+      window.clearTimeout(closeTimer);
+      dockEl.classList.toggle('is-collapsed', !open);
     };
-    let savedCollapsed = false;
-    try { savedCollapsed = localStorage.getItem('arrakis:dock') === '1'; } catch { /* ignore */ }
-    setDockCollapsed(savedCollapsed, false);
-    dockCollapse.addEventListener('click', () => setDockCollapsed(!dockEl.classList.contains('is-collapsed')));
+    const later = () => {
+      window.clearTimeout(closeTimer);
+      closeTimer = window.setTimeout(() => setOpen(false), 450);
+    };
+    dockEl.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') setOpen(true); });
+    dockEl.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse' && !dockEl.contains(document.activeElement)) later(); });
+    dockEl.addEventListener('focusin', () => setOpen(true));
+    dockEl.addEventListener('focusout', (e) => { if (!dockEl.contains(e.relatedTarget)) later(); });
+    // touch: the first tap only expands; it must not also toggle playback
+    dockEl.addEventListener('click', (e) => {
+      if (dockEl.classList.contains('is-collapsed')) {
+        e.preventDefault();
+        e.stopPropagation();
+        setOpen(true);
+      }
+    }, true);
+    document.addEventListener('pointerdown', (e) => {
+      if (!dockEl.contains(e.target) && !dockEl.classList.contains('is-collapsed')) setOpen(false);
+    });
   }
 
   els.dockOpen.addEventListener('click', () => {

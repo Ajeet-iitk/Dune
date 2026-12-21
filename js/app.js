@@ -4,6 +4,8 @@ import { DesertEngine } from './desert.js';
 import { SpiceField } from './spice.js';
 import { initConsole } from './console.js';
 import { initHarvest } from './harvest.js';
+import { initFlares } from './flares.js';
+import { initShip } from './ship.js';
 
 /* ============================================================
    ARRAKIS FIELD TERMINAL — interface controller
@@ -450,6 +452,8 @@ function toggleArm() {
   setArmed(!engine.armed);
 }
 
+const flares = initFlares(document.getElementById('ai-flares'), { isDune: () => duneMode });
+
 function summon() {
   if (window.scrollY > 24) window.scrollTo({ top: 0, behavior: SMOOTH });
   engine.summonWorm();
@@ -685,6 +689,10 @@ window.addEventListener('keydown', (event) => {
   }
 
   switch (key.toLowerCase()) {
+    case 'c':
+      event.preventDefault();
+      document.getElementById('ship-open')?.click();
+      break;
     case 't':
       event.preventDefault();
       toggleArm();
@@ -765,6 +773,16 @@ document.addEventListener('click', (event) => {
     else if (action === 'audio') exploreAudio();
     else if (action === 'sync' && harvest) harvest.sync(harvest.getUsername(), { force: true, announce: true });
     else if (action === 'manual') openModal(manualModal);
+    else if (action === 'dune') {
+      if (window.scrollY > 24) window.scrollTo({ top: 0, behavior: SMOOTH });
+      setDuneMode(true);
+    } else if (action === 'raid') {
+      if (window.scrollY > 24) window.scrollTo({ top: 0, behavior: SMOOTH });
+      engine.raid();
+    } else if (action === 'hunt') {
+      if (window.scrollY > 24) window.scrollTo({ top: 0, behavior: SMOOTH });
+      engine.callHunt();
+    } else if (action === 'machine') flares.burst(7);
     return;
   }
 
@@ -854,6 +872,28 @@ harvest = initHarvest({
 
 function init() {
   yearEl.textContent = String(new Date().getFullYear());
+
+  initShip({
+    root,
+    audio,
+    engine,
+    flares,
+    toast,
+    sfx,
+    smooth: SMOOTH,
+    theme: () => currentTheme,
+    toggleTheme,
+    isDune: () => duneMode,
+    setDuneMode,
+    setArmed,
+    summon,
+    gust,
+    openModal,
+    closeModal,
+    manualModal,
+    settingsModal,
+    sync: () => harvest && harvest.sync(harvest.getUsername(), { force: true, announce: true }),
+  });
 
   // When the site is deployed (CONFIG.siteUrl), make social metadata absolute.
   if (CONFIG.siteUrl) {

@@ -666,3 +666,48 @@
     animation: none !important;
   }
 }
+
+
+/* Dune mode on phones: keep the sand clear. Icon-only tool row, tiny score, no HUD clutter. */
+@media (max-width: 640px) {
+  .dune-tools {
+    bottom: 70px;
+    flex-wrap: nowrap;
+    gap: 10px;
+  }
+  .dune-tool {
+    justify-content: center;
+    width: 46px;
+    height: 46px;
+    padding: 0;
+    gap: 0;
+  }
+  .dune-tool .icon { width: 19px; height: 19px; }
+  .dune-tool__label { display: none; }
+  .dune-tool__count {
+    position: absolute;
+    top: -5px;
+    right: -5px;
+    padding: 2px 5px;
+    font-size: 9px;
+    background: var(--spice);
+    color: #1a0d05;
+  }
+  .dune-tool { position: relative; }
+  .dune-score {
+    top: 10px;
+    gap: 8px;
+    padding: 6px 12px;
+    font-size: 10px;
+    letter-spacing: 0.1em;
+  }
+  .dune-exit {
+    bottom: 14px;
+    padding: 9px 14px;
+    font-size: 9.5px;
+  }
+  html.dune-mode .telemetry,
+  html.dune-mode .worm-sign,
+  html.dune-mode .scroll-cue,
+  html.dune-mode .hero__foot { display: none; }
+}

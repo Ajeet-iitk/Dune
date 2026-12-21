@@ -929,6 +929,18 @@ html[data-theme='night'] .section::before {
 .note[data-tone='manual'] {
   --tone: #d9cbb3;
 }
+.note[data-tone='dune'] {
+  --tone: #ffb347;
+}
+.note[data-tone='fremen'] {
+  --tone: #6ec3ff;
+}
+.note[data-tone='carryall'] {
+  --tone: #b6c4d0;
+}
+.note[data-tone='machine'] {
+  --tone: #7fe0d0;
+}
 
 .note::before {
   content: '';
