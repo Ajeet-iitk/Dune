@@ -43,10 +43,10 @@
   --veil-rgb: 16, 11, 7;
   /* Same tint at both edges so neighbouring sections melt into each other (no seam). */
   --section-bg: linear-gradient(180deg, rgba(16, 11, 7, 0.5) 0%, rgba(16, 11, 7, 0.6) 50%, rgba(16, 11, 7, 0.5) 100%);
-  --section-bg-night: linear-gradient(180deg, rgba(9, 8, 16, 0.46) 0%, rgba(9, 8, 16, 0.56) 50%, rgba(9, 8, 16, 0.46) 100%);
+  --section-bg-night: linear-gradient(180deg, rgba(9, 8, 16, 0.26) 0%, rgba(9, 8, 16, 0.34) 50%, rgba(9, 8, 16, 0.26) 100%);
   /* First section after the hero fades in from the open desert. */
   --section-bg-first: linear-gradient(180deg, rgba(16, 11, 7, 0) 0, rgba(16, 11, 7, 0.5) 260px, rgba(16, 11, 7, 0.6) 50%, rgba(16, 11, 7, 0.5) 100%);
-  --section-bg-first-night: linear-gradient(180deg, rgba(9, 8, 16, 0) 0, rgba(9, 8, 16, 0.46) 260px, rgba(9, 8, 16, 0.56) 50%, rgba(9, 8, 16, 0.46) 100%);
+  --section-bg-first-night: linear-gradient(180deg, rgba(9, 8, 16, 0) 0, rgba(9, 8, 16, 0.26) 260px, rgba(9, 8, 16, 0.34) 50%, rgba(9, 8, 16, 0.26) 100%);
 }
 
 html[data-theme='night'] {

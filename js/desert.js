@@ -42,24 +42,24 @@ const DAY = {
 };
 
 const NIGHT = {
-  skyTop: [8, 8, 17],
-  skyBot: [36, 27, 45],
-  duneLight: [117, 98, 130],
-  duneMid: [66, 53, 78],
-  duneDark: [28, 22, 38],
+  skyTop: [16, 20, 44],
+  skyBot: [62, 52, 86],
+  duneLight: [170, 156, 196],
+  duneMid: [102, 92, 134],
+  duneDark: [48, 42, 74],
   grain: [
-    [138, 116, 146],
-    [103, 85, 116],
-    [64, 52, 78],
-    [39, 32, 51],
+    [186, 168, 204],
+    [144, 128, 174],
+    [98, 86, 128],
+    [62, 54, 92],
   ],
-  shadow: [5, 4, 10],
+  shadow: [10, 9, 24],
   accent: [255, 133, 63],
   accentSoft: [255, 186, 120],
   ink: [235, 221, 198],
   glow: [255, 154, 86],
   moon: [206, 220, 255],
-  haze: [87, 105, 168],
+  haze: [112, 136, 204],
 };
 
 const REDUCED = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -2753,6 +2753,7 @@ export class DesertEngine {
 
     this._drawRelief(ctx);
     this._drawSky(ctx);
+    this._drawDepth(ctx);
     this._drawDunes(ctx);
     this._drawSandStreaks(ctx);
     this._drawGrooves(ctx);
@@ -2783,8 +2784,8 @@ export class DesertEngine {
     // night grade: cool moonlit blue wash that deepens toward the bottom of the screen
     if (this.nightT > 0.05) {
       const ng = ctx.createLinearGradient(0, 0, 0, h);
-      ng.addColorStop(0, rgba([70, 90, 160], 0.05 * this.nightT));
-      ng.addColorStop(1, rgba([20, 30, 70], 0.16 * this.nightT));
+      ng.addColorStop(0, rgba([110, 140, 220], 0.05 * this.nightT));
+      ng.addColorStop(1, rgba([30, 40, 90], 0.06 * this.nightT));
       ctx.fillStyle = ng;
       ctx.fillRect(0, 0, w, h);
     }
@@ -2803,7 +2804,7 @@ export class DesertEngine {
 
     // night stars fade and twinkle in as the sky darkens
     if (nt > 0.03) {
-      const starA = Math.pow(nt, 1.4) * 0.6;
+      const starA = Math.pow(nt, 1.2) * 0.85;
       ctx.fillStyle = rgba(p.moon, starA);
       for (const s of this.stars) {
         const tw = 0.55 + 0.45 * Math.sin(this.time * 1.3 + s.phase);
@@ -2927,6 +2928,82 @@ export class DesertEngine {
       ctx.fill();
     }
     this._skyKey = skyKey;
+  }
+
+  /* Depth: layered far ridges with atmospheric haze and parallax, plus drifting dust veils. */
+  _drawDepth(ctx) {
+    const p = this.pal;
+    const w = this.w;
+    const h = this.h;
+    const t = this.time;
+    const boost = this.duneActive ? 1.35 : 1;
+    const px = this.pointer && this.pointer.inside ? (this.pointer.x / w - 0.5) : 0;
+    this._parX = lerp(this._parX || 0, px, 0.04);
+    const par = this._parX;
+    const night = this.nightT;
+    // far ridges: farthest is hazy, pale and slow; nearer ones are darker and shift more with the cursor
+    const layers = [
+      { y: 0.2, amp: 22, f: 0.0042, ph: 1.3, par: 10, drift: 0.012, a: 0.3, c: p.haze, mixTo: p.duneMid, k: 0.25 },
+      { y: 0.27, amp: 30, f: 0.0055, ph: 4.1, par: 24, drift: 0.02, a: 0.26, c: p.duneMid, mixTo: p.haze, k: 0.35 },
+      { y: 0.35, amp: 38, f: 0.0073, ph: 2.2, par: 46, drift: 0.03, a: 0.22, c: p.duneDark, mixTo: p.duneMid, k: 0.4 },
+    ];
+    ctx.save();
+    for (const L of layers) {
+      const col = mix(L.c, L.mixTo, L.k);
+      const base = h * L.y;
+      const ox = par * L.par + t * L.drift * 60;
+      ctx.beginPath();
+      ctx.moveTo(-20, base + 260);
+      for (let x = -20; x <= w + 40; x += 30) {
+        const xx = x - ox;
+        const y = base + Math.sin(xx * L.f + L.ph) * L.amp + Math.sin(xx * L.f * 2.7 + L.ph * 2) * L.amp * 0.32;
+        ctx.lineTo(x, y);
+      }
+      ctx.lineTo(w + 40, base + 260);
+      ctx.closePath();
+      const g = ctx.createLinearGradient(0, base - L.amp, 0, base + 220);
+      g.addColorStop(0, rgba(col, L.a * boost));
+      g.addColorStop(1, rgba(col, 0));
+      ctx.fillStyle = g;
+      ctx.fill();
+      // sunlit crest line
+      ctx.strokeStyle = rgba(p.duneLight, L.a * 0.7 * boost * (1 - night * 0.6));
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      for (let x = -20; x <= w + 40; x += 30) {
+        const xx = x - ox;
+        const y = base + Math.sin(xx * L.f + L.ph) * L.amp + Math.sin(xx * L.f * 2.7 + L.ph * 2) * L.amp * 0.32;
+        if (x === -20) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+    }
+    // horizon haze: the far distance dissolves into the sky
+    const hk = `${w}x${h}:${Math.round(night * 60)}:${this.duneActive ? 1 : 0}`;
+    if (this._hazeKey !== hk) {
+      this._hazeKey = hk;
+      const hg = ctx.createLinearGradient(0, 0, 0, h * 0.55);
+      hg.addColorStop(0, rgba(p.haze, 0.2 * boost));
+      hg.addColorStop(0.6, rgba(p.haze, 0.06 * boost));
+      hg.addColorStop(1, rgba(p.haze, 0));
+      this._hazeGrad = hg;
+    }
+    ctx.fillStyle = this._hazeGrad;
+    ctx.fillRect(0, 0, w, h * 0.55);
+    // drifting dust veils at different speeds (cheap pre-rendered sprites)
+    if (!REDUCED) {
+      const sprite = this._smokeSprite(p.haze);
+      for (let i = 0; i < 5; i += 1) {
+        const sp = 7 + i * 5;
+        const bw = w * (0.55 + (i % 3) * 0.2);
+        const bx = ((t * sp + i * 311) % (w + bw * 2)) - bw;
+        const by = h * (0.18 + i * 0.17) + Math.sin(t * 0.1 + i) * 12;
+        ctx.globalAlpha = (0.55 + 0.1 * i) * boost * (1 - night * 0.4);
+        ctx.drawImage(sprite, bx, by - 70, bw, 140);
+      }
+      ctx.globalAlpha = 1;
+    }
+    ctx.restore();
   }
 
   _drawDunes(ctx) {
