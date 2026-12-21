@@ -3068,9 +3068,9 @@
             this.onWormSign("DEEP VIBRATION");
             if (this.audio) this.audio.sfx("rumble");
           }
-          if (w.cooldown <= 0) {
+          if (this.thumpers.length) {
             let lure = null;
-            let lureD = this.duneActive ? 2400 : 560;
+            let lureD = Infinity;
             for (const t of this.thumpers) {
               const d = dist(w.x, w.y, t.x, t.y);
               if (d < lureD) {
@@ -3097,6 +3097,13 @@
           if (w.y > this.h - 100) desired = lerp(desired, -Math.PI / 2, 0.22);
         } else if (w.state === "hunt") {
           const prey = w.prey;
+          if (prey && this.thumpers.length && !w.rider) {
+            prey.hunted = null;
+            w.prey = null;
+            w.state = "roam";
+            w.cooldown = 0;
+            continue;
+          }
           if (!prey || !this.harvesters.includes(prey) || prey.carried || prey.leaving) {
             if (prey) prey.hunted = null;
             w.prey = null;
