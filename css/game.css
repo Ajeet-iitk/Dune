@@ -104,3 +104,10 @@ html.is-surviving .dune-tools,html.is-surviving .dune-score{display:none!importa
 /* Dune camera: the canvases are tilted in 3D, so give the edges something to fade into */
 #desert-canvas,#spice-canvas{will-change:transform}
 html.cam-on,html.cam-on body{background:#b8895a}
+
+/* first-person view + seismic map */
+.fpv-canvas,.fpv-map{display:none;position:fixed;pointer-events:none}
+.fpv-canvas{inset:0;width:100vw;height:100vh;z-index:5}
+.fpv-map{left:12px;bottom:58px;z-index:61;border-radius:3px;box-shadow:0 4px 18px rgba(0,0,0,.45)}
+html.cam-fpv .fpv-canvas,html.cam-fpv .fpv-map{display:block}
+@media (orientation:landscape) and (max-height:520px){.fpv-map{bottom:44px;left:8px}}

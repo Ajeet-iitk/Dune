@@ -1205,7 +1205,7 @@ export class DesertEngine {
   /* ---------------- camera: CSS 3D over the canvases, pointer mapped back through the inverse ---------------- */
 
   cameraModes() {
-    return this.game && !this.game.over ? ['top', 'tilt', 'chase', 'cine'] : ['top', 'tilt', 'cine'];
+    return this.game && !this.game.over ? ['top', 'tilt', 'chase', 'fpv', 'cine'] : ['top', 'tilt', 'cine'];
   }
 
   setCamera(mode) {
@@ -1236,7 +1236,12 @@ export class DesertEngine {
     const c = this.cam;
     const g = this.game;
     if (!this.duneActive && c.mode !== 'top') c.mode = 'top';
-    if (c.mode === 'chase' && !(g && !g.over)) c.mode = 'tilt';
+    if ((c.mode === 'chase' || c.mode === 'fpv') && !(g && !g.over)) c.mode = 'tilt';
+    const wantFpv = c.mode === 'fpv';
+    if (wantFpv !== !!this._fpvOn) {
+      this._fpvOn = wantFpv;
+      this._fpvToggle(wantFpv);
+    }
     const t = this.time;
     const W = this.w;
     const H = this.h;
@@ -1294,6 +1299,614 @@ export class DesertEngine {
     } catch {
       c.inv = null;
     }
+  }
+
+  /* ---------------- first-person view (survival) + seismic map ---------------- */
+
+  _fpvEnsure() {
+    if (this._fpv) return this._fpv;
+    const cv = document.createElement('canvas');
+    cv.className = 'fpv-canvas';
+    cv.setAttribute('aria-hidden', 'true');
+    const mm = document.createElement('canvas');
+    mm.className = 'fpv-map';
+    mm.setAttribute('aria-hidden', 'true');
+    document.body.appendChild(cv);
+    document.body.appendChild(mm);
+    const lo = document.createElement('canvas');
+    const stars = [];
+    for (let i = 0; i < 70; i += 1) stars.push({ az: rand(0, TAU), el: rand(0.04, 0.95), s: rand(0.6, 1.7) });
+    this._fpv = {
+      cv, mm, lo, stars,
+      ctx: cv.getContext('2d'),
+      mctx: mm.getContext('2d'),
+      lctx: lo.getContext('2d'),
+      img: null,
+      trails: new Map(),
+      trT: 0,
+      lw: 0,
+      lh: 0,
+    };
+    return this._fpv;
+  }
+
+  _fpvToggle(on) {
+    document.documentElement.classList.toggle('cam-fpv', on);
+    const els = [this.canvas, document.getElementById('spice-canvas')].filter(Boolean);
+    for (const el of els) el.style.visibility = on ? 'hidden' : '';
+    if (on) {
+      this._fpvEnsure();
+      this._fpv.trails.clear();
+    }
+  }
+
+  _fpvTrails(dt) {
+    const f = this._fpv;
+    f.trT -= dt;
+    if (f.trT > 0) return;
+    f.trT = 0.16;
+    for (const w of this.worms) {
+      let tr = f.trails.get(w.index);
+      if (!tr) { tr = []; f.trails.set(w.index, tr); }
+      const last = tr[tr.length - 1];
+      if (!last || Math.hypot(last.x - w.x, last.y - w.y) > 6) tr.push({ x: w.x, y: w.y, t: this.time });
+      while (tr.length && this.time - tr[0].t > 7) tr.shift();
+    }
+  }
+
+  _drawFpv() {
+    const g = this.game;
+    if (!g || g.over) return;
+    const F = this._fpvEnsure();
+    const p = this.pal;
+    const pl = g.player;
+    const nightT = this.nightT || 0;
+    const storm = this.stormK || 0;
+    const t = this.time;
+
+    // canvas size: a little under the window for speed, stretched by CSS
+    const cw = Math.max(320, Math.round(window.innerWidth * 0.8));
+    const ch = Math.max(200, Math.round(window.innerHeight * 0.8));
+    if (F.cv.width !== cw || F.cv.height !== ch) {
+      F.cv.width = cw;
+      F.cv.height = ch;
+      F.lw = 190;
+      F.lh = Math.max(60, Math.round(190 * (ch / cw)));
+      F.lo.width = F.lw;
+      F.lo.height = F.lh;
+      F.img = F.lctx.createImageData(F.lw, F.lh);
+    }
+    const ctx = F.ctx;
+    const W = cw;
+    const H = ch;
+    const focal = (W / 2) / Math.tan((86 * Math.PI) / 360);
+    const th = pl.heading;
+    const cs = Math.cos(th);
+    const sn = Math.sin(th);
+    const px = pl.x;
+    const py = pl.y;
+    const camH = 24;
+    const spdK = Math.min(1.5, pl.speed / 118);
+    const shake = g.harvesting ? 1.4 : spdK * 0.9;
+    const bob = Math.sin(t * 11) * shake * 1.6 + (g.stun > 0 ? Math.sin(t * 40) * 4 : 0);
+    const y0 = H * 0.4 + bob;
+    const fog = (f) => clamp(f / 2600, 0, 1);
+
+    // ----- sky -----
+    const sky = ctx.createLinearGradient(0, 0, 0, y0);
+    sky.addColorStop(0, rgba(p.skyTop));
+    sky.addColorStop(1, rgba(mix(p.skyBot, p.haze, 0.55)));
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, W, y0 + 2);
+    // stars
+    if (nightT > 0.25) {
+      ctx.fillStyle = `rgba(255,250,235,${(nightT - 0.2) * 0.9})`;
+      for (const s of F.stars) {
+        const a = angleDiff(th, s.az);
+        if (Math.abs(a) > 1.3) continue;
+        ctx.fillRect(W / 2 + Math.tan(a) * focal, y0 * (1 - s.el), s.s, s.s);
+      }
+    }
+    // sun / moon
+    const body = (az, r, col, glow) => {
+      const a = angleDiff(th, az);
+      if (Math.abs(a) > 1.2) return;
+      const sx = W / 2 + Math.tan(a) * focal;
+      const sy = y0 - H * 0.17;
+      const gr = ctx.createRadialGradient(sx, sy, r * 0.3, sx, sy, r * glow);
+      gr.addColorStop(0, rgba(col, 0.9));
+      gr.addColorStop(1, rgba(col, 0));
+      ctx.fillStyle = gr;
+      ctx.fillRect(sx - r * glow, sy - r * glow, r * glow * 2, r * glow * 2);
+      ctx.fillStyle = rgba(col, 1);
+      ctx.beginPath();
+      ctx.arc(sx, sy, r, 0, TAU);
+      ctx.fill();
+    };
+    if (nightT < 0.85) body(-0.7, H * 0.045, mix([255, 226, 170], [255, 150, 80], nightT), 5);
+    if (nightT > 0.3) body(-0.7 + Math.PI, H * 0.035, p.moon || [225, 230, 245], 3.2);
+    // far ridges
+    for (let layer = 0; layer < 2; layer += 1) {
+      ctx.fillStyle = rgba(mix(p.duneMid, p.haze, 0.55 + layer * 0.2));
+      ctx.beginPath();
+      ctx.moveTo(0, y0 + 2);
+      for (let sx = 0; sx <= W; sx += 10) {
+        const a = th + Math.atan((sx - W / 2) / focal);
+        const hh = (9 + 8 * Math.sin(a * 4 + layer * 2.1) + 5 * Math.sin(a * 9 + layer)) * (1 - layer * 0.35) * (H / 400);
+        ctx.lineTo(sx, y0 - hh);
+      }
+      ctx.lineTo(W, y0 + 2);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    // ----- ground (low-res per-pixel pass, scaled up) -----
+    const lw = F.lw;
+    const lh = F.lh;
+    const data = F.img.data;
+    const dl = p.duneLight;
+    const dm = p.duneMid;
+    const dd = p.duneDark;
+    const hz = p.haze;
+    const ac = p.accent;
+    const wallX = this.w - this.wall.w;
+    const patches = this.spicePatches.filter((s) => s.amount > 0.08);
+    const fcol = [196, 148, 92];
+    let k = 0;
+    for (let j = 0; j < lh; j += 1) {
+      const sy = ((j + 0.5) * H) / lh;
+      if (sy <= y0 + 1) {
+        for (let i = 0; i < lw; i += 1) { data[k + 3] = 0; k += 4; }
+        continue;
+      }
+      const f = (camH * focal) / (sy - y0);
+      const fg = fog(f);
+      for (let i = 0; i < lw; i += 1) {
+        const sx = ((i + 0.5) * W) / lw;
+        const r = ((sx - W / 2) / focal) * f;
+        const wx = px + f * cs - r * sn;
+        const wy = py + f * sn + r * cs;
+        let n = Math.sin(wx * 0.011 + 1.7 * Math.sin(wy * 0.013)) * 0.5 + Math.sin(wy * 0.021 - wx * 0.006) * 0.3 + Math.sin((wx + wy) * 0.05) * 0.2;
+        const rip = Math.sin(wx * 0.09 + wy * 0.035 + n * 3) * 0.09 * (1 - Math.min(1, f / 650));
+        const slope = Math.cos(wx * 0.011 + 1.7 * Math.sin(wy * 0.013)) * 0.34 * (1 - fg);
+        const sh = Math.min(1, Math.max(0, 0.5 + 0.42 * n + rip + slope));
+        const dk = 0.72 + 0.34 * sh;
+        let cr = (dm[0] + (dl[0] - dm[0]) * sh) * dk;
+        let cg = (dm[1] + (dl[1] - dm[1]) * sh) * dk;
+        let cb = (dm[2] + (dl[2] - dm[2]) * sh) * dk;
+        if (sh < 0.22) { const q = (0.22 - sh) * 2.2; cr += (dd[0] - cr) * q; cg += (dd[1] - cg) * q; cb += (dd[2] - cb) * q; }
+        for (let s = 0; s < patches.length; s += 1) {
+          const sp = patches[s];
+          const d = Math.hypot(wx - sp.x, wy - sp.y);
+          const rr = sp.r * 1.1;
+          if (d < rr) {
+            const q = (1 - d / rr) * 0.62 * Math.min(1, sp.amount * 1.6);
+            cr += (ac[0] - cr) * q; cg += (ac[1] - cg) * q; cb += (ac[2] - cb) * q;
+          }
+        }
+        if (wx > wallX) { cr = 38; cg = 30; cb = 32; }
+        const q = Math.pow(fg, 1.15) * 0.85;
+        cr += (hz[0] - cr) * q; cg += (hz[1] - cg) * q; cb += (hz[2] - cb) * q;
+        data[k] = cr; data[k + 1] = cg; data[k + 2] = cb; data[k + 3] = 255;
+        k += 4;
+      }
+    }
+    F.lctx.putImageData(F.img, 0, 0);
+    ctx.imageSmoothingEnabled = true;
+    ctx.drawImage(F.lo, 0, 0, lw, lh, 0, 0, W, H);
+
+    // ----- the Harkonnen wall, seen as a dark rampart -----
+    for (let sx = 0; sx < W; sx += 3) {
+      const dlt = Math.atan((sx - W / 2) / focal);
+      const a = th + dlt;
+      const dx = Math.cos(a);
+      if (dx < 0.02) continue;
+      const tt = (wallX - px) / dx;
+      if (tt <= 0 || tt > 2600) continue;
+      const f = tt * Math.cos(dlt);
+      const top = y0 - (270 - camH) * focal / f;
+      const bot = y0 + (camH * focal) / f;
+      const q = fog(f);
+      ctx.fillStyle = rgba(mix([38, 30, 34], hz, Math.pow(q, 1.1) * 0.8));
+      ctx.fillRect(sx, top, 3, bot - top);
+      // lit windows
+      if (f < 1300) {
+        const wy = py + tt * Math.sin(a);
+        const cell = Math.floor(wy / 34) * 7 + Math.floor(sx / 9);
+        for (let row = 0; row < 6; row += 1) {
+          if (((cell * 2654435761 + row * 97) >>> 7) % 5 === 0) {
+            const yy = top + ((row + 0.6) * (bot - top)) / 7;
+            ctx.fillStyle = `rgba(255,190,110,${0.7 * (1 - q)})`;
+            ctx.fillRect(sx, yy, 3, Math.max(1.5, (bot - top) / 40));
+          }
+        }
+      }
+    }
+
+    // ----- billboards -----
+    const items = [];
+    const add = (kind, x, y, obj) => {
+      const dx = x - px;
+      const dy = y - py;
+      const f = dx * cs + dy * sn;
+      if (f < 14 || f > 1700) return;
+      const r = -dx * sn + dy * cs;
+      if (Math.abs(r / f) > 1.7) return;
+      items.push({ kind, f, r, obj, x, y });
+    };
+    for (const c of this.rockCircles || []) add('rock', c.x, c.y, c);
+    for (const s of patches) add('spice', s.x, s.y, s);
+    for (const th2 of this.thumpers) add('thumper', th2.x, th2.y, th2);
+    for (const w of this.worms) {
+      add('worm', w.x, w.y, w);
+      if (w.maw > 0.25 || w.state === 'rise' || w.state === 'surface') {
+        for (let j = 3; j < w.history.length; j += 4) add('seg', w.history[j].x, w.history[j].y, { w, j });
+      }
+    }
+    for (const c of this.carryalls) add('carry', c.x, c.y, c);
+    for (const fr of this.fremen) add('fremen', fr.x, fr.y, fr);
+    items.sort((a, b) => b.f - a.f);
+
+    const lum = 1 - 0.55 * nightT;
+    for (const it of items) {
+      const s = focal / it.f;
+      const sx = W / 2 + it.r * s;
+      const gy = y0 + camH * s;
+      const q = fog(it.f);
+      const o = it.obj;
+      if (it.kind === 'rock') {
+        const wdt = o.r * 2.1 * s;
+        const hgt = o.r * 3.1 * s;
+        const base = mix([110 * lum, 80 * lum, 60 * lum], hz, Math.pow(q, 0.8));
+        ctx.fillStyle = rgba(base);
+        ctx.beginPath();
+        ctx.moveTo(sx - wdt * 0.5, gy);
+        ctx.lineTo(sx - wdt * 0.38, gy - hgt * 0.7);
+        ctx.lineTo(sx - wdt * 0.1, gy - hgt);
+        ctx.lineTo(sx + wdt * 0.22, gy - hgt * 0.84);
+        ctx.lineTo(sx + wdt * 0.5, gy);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = rgba(mix([60 * lum, 42 * lum, 34 * lum], hz, Math.pow(q, 0.8)), 0.8);
+        ctx.beginPath();
+        ctx.moveTo(sx + wdt * 0.1, gy);
+        ctx.lineTo(sx + wdt * 0.04, gy - hgt * 0.9);
+        ctx.lineTo(sx + wdt * 0.22, gy - hgt * 0.84);
+        ctx.lineTo(sx + wdt * 0.5, gy);
+        ctx.closePath();
+        ctx.fill();
+      } else if (it.kind === 'spice') {
+        const rx = o.r * 1.1 * s;
+        const ry = Math.max(2, rx * clamp(camH / it.f * 2.6, 0.04, 0.5));
+        const gr = ctx.createRadialGradient(sx, gy, 0, sx, gy, rx);
+        gr.addColorStop(0, rgba(p.accentSoft, 0.55 * (1 - q)));
+        gr.addColorStop(1, rgba(p.accent, 0));
+        ctx.save();
+        ctx.translate(sx, gy);
+        ctx.scale(1, ry / rx);
+        ctx.fillStyle = gr;
+        ctx.beginPath();
+        ctx.arc(0, 0, rx, 0, TAU);
+        ctx.fill();
+        ctx.restore();
+        // drifting spice dust column so blooms read from afar
+        ctx.fillStyle = `rgba(255,170,80,${0.16 * (1 - q)})`;
+        ctx.fillRect(sx - rx * 0.12, gy - rx * 0.9 - 30 * s, rx * 0.24, rx * 0.9 + 30 * s);
+      } else if (it.kind === 'thumper') {
+        const hh = 30 * s;
+        ctx.fillStyle = rgba(mix([70, 52, 44], hz, q));
+        ctx.fillRect(sx - 3 * s, gy - hh, 6 * s, hh);
+        ctx.fillStyle = rgba(p.accent, 0.9);
+        ctx.fillRect(sx - 8 * s, gy - hh - 5 * s, 16 * s, 6 * s);
+        const pr = ((t * 1.4) % 1) * 90 * s;
+        ctx.strokeStyle = rgba(p.accentSoft, 0.55 * (1 - ((t * 1.4) % 1)));
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.ellipse(sx, gy, pr, pr * clamp(camH / it.f * 2.6, 0.05, 0.4), 0, 0, TAU);
+        ctx.stroke();
+      } else if (it.kind === 'worm') {
+        const rad = o.radius * 3.2;
+        const hunting = o.state === 'hunt' || o.state === 'lure';
+        const up = Math.max(o.maw || 0, o.state === 'rise' || o.state === 'surface' ? 1 : 0);
+        if (up > 0.15) {
+          const bw = rad * 2.6 * s;
+          const bh = rad * 9 * s * up;
+          const col = mix([150 * lum, 112 * lum, 80 * lum], hz, Math.pow(q, 0.8));
+          const bg = ctx.createLinearGradient(sx - bw / 2, 0, sx + bw / 2, 0);
+          bg.addColorStop(0, rgba(mix(col, [0, 0, 0], 0.35)));
+          bg.addColorStop(0.45, rgba(col));
+          bg.addColorStop(1, rgba(mix(col, [0, 0, 0], 0.5)));
+          ctx.fillStyle = bg;
+          ctx.beginPath();
+          ctx.moveTo(sx - bw * 0.62, gy);
+          ctx.quadraticCurveTo(sx - bw * 0.5, gy - bh * 0.7, sx - bw / 2, gy - bh);
+          ctx.lineTo(sx + bw / 2, gy - bh);
+          ctx.quadraticCurveTo(sx + bw * 0.5, gy - bh * 0.7, sx + bw * 0.62, gy);
+          ctx.closePath();
+          ctx.fill();
+          // the maw
+          ctx.fillStyle = 'rgba(30,10,8,0.95)';
+          ctx.beginPath();
+          ctx.ellipse(sx, gy - bh, bw / 2, bw * 0.18, 0, 0, TAU);
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(240,225,190,0.9)';
+          ctx.lineWidth = Math.max(1, bw * 0.02);
+          ctx.beginPath();
+          for (let a = 0; a < 18; a += 1) {
+            const an = (a / 18) * TAU;
+            ctx.moveTo(sx + Math.cos(an) * bw * 0.5, gy - bh + Math.sin(an) * bw * 0.18);
+            ctx.lineTo(sx + Math.cos(an) * bw * 0.3, gy - bh + Math.sin(an) * bw * 0.11);
+          }
+          ctx.stroke();
+        } else if (hunting) {
+          // a bulge of rolling sand racing at you
+          const bw = rad * 3.2 * s;
+          ctx.fillStyle = `rgba(70,45,30,${0.5 * (1 - q * 0.7)})`;
+          ctx.beginPath();
+          ctx.ellipse(sx, gy - bw * 0.08, bw, Math.max(3, bw * 0.28), 0, 0, TAU);
+          ctx.fill();
+          ctx.fillStyle = rgba(mix(dl, hz, q), 0.8);
+          ctx.beginPath();
+          ctx.ellipse(sx, gy - bw * 0.2, bw * 0.78, Math.max(2, bw * 0.2), 0, 0, TAU);
+          ctx.fill();
+        } else if (it.f < 650) {
+          // a worm somewhere under the sand: ripples only
+          const pr = ((t * 0.9 + o.seed) % 1) * 60 * s;
+          ctx.strokeStyle = `rgba(255,170,90,${0.22 * (1 - ((t * 0.9 + o.seed) % 1))})`;
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          ctx.ellipse(sx, gy, pr, Math.max(1, pr * clamp(camH / it.f * 2.6, 0.05, 0.4)), 0, 0, TAU);
+          ctx.stroke();
+        }
+      } else if (it.kind === 'seg') {
+        const w = o.w;
+        const rr = w.radius * 3 * (1.1 - o.j / 60) * s;
+        ctx.fillStyle = rgba(mix([140 * lum, 104 * lum, 74 * lum], hz, Math.pow(q, 0.8)));
+        ctx.beginPath();
+        ctx.ellipse(sx, gy - rr * 0.6, rr, rr * 0.85, 0, 0, TAU);
+        ctx.fill();
+      } else if (it.kind === 'carry') {
+        const ay = y0 - (110 + (o.alt || 0) * 90 - camH) * s;
+        const sz = 58 * s;
+        ctx.fillStyle = rgba(mix([46 * lum, 38 * lum, 36 * lum], hz, q * 0.7));
+        ctx.beginPath();
+        ctx.ellipse(sx, ay, sz, sz * 0.22, 0, 0, TAU);
+        ctx.fill();
+        ctx.fillRect(sx - sz * 0.9, ay - sz * 0.05, sz * 1.8, sz * 0.1);
+        ctx.fillStyle = 'rgba(255,200,140,0.35)';
+        ctx.beginPath();
+        ctx.ellipse(sx - sz * 0.9, ay, sz * 0.4, sz * 0.05, 0, 0, TAU);
+        ctx.ellipse(sx + sz * 0.9, ay, sz * 0.4, sz * 0.05, 0, 0, TAU);
+        ctx.fill();
+        if (o.win || o.evac) {
+          ctx.strokeStyle = 'rgba(255,230,170,0.5)';
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(sx, ay);
+          ctx.lineTo(sx, gy);
+          ctx.stroke();
+        }
+      } else if (it.kind === 'fremen') {
+        const hh = 20 * s;
+        ctx.fillStyle = rgba(mix([60 * lum, 48 * lum, 44 * lum], hz, q));
+        ctx.fillRect(sx - 4 * s, gy - hh, 8 * s, hh);
+        ctx.beginPath();
+        ctx.arc(sx, gy - hh - 3 * s, 3.2 * s, 0, TAU);
+        ctx.fill();
+      }
+    }
+
+    // ----- weather: storm fog and streaks -----
+    if (storm > 0.01) {
+      ctx.fillStyle = `rgba(196,148,92,${0.62 * storm})`;
+      ctx.fillRect(0, 0, W, H);
+      ctx.strokeStyle = `rgba(250,220,170,${0.35 * storm})`;
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      for (let i = 0; i < 70; i += 1) {
+        const x = ((i * 137.5 + t * 900 * (0.6 + (i % 5) * 0.2)) % (W + 160)) - 80;
+        const y = ((i * 71.3) % H);
+        ctx.moveTo(x, y);
+        ctx.lineTo(x - 50 - (i % 4) * 14, y + 4);
+      }
+      ctx.stroke();
+    } else if (nightT > 0.3) {
+      ctx.fillStyle = `rgba(4,6,20,${0.28 * nightT})`;
+      ctx.fillRect(0, 0, W, H);
+    }
+
+    // ----- worm danger vignette -----
+    let near = 9999;
+    for (const w of this.worms) {
+      if (w.state === 'hunt' || w.state === 'rise') near = Math.min(near, dist(w.x, w.y, px, py));
+    }
+    if (near < 520) {
+      const a = (1 - near / 520) * (0.34 + 0.12 * Math.sin(t * 9));
+      const vg = ctx.createRadialGradient(W / 2, H / 2, H * 0.3, W / 2, H / 2, H * 0.95);
+      vg.addColorStop(0, 'rgba(180,20,10,0)');
+      vg.addColorStop(1, `rgba(180,20,10,${a})`);
+      ctx.fillStyle = vg;
+      ctx.fillRect(0, 0, W, H);
+    }
+
+    // ----- cab: hood, pillars, compass -----
+    const jx = (g.harvesting ? Math.sin(t * 38) * 1.6 : 0) + Math.sin(t * 13) * spdK * 0.7;
+    const jy = bob * 0.6;
+    ctx.save();
+    ctx.translate(jx, jy);
+    const hood = ctx.createLinearGradient(0, H * 0.82, 0, H);
+    hood.addColorStop(0, 'rgba(58,40,28,0.98)');
+    hood.addColorStop(1, 'rgba(18,11,8,1)');
+    ctx.fillStyle = hood;
+    ctx.beginPath();
+    ctx.moveTo(-10, H + 10);
+    ctx.lineTo(-10, H * 0.93);
+    ctx.quadraticCurveTo(W * 0.5, H * 0.8, W + 10, H * 0.93);
+    ctx.lineTo(W + 10, H + 10);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(244,194,107,0.55)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(-10, H * 0.93);
+    ctx.quadraticCurveTo(W * 0.5, H * 0.8, W + 10, H * 0.93);
+    ctx.stroke();
+    // vent lines
+    ctx.strokeStyle = 'rgba(244,194,107,0.18)';
+    ctx.lineWidth = 1;
+    for (let i = -3; i <= 3; i += 1) {
+      ctx.beginPath();
+      ctx.moveTo(W / 2 + i * 26, H * 0.88 + Math.abs(i) * 3);
+      ctx.lineTo(W / 2 + i * 44, H);
+      ctx.stroke();
+    }
+    // windshield pillars
+    ctx.fillStyle = 'rgba(16,10,7,0.96)';
+    ctx.beginPath();
+    ctx.moveTo(0, 0); ctx.lineTo(W * 0.055, 0); ctx.lineTo(W * 0.018, H); ctx.lineTo(0, H);
+    ctx.closePath();
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(W, 0); ctx.lineTo(W * 0.945, 0); ctx.lineTo(W * 0.982, H); ctx.lineTo(W, H);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillRect(0, 0, W, H * 0.03);
+    ctx.restore();
+
+    // compass tape
+    ctx.font = `600 ${Math.max(9, Math.round(H * 0.022))}px "IBM Plex Mono", monospace`;
+    ctx.textAlign = 'center';
+    ctx.fillStyle = 'rgba(255,225,165,0.9)';
+    const deg = ((th * 180) / Math.PI + 90 + 360) % 360; // 0 = north (up on the map)
+    ctx.fillText(`${String(Math.round(deg) % 360).padStart(3, '0')}°`, W / 2, H * 0.075);
+    const marks = [['N', 0], ['E', 90], ['S', 180], ['W', 270]];
+    for (const [lab, d0] of marks) {
+      let dlt = d0 - deg;
+      dlt = ((dlt + 540) % 360) - 180;
+      if (Math.abs(dlt) > 50) continue;
+      const xx = W / 2 + Math.tan((dlt * Math.PI) / 180) * focal * 0.8;
+      ctx.fillStyle = lab === 'N' ? 'rgba(255,120,90,0.95)' : 'rgba(255,225,165,0.8)';
+      ctx.fillText(lab, xx, H * 0.115);
+    }
+    ctx.strokeStyle = 'rgba(255,225,165,0.7)';
+    ctx.beginPath();
+    ctx.moveTo(W / 2, H * 0.085);
+    ctx.lineTo(W / 2, H * 0.095);
+    ctx.stroke();
+    // reticle
+    ctx.strokeStyle = 'rgba(255,225,165,0.35)';
+    ctx.beginPath();
+    ctx.arc(W / 2, y0 + H * 0.18, 5, 0, TAU);
+    ctx.stroke();
+
+    this._fpvTrails(0.016);
+    this._drawFpvMap(F, g);
+  }
+
+  _drawFpvMap(F, g) {
+    const mm = F.mm;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const cssW = clamp(Math.round(window.innerWidth * 0.2), 150, 240);
+    const cssH = Math.round((cssW * this.h) / this.w);
+    if (mm.width !== Math.round(cssW * dpr) || mm.height !== Math.round(cssH * dpr)) {
+      mm.width = Math.round(cssW * dpr);
+      mm.height = Math.round(cssH * dpr);
+      mm.style.width = `${cssW}px`;
+      mm.style.height = `${cssH}px`;
+    }
+    const c = F.mctx;
+    c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    c.clearRect(0, 0, cssW, cssH);
+    const kx = cssW / this.w;
+    const ky = cssH / this.h;
+    const X = (x) => x * kx;
+    const Y = (y) => y * ky;
+    const pl = g.player;
+    const t = this.time;
+    c.fillStyle = 'rgba(14,8,5,0.82)';
+    c.fillRect(0, 0, cssW, cssH);
+    // wall
+    c.fillStyle = 'rgba(90,70,74,0.8)';
+    c.fillRect(X(this.w - this.wall.w), 0, X(this.wall.w), cssH);
+    // grid
+    c.strokeStyle = 'rgba(244,194,107,0.08)';
+    c.lineWidth = 1;
+    c.beginPath();
+    for (let i = 1; i < 6; i += 1) { c.moveTo((cssW * i) / 6, 0); c.lineTo((cssW * i) / 6, cssH); }
+    for (let i = 1; i < 4; i += 1) { c.moveTo(0, (cssH * i) / 4); c.lineTo(cssW, (cssH * i) / 4); }
+    c.stroke();
+    // rocks
+    c.fillStyle = 'rgba(150,115,90,0.55)';
+    for (const r of this.rockCircles || []) { c.beginPath(); c.arc(X(r.x), Y(r.y), Math.max(1.5, r.r * kx), 0, TAU); c.fill(); }
+    // spice
+    for (const s of this.spicePatches) {
+      if (s.amount < 0.08) continue;
+      c.fillStyle = `rgba(255,170,60,${0.4 + 0.5 * s.amount})`;
+      c.beginPath(); c.arc(X(s.x), Y(s.y), Math.max(2, s.r * kx * 0.7), 0, TAU); c.fill();
+    }
+    // thumpers
+    for (const th of this.thumpers) {
+      const pr = ((t * 1.4) % 1);
+      c.strokeStyle = `rgba(150,230,255,${0.8 * (1 - pr)})`;
+      c.beginPath(); c.arc(X(th.x), Y(th.y), 2 + pr * 9, 0, TAU); c.stroke();
+      c.fillStyle = '#9fe6ff';
+      c.fillRect(X(th.x) - 1.5, Y(th.y) - 1.5, 3, 3);
+    }
+    // fremen + carryalls
+    c.fillStyle = 'rgba(235,225,200,0.9)';
+    for (const f of this.fremen) c.fillRect(X(f.x) - 1, Y(f.y) - 1, 2.2, 2.2);
+    for (const cr of this.carryalls) {
+      c.save();
+      c.translate(X(cr.x), Y(cr.y));
+      c.rotate(cr.heading || 0);
+      c.fillStyle = cr.win ? '#8fd6a0' : 'rgba(255,255,255,0.8)';
+      c.beginPath(); c.moveTo(4, 0); c.lineTo(-3, -2.8); c.lineTo(-3, 2.8); c.closePath(); c.fill();
+      c.restore();
+    }
+    // worm sign: trails and tremors
+    for (const w of this.worms) {
+      const d = dist(w.x, w.y, pl.x, pl.y);
+      const active = w.state === 'hunt' || w.state === 'rise' || w.state === 'surface' || w.state === 'lure';
+      if (!active && d > 950) continue;
+      const tr = F.trails.get(w.index) || [];
+      if (tr.length > 1) {
+        c.lineWidth = active ? 1.8 : 1.1;
+        for (let i = 1; i < tr.length; i += 1) {
+          const age = (t - tr[i].t) / 7;
+          c.strokeStyle = active ? `rgba(255,80,60,${0.75 * (1 - age)})` : `rgba(255,170,90,${0.4 * (1 - age)})`;
+          c.beginPath(); c.moveTo(X(tr[i - 1].x), Y(tr[i - 1].y)); c.lineTo(X(tr[i].x), Y(tr[i].y)); c.stroke();
+        }
+      }
+      const pulse = (t * (active ? 1.6 : 0.8) + w.seed) % 1;
+      c.strokeStyle = active ? `rgba(255,70,50,${0.9 * (1 - pulse)})` : `rgba(255,170,90,${0.55 * (1 - pulse)})`;
+      c.lineWidth = 1.3;
+      c.beginPath(); c.arc(X(w.x), Y(w.y), 3 + pulse * (active ? 14 : 10), 0, TAU); c.stroke();
+      c.fillStyle = active ? '#ff4a36' : 'rgba(255,170,90,0.85)';
+      c.beginPath(); c.arc(X(w.x), Y(w.y), active ? 3.2 : 2.2, 0, TAU); c.fill();
+    }
+    // noise ring
+    c.setLineDash([3, 3]);
+    c.strokeStyle = g.noise > 0.55 ? 'rgba(255,100,70,0.7)' : 'rgba(255,215,150,0.5)';
+    c.lineWidth = 1;
+    c.beginPath(); c.ellipse(X(pl.x), Y(pl.y), g.noiseR * kx, g.noiseR * ky, 0, 0, TAU); c.stroke();
+    c.setLineDash([]);
+    // you + view cone
+    c.save();
+    c.translate(X(pl.x), Y(pl.y));
+    c.rotate(pl.heading);
+    c.fillStyle = 'rgba(255,225,150,0.16)';
+    c.beginPath(); c.moveTo(0, 0); c.arc(0, 0, 46, -0.75, 0.75); c.closePath(); c.fill();
+    c.fillStyle = '#ffe9a8';
+    c.beginPath(); c.moveTo(6, 0); c.lineTo(-4, -3.8); c.lineTo(-2, 0); c.lineTo(-4, 3.8); c.closePath(); c.fill();
+    c.restore();
+    // frame + label
+    c.strokeStyle = 'rgba(244,194,107,0.6)';
+    c.lineWidth = 1;
+    c.strokeRect(0.5, 0.5, cssW - 1, cssH - 1);
+    c.fillStyle = 'rgba(255,225,165,0.85)';
+    c.font = '600 8.5px "IBM Plex Mono", monospace';
+    c.textAlign = 'left';
+    c.fillText('SEISMIC MAP · WORM SIGN', 6, 11);
   }
 
   _camApply(str, org) {
@@ -3075,6 +3688,11 @@ export class DesertEngine {
   }
 
   gamePlant(x, y) {
+    if (this.cam.mode === 'fpv' && this.game && this.game.player) {
+      const pp = this.game.player;
+      x = pp.x + Math.cos(pp.heading) * 160;
+      y = pp.y + Math.sin(pp.heading) * 160;
+    }
     const g = this.game;
     if (!g || g.over) return;
     if (g.thumpers <= 0) {
@@ -3162,6 +3780,19 @@ export class DesertEngine {
     if (g.over || g.extract === 'lift' || g.stun > 0) {
       ix = 0;
       iy = 0;
+    }
+    if (this.cam.mode === 'fpv') {
+      // first person: A/D turn the crawler, W drives it, S brakes
+      let turn = (g.keys.r ? 1 : 0) - (g.keys.l ? 1 : 0);
+      let fwd = g.keys.u ? 1 : 0;
+      if (g.steer) {
+        turn = clamp((g.steer.x - this.w / 2) / (this.w * 0.26), -1, 1);
+        fwd = g.steer.y < this.h * 0.86 ? 1 : 0;
+      }
+      if (g.over || g.extract === 'lift' || g.stun > 0) { turn = 0; fwd = 0; }
+      h.heading += turn * 2.1 * dt;
+      ix = fwd ? Math.cos(h.heading) : 0;
+      iy = fwd ? Math.sin(h.heading) : 0;
     }
     const len = Math.hypot(ix, iy);
     if (len > 0) {
@@ -4242,6 +4873,7 @@ export class DesertEngine {
      ------------------------------------------------------------ */
 
   _draw() {
+    if (this._fpvOn && this.game && !this.game.over) { this._drawFpv(); return; }
     const ctx = this.ctx;
     const p = this.pal;
     const w = this.w;
