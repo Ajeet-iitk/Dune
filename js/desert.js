@@ -1379,17 +1379,14 @@ export class DesertEngine {
           if (this.duneActive && Math.random() < dt * 2.4) {
             this._emitSpiceEvent(target.x, target.y, 4, 0.8);
           }
-          if (this.audio && h.pingT <= 0) {
-            h.pingT = rand(1.8, 3.8);
-            this.audio.sfx('spice');
-          }
+          // (no ambient ping here: repeating blips from working harvesters were removed on request)
+          if (h.pingT <= 0) h.pingT = rand(1.8, 3.8);
           if (target.amount <= 0) {
             target.cooldown = rand(18, 34);
             h.target = null;
             this.spiceBursts += 1;
             this._burst(target.x, target.y, 24, [this.pal.accent, this.pal.accentSoft], 80);
             this._emitSpiceEvent(target.x, target.y, 12, 1.2);
-            if (this.audio) this.audio.sfx('spice');
             this.onToast(`SPICE BLOWN · ${h.repo.name.toUpperCase()}`, 'info');
           }
         }
