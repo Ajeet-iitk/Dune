@@ -664,6 +664,39 @@
     <span class="worm-sign__line"></span>
   </div>
 
+  <!-- Survival mini-game -->
+  <div class="game-hud" id="game-hud" aria-live="off" hidden>
+    <div class="game-hud__row">
+      <div class="game-bar" title="Harvester reserve — keep harvesting spice"><span>RESERVE</span><i><b id="g-reserve"></b></i></div>
+      <div class="game-stat"><span>SPICE</span><b id="g-spice">0</b></div>
+      <div class="game-stat"><span>TIME</span><b id="g-time">0:00</b></div>
+    </div>
+    <div class="game-hud__row game-hud__row--sub">
+      <span class="game-chip" id="g-sky">DAY</span>
+      <span class="game-chip" id="g-noise">QUIET</span>
+      <span class="game-chip" id="g-boost">BOOST READY</span>
+      <button class="game-thumper" id="game-thumper" type="button"><svg class="icon"><use href="#i-thumper" /></svg><span>Thumper</span><b id="g-thumpers">3</b></button>
+      <button class="game-quit" id="game-quit" type="button" aria-label="Abandon harvester">ABANDON</button>
+    </div>
+    <div class="game-danger" id="g-danger">WORM CLOSING IN</div>
+    <div class="game-hint">WASD / arrows steer · Shift boost · click or T drops a thumper · stand still on spice to harvest</div>
+  </div>
+  <div class="game-over" id="game-over" hidden role="dialog" aria-label="Harvest report">
+    <div class="game-over__card">
+      <p class="game-over__kicker" id="go-kicker">HARVESTER LOST</p>
+      <h3 id="go-title">The desert took it.</h3>
+      <dl>
+        <div><dt>SURVIVED</dt><dd id="go-time">0:00</dd></div>
+        <div><dt>SPICE</dt><dd id="go-spice">0</dd></div>
+        <div><dt>BEST</dt><dd id="go-best">0</dd></div>
+      </dl>
+      <div class="game-over__btns">
+        <button type="button" id="go-retry" class="game-btn game-btn--hot">Retry</button>
+        <button type="button" id="go-exit" class="game-btn">Back to the dunes</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Dune mode exit -->
   <div class="dune-score" id="dune-score" aria-live="polite" aria-label="Rescue score">
     <span class="dune-score__item dune-score__item--saved"><i></i>SAVED <b id="dune-saved">00</b></span>
@@ -681,6 +714,9 @@
     </button>
     <button class="dune-tool" id="dune-gust" type="button" title="Send a gust (G)">
       <svg class="icon"><use href="#i-wind" /></svg><span class="dune-tool__label">Gust</span>
+    </button>
+    <button class="dune-tool dune-tool--survive" id="dune-survive" type="button" title="Pilot the last harvester and survive">
+      <svg class="icon"><use href="#i-harvester" /></svg><span class="dune-tool__label">Survive</span>
     </button>
   </div>
   <button class="dune-exit" id="dune-exit" type="button" aria-label="Exit Dune mode">

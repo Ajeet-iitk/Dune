@@ -316,6 +316,69 @@ function setDuneMode(on, { announce = true } = {}) {
   }
 }
 
+/* ---------------- survival mini-game ---------------- */
+
+const gHud = $('game-hud');
+const gOver = $('game-over');
+const gEls = {
+  reserve: $('g-reserve'), spice: $('g-spice'), time: $('g-time'), sky: $('g-sky'),
+  noise: $('g-noise'), boost: $('g-boost'), th: $('g-thumpers'), danger: $('g-danger'),
+};
+let surviving = false;
+const fmtTime = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
+
+function setSurviving(on) {
+  surviving = on;
+  root.classList.toggle('is-surviving', on);
+  gHud.hidden = !on;
+  if (on) gOver.hidden = true;
+}
+
+function startSurvival() {
+  if (surviving) return;
+  gOver.hidden = true;
+  if (!duneMode) {
+    setDuneMode(true, { announce: false });
+    window.setTimeout(() => { if (duneMode && engine) engine.startGame(); }, 1300);
+  } else if (engine) engine.startGame();
+}
+
+function handleGame(g) {
+  if (!g) { setSurviving(false); return; }
+  if (g.over) return;
+  if (!surviving) setSurviving(true);
+  gEls.reserve.style.width = `${Math.max(0, Math.min(100, g.reserve))}%`;
+  gEls.reserve.classList.toggle('is-low', g.reserve < 25);
+  setStat(gEls.spice, 'g-spice', String(g.spice));
+  setStat(gEls.time, 'g-time', fmtTime(g.time));
+  setStat(gEls.th, 'g-th', String(g.thumpers));
+  const sky = g.storm === 'storm' ? 'SANDSTORM' : g.storm === 'warn' ? 'STORM INBOUND' : g.night ? 'NIGHT' : 'DAY';
+  setStat(gEls.sky, 'g-sky', sky);
+  gEls.sky.classList.toggle('is-alert', g.storm === 'warn' || g.storm === 'storm');
+  const nz = g.noise > 0.66 ? 'LOUD' : g.noise > 0.33 ? 'NOISY' : 'QUIET';
+  setStat(gEls.noise, 'g-noise', nz);
+  gEls.noise.classList.toggle('is-alert', g.noise > 0.66);
+  setStat(gEls.boost, 'g-boost', g.boostReady ? 'BOOST READY' : 'BOOST…');
+  gEls.danger.classList.toggle('is-on', g.danger > 0.35);
+  gHud.classList.toggle('is-armed', !!g.armed);
+}
+
+function handleGameEnd(result) {
+  if (!result) { setSurviving(false); return; }
+  setSurviving(false);
+  let best = 0;
+  try { best = Number(localStorage.getItem('arrakis:best')) || 0; } catch (e) { /* ignore */ }
+  const score = Math.floor(result.spice);
+  const fresh = score > best;
+  if (fresh) { best = score; try { localStorage.setItem('arrakis:best', String(best)); } catch (e) { /* ignore */ } }
+  $('go-kicker').textContent = result.reason === 'devoured' ? 'DEVOURED BY SHAI-HULUD' : 'RESERVES EXHAUSTED';
+  $('go-title').textContent = fresh && score > 0 ? 'A new record for the Guild.' : 'The desert took it.';
+  $('go-time').textContent = fmtTime(result.time);
+  $('go-spice').textContent = String(score);
+  $('go-best').textContent = String(best);
+  gOver.hidden = false;
+}
+
 function toggleDune() {
   setDuneMode(!duneMode);
 }
@@ -656,6 +719,8 @@ window.addEventListener('keydown', (event) => {
       harvest.closeDrawer();
       return;
     }
+    if (!gOver.hidden) { event.preventDefault(); gOver.hidden = true; return; }
+    if (surviving) { event.preventDefault(); if (engine) engine.endGame(); return; }
     if (duneMode) {
       event.preventDefault();
       // first ESC lowers an armed thumper, the next one leaves Dune mode
@@ -741,6 +806,12 @@ document.addEventListener('click', (event) => {
     else toggleDune();
     return;
   }
+
+  if (event.target.closest('#dune-survive')) { startSurvival(); return; }
+  if (event.target.closest('#game-thumper')) { if (engine) engine.gameArm(); return; }
+  if (event.target.closest('#game-quit')) { if (engine) engine.endGame(); return; }
+  if (event.target.closest('#go-retry')) { gOver.hidden = true; if (engine) engine.startGame(); return; }
+  if (event.target.closest('#go-exit')) { gOver.hidden = true; return; }
 
   if (event.target.closest('#dune-thumper')) { toggleArm(); return; }
   if (event.target.closest('#dune-worm')) { summon(); return; }
@@ -862,6 +933,8 @@ engine = new DesertEngine($('desert-canvas'), {
   onWormSign: showWormSign,
   onDig: handleDig,
   onWarn: handleWarn,
+  onGame: handleGame,
+  onGameEnd: handleGameEnd,
 });
 spiceField = new SpiceField($('spice-canvas'), { engine });
 
@@ -910,6 +983,7 @@ function init() {
     toggleTheme,
     isDune: () => duneMode,
     setDuneMode,
+    startSurvival,
     setArmed,
     summon,
     gust,

@@ -120,6 +120,10 @@ export class DesertEngine {
     this.fremen = [];
     this.raidTimer = 12;
     this.grooves = [];
+    this.game = null;
+    this.stormK = 0;
+    this.onGame = options.onGame || (() => {});
+    this.onGameEnd = options.onGameEnd || (() => {});
     this.pit = null;
     this._pitCand = null;
     this._pitDug = 0;
@@ -265,7 +269,7 @@ export class DesertEngine {
           t.closest(
             'a,button,input,select,textarea,label,[role="button"],.repo-card,.modal,.repo-drawer,.nav,.audio-dock,.arm-banner,.mobile-menu,.dune-exit,.dune-tools,.telemetry'
           );
-        if (!onUi) this._pitCand = { x: e.clientX, y: e.clientY, t0: performance.now() };
+        if (!onUi && !this.game) this._pitCand = { x: e.clientX, y: e.clientY, t0: performance.now() };
       }
     });
 
@@ -292,6 +296,12 @@ export class DesertEngine {
           return;
         }
 
+        if (this.game) {
+          const g = this.game;
+          if (!g.over && (e.pointerType !== 'touch' || g.armed)) this.gamePlant(e.clientX, e.clientY);
+          return;
+        }
+
         // Thumpers are only ever planted by the player: armed first, then one click.
         if (this.armed) {
           if (!this.duneActive && window.scrollY > this.h * 0.9) {
@@ -313,6 +323,33 @@ export class DesertEngine {
     window.addEventListener('pointerleave', () => {
       this.pointer.inside = false;
     });
+
+    // survival game input: keyboard steering (captured before the site's own shortcuts) and touch steering
+    const gameKey = (down) => (e) => {
+      if (!this.game || this.game.over) return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      const t = e.target;
+      if (t && t.closest && t.closest('input,textarea,select,[contenteditable="true"]')) return;
+      if (this.gameKey(e, down)) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+      }
+    };
+    window.addEventListener('keydown', gameKey(true), true);
+    window.addEventListener('keyup', gameKey(false), true);
+    const steer = (e) => {
+      const g = this.game;
+      if (!g || g.over || e.pointerType !== 'touch') return;
+      const t = e.target;
+      if (t && t.closest && t.closest('a,button,input,.dune-exit,.game-hud,.game-over')) return;
+      if (g.armed) return;
+      g.steer = { x: e.clientX, y: e.clientY };
+    };
+    window.addEventListener('pointerdown', steer, { passive: true });
+    window.addEventListener('pointermove', (e) => { if (this.game && this.game.steer) steer(e); }, { passive: true });
+    const unsteer = () => { if (this.game) this.game.steer = null; };
+    window.addEventListener('pointerup', unsteer, { passive: true });
+    window.addEventListener('pointercancel', unsteer, { passive: true });
     window.addEventListener('pointercancel', () => {
       this._pitCand = null;
       if (this.pit) this._releasePit(false);
@@ -1097,6 +1134,7 @@ export class DesertEngine {
   }
 
   setRepos(repos, roster) {
+    this._castArgs = [repos.slice(), roster];
     const full = Array.isArray(roster) && roster.length ? roster.slice() : repos.slice();
     this.roster = full;
     const old = new Map(this.harvesters.map((h) => [h.repo.name, h]));
@@ -1164,6 +1202,10 @@ export class DesertEngine {
 
   /* Fremen raids and rider-directed worm hunts, in both the main desert and Dune mode. */
   _updateRaids(dt) {
+    if (this.game) {
+      this._updateGame(dt);
+      return;
+    }
     this.huntTimer -= dt;
     if (this.huntTimer <= 0) {
       this.huntTimer = this.duneActive ? rand(8, 13) : rand(26, 40);
@@ -1346,6 +1388,17 @@ export class DesertEngine {
           c.x += dx * k;
           c.y += dy * k;
           c.alt = Math.max(0.2, 0.4 - c.t * 0.25);
+          if (c.t >= 0.8 && c.evac) {
+            // evacuation: the crawler is simply lifted away over the Harkonnen wall
+            h.carried = c;
+            h.fade = 1;
+            if (h.hunted) h.hunted.prey = null;
+            h.hunted = null;
+            this._ring(h.x, h.y, 120, this.pal.accentSoft, 1.1, 1.4);
+            c.state = 'out';
+            c.t = 0;
+            continue;
+          }
           if (c.t >= 0.8) {
             h.carried = c;
             h.fade = 1;
@@ -1444,6 +1497,7 @@ export class DesertEngine {
         c.x += Math.cos(c.heading) * sp * dt;
         c.y += Math.sin(c.heading) * sp * dt;
         if (c.x > this.w + 420 || c.y < -420 || c.y > this.h + 420 || c.x < -420) {
+          if (c.evac && c.h) this._removeHarvester(c.h);
           this.carryalls.splice(i, 1);
         }
       }
@@ -1582,6 +1636,7 @@ export class DesertEngine {
   }
 
   _rotateCast() {
+    if (this.game) return;
     if (!this.roster.length) return;
     const target = this._castSize();
     const now = performance.now();
@@ -1673,6 +1728,7 @@ export class DesertEngine {
       this.rotateTimer = Math.min(this.rotateTimer, 2.2);
       if (this.breachTimer > 2.5) this.breachTimer = 2.5;
     } else {
+      if (this.game) this.endGame();
       this.sceneVisible = window.scrollY < this.h * 0.82;
     }
   }
@@ -2327,7 +2383,7 @@ export class DesertEngine {
         if (m.life > m.dur) this.meteors.splice(i, 1);
       }
     }
-    this.wind = (10 + Math.sin(this.time * 0.17) * 5 + Math.sin(this.time * 0.041 + 1.2) * 4) * this.opts.windScale;
+    this.wind = (10 + Math.sin(this.time * 0.17) * 5 + Math.sin(this.time * 0.041 + 1.2) * 4) * this.opts.windScale * (1 + this.stormK * 2.5);
   }
 
   _updateGrains(dt) {
@@ -2491,6 +2547,7 @@ export class DesertEngine {
   }
 
   _duneClash() {
+    if (this.game) return;
     if (!this.harvesters.length || !this.worms.length) return;
     const active = this.harvesters.filter((h) => !h.leaving && !h.arriving && !h.carried && !h.hunted);
     if (!active.length) return;
@@ -2545,6 +2602,7 @@ export class DesertEngine {
   }
 
   _startHunt() {
+    if (this.game) return;
     if (this.worms.filter((w) => w.state === 'hunt' || (w.state === 'rise' && w.targetHarvester)).length >= 2) return;
     const free = this.harvesters.filter(
       (h) => !h.leaving && !h.arriving && !h.carried && !h.hunted && !h.charge && h.fade > 0.9
@@ -2638,6 +2696,10 @@ export class DesertEngine {
   }
 
   _devourHarvester(h, w) {
+    if (h.player) {
+      this._gameOver('devoured', w);
+      return;
+    }
     const idx = this.harvesters.indexOf(h);
     if (idx >= 0) this.harvesters.splice(idx, 1);
     this.repos = this.repos.filter((r) => r.name !== h.repo.name);
@@ -2665,6 +2727,556 @@ export class DesertEngine {
     this.onToast(`HARVESTER LOST · ${h.repo.name.toUpperCase()}`, 'danger');
     this.onWormSign('HARVESTER LOST');
     this._emitStats(true);
+  }
+
+  /* ------------------------------------------------------------
+     survival mini-game: one harvester, noise-hunting worms, spice to stay alive,
+     a day/night cycle and sandstorms that cut visibility
+     ------------------------------------------------------------ */
+
+  _removeHarvester(h) {
+    const idx = this.harvesters.indexOf(h);
+    if (idx >= 0) this.harvesters.splice(idx, 1);
+    this.repos = this.repos.filter((r) => r.name !== h.repo.name);
+    if (this.hoverRepo === h.repo) {
+      this.hoverRepo = null;
+      this.onHover(null);
+    }
+  }
+
+  startGame() {
+    if (this.game && !this.game.over) return false;
+    if (this.game) this.endGame(false);
+    if (!this.duneActive) return false;
+    this.setArmed(false);
+    this.fremen.length = 0;
+    // choose the crawler nearest the middle of the desert, or make one if none are left
+    let free = this.harvesters.filter((h) => !h.leaving && !h.arriving && !h.carried && !h.hunted && !h.charge && !(h.stunT > 0));
+    free.sort((a, b) => dist(a.x, a.y, this.w * 0.42, this.h * 0.55) - dist(b.x, b.y, this.w * 0.42, this.h * 0.55));
+    let player = free[0];
+    if (!player) {
+      const repo = (this.roster && this.roster[0]) || { name: 'player', language: 'JavaScript', stars: 0, size: 100 };
+      player = this._makeHarvester(repo, 0, null);
+      player.x = this.w * 0.42;
+      player.y = this.h * 0.55;
+      this.harvesters.push(player);
+      if (!this.repos.some((r) => r.name === repo.name)) this.repos.push(repo);
+    }
+    player.player = true;
+    player.speed = 0;
+    player.hunted = null;
+    player.size = 0.86;
+    this.worms.forEach((w) => {
+      if (w.prey) w.prey.hunted = null;
+      if (w.state === 'hunt' || w.state === 'lure') {
+        w.prey = null;
+        w.state = 'roam';
+        w.cooldown = 3;
+      }
+    });
+    // every other harvester is airlifted away over the Harkonnen wall
+    let i = 0;
+    for (const h of this.harvesters.slice()) {
+      if (h === player) continue;
+      if (h.carried || h.arriving || h.charge || h.stunT > 0) {
+        h.leaving = true;
+        continue;
+      }
+      const sy = clamp(this.wall.padY + rand(-130, 130), 40, this.h - 40);
+      const sx = this.w + 340;
+      this.carryalls.push({
+        x: sx,
+        y: sy,
+        heading: Math.atan2(h.y - sy, h.x - sx),
+        tx: h.x,
+        ty: h.y,
+        alt: 1,
+        state: 'wait',
+        wait: 0.4 + i * 0.55,
+        t: 0,
+        speed: 330,
+        rotor: rand(0, TAU),
+        dustT: 0,
+        seed: rand(0, 100),
+        lowerDur: 2.2,
+        rescue: true,
+        evac: true,
+        h,
+      });
+      i += 1;
+    }
+    this.game = {
+      player,
+      over: false,
+      time: 0,
+      grace: 7,
+      reserve: 100,
+      spice: 0,
+      thumpers: 3,
+      thumperBank: 0,
+      armed: false,
+      boostT: 0,
+      boostCd: 0,
+      noise: 0.15,
+      noiseR: 150,
+      harvesting: false,
+      keys: {},
+      steer: null,
+      activeWorms: 1,
+      wormSpeed: 1,
+      stormIn: 38,
+      storm: 'clear',
+      stormT: 0,
+      origNight: this.nightTarget,
+      isNight: false,
+      hudT: 0,
+      ensureT: 0,
+      streaks: Array.from({ length: 70 }, () => ({ y: Math.random(), x: Math.random(), s: 0.6 + Math.random(), l: 40 + Math.random() * 90 })),
+      result: null,
+    };
+    this.stormK = 0;
+    this._gameEnsureSpice(true);
+    this.thumpers.length = 0;
+    this.onWormSign('EVACUATION · YOU ARE ALONE');
+    this.onToast('THE CARRYALLS TAKE THE OTHER CRAWLERS · YOU ARE ALONE ON THE SAND', 'warn');
+    this.onGame(this._gameState());
+    return true;
+  }
+
+  endGame(restore = true) {
+    const g = this.game;
+    if (!g) return;
+    this.game = null;
+    this.stormK = 0;
+    if (g.player) {
+      g.player.player = false;
+      g.player.hunted = null;
+    }
+    this.worms.forEach((w) => {
+      if (w.state === 'hunt') {
+        w.prey = null;
+        w.state = 'roam';
+        w.cooldown = 3;
+      }
+    });
+    this.setTheme(g.origNight ? 'night' : 'day');
+    this.onGameEnd(null);
+    if (!restore) return;
+    // the Carryalls bring the rest of the cast back in
+    const args = this._castArgs;
+    if (args && this.duneActive) {
+      const list = args[0].slice(0, this._castSize());
+      const have = new Set(this.harvesters.map((h) => h.repo.name));
+      let n = 0;
+      list.forEach((repo) => {
+        if (have.has(repo.name)) return;
+        window.setTimeout(() => {
+          if (!this.game && this.harvesters.length < this._castSize()) this._spawnArrival(repo);
+        }, 600 + n * 700);
+        n += 1;
+      });
+    }
+  }
+
+  gameKey(e, down) {
+    const g = this.game;
+    if (!g || g.over) return false;
+    const k = e.key.toLowerCase();
+    const map = { w: 'u', arrowup: 'u', s: 'd', arrowdown: 'd', a: 'l', arrowleft: 'l', d: 'r', arrowright: 'r', shift: 'b' };
+    if (map[k]) {
+      g.keys[map[k]] = down;
+      return true;
+    }
+    if (down && (k === 't' || k === ' ')) {
+      if (k === ' ') return true;
+      this.gamePlant(this.pointer.x, this.pointer.y);
+      return true;
+    }
+    return false;
+  }
+
+  gameArm() {
+    const g = this.game;
+    if (!g || g.over) return;
+    g.armed = !g.armed;
+    this.onToast(g.armed ? 'TAP THE SAND TO DROP A THUMPER' : 'THUMPER DISARMED', 'info');
+  }
+
+  gamePlant(x, y) {
+    const g = this.game;
+    if (!g || g.over) return;
+    if (g.thumpers <= 0) {
+      this.onToast('NO THUMPERS LEFT · COLLECT SPICE TO BUILD MORE', 'warn');
+      return;
+    }
+    const p = g.player;
+    const d = dist(p.x, p.y, x, y);
+    if (d > 520) {
+      const k = 520 / d;
+      x = p.x + (x - p.x) * k;
+      y = p.y + (y - p.y) * k;
+    }
+    g.thumpers -= 1;
+    g.armed = false;
+    this.placeThumper(x, y);
+    this.onWormSign('THUMPER DROPPED · WORMS DRAWN AWAY');
+  }
+
+  _gameState() {
+    const g = this.game;
+    if (!g) return null;
+    let danger = 0;
+    for (const w of this.worms) {
+      if (w.state === 'hunt' || w.state === 'rise') {
+        danger = Math.max(danger, 1 - Math.min(1, dist(w.x, w.y, g.player.x, g.player.y) / 520));
+      }
+    }
+    return {
+      over: g.over,
+      reserve: Math.max(0, g.reserve),
+      spice: Math.floor(g.spice),
+      time: g.time,
+      thumpers: g.thumpers,
+      armed: g.armed,
+      storm: g.storm,
+      stormLeft: g.storm === 'storm' ? Math.max(0, 24 - g.stormT) : Math.max(0, g.stormIn),
+      night: g.isNight,
+      noise: g.noise,
+      danger,
+      boostReady: g.boostCd <= 0,
+      grace: Math.max(0, g.grace),
+    };
+  }
+
+  _gameEnsureSpice(force) {
+    const live = this.spicePatches.filter((s) => s.amount > 0.15);
+    const need = 7 - live.length;
+    if (need <= 0 && !force) return;
+    const pl = this.game && this.game.player;
+    for (let n = 0; n < Math.max(need, 0); n += 1) {
+      for (let tries = 0; tries < 30; tries += 1) {
+        const x = rand(this.w * 0.08, this.w - this.wall.w - 90);
+        const y = rand(this.h * 0.2, this.h * 0.92);
+        if (pl && dist(x, y, pl.x, pl.y) < 220) continue;
+        if (this.rockCircles && this.rockCircles.some((c) => dist(c.x, c.y, x, y) < c.r + 60)) continue;
+        if (this.spicePatches.some((s) => dist(s.x, s.y, x, y) < 130)) continue;
+        this.spicePatches.push(this._makeSpice(x, y, 1));
+        this._ring(x, y, 90, this.pal.accentSoft, 1.0, 1.1);
+        break;
+      }
+    }
+    while (this.spicePatches.length > 14) this.spicePatches.shift();
+  }
+
+  _updatePlayer(dt, h) {
+    const g = this.game;
+    h.phase += dt;
+    let ix = (g.keys.r ? 1 : 0) - (g.keys.l ? 1 : 0);
+    let iy = (g.keys.d ? 1 : 0) - (g.keys.u ? 1 : 0);
+    if (g.steer && !ix && !iy) {
+      const dx = g.steer.x - h.x;
+      const dy = g.steer.y - h.y;
+      const d = Math.hypot(dx, dy);
+      if (d > 26) {
+        ix = dx / d;
+        iy = dy / d;
+      }
+    }
+    if (g.over) {
+      ix = 0;
+      iy = 0;
+    }
+    const len = Math.hypot(ix, iy);
+    if (len > 0) {
+      ix /= len;
+      iy /= len;
+      const want = Math.atan2(iy, ix);
+      h.heading += clamp(angleDiff(h.heading, want), -3.4 * dt, 3.4 * dt);
+    }
+    // boost: a short, loud burst of speed
+    g.boostCd = Math.max(0, g.boostCd - dt);
+    if (g.keys.b && g.boostCd <= 0 && g.boostT <= 0 && len > 0 && !g.over) {
+      g.boostT = 1.3;
+      g.boostCd = 6;
+    }
+    g.boostT = Math.max(0, g.boostT - dt);
+    const top = g.boostT > 0 ? 205 : 118;
+    const tgt = len > 0 ? top : 0;
+    h.speed = lerp(h.speed, tgt, 1 - Math.pow(0.012, dt));
+    h.x += Math.cos(h.heading) * h.speed * dt;
+    h.y += Math.sin(h.heading) * h.speed * dt;
+    // keep inside the desert, off the wall, and out of the rocks
+    h.x = clamp(h.x, 40, this.w - this.wall.w - 52);
+    h.y = clamp(h.y, 92, this.h - 34);
+    for (const c of this.rockCircles || []) {
+      const dd = dist(h.x, h.y, c.x, c.y);
+      if (dd < c.r + 10) {
+        h.x = c.x + ((h.x - c.x) / (dd || 1)) * (c.r + 10);
+        h.y = c.y + ((h.y - c.y) / (dd || 1)) * (c.r + 10);
+        h.speed *= 0.7;
+      }
+    }
+
+    // spice: park on a bloom and work it, which is loud but keeps you alive
+    g.harvesting = false;
+    if (!g.over && h.speed < 26) {
+      for (const s of this.spicePatches) {
+        if (s.amount > 0.05 && dist(h.x, h.y, s.x, s.y) < s.r * 0.55 + 12) {
+          g.harvesting = true;
+          s.amount -= dt * 0.13;
+          const gain = dt * 9;
+          g.spice += gain;
+          g.reserve = Math.min(100, g.reserve + dt * 14);
+          g.thumperBank += gain;
+          if (g.thumperBank >= 30) {
+            g.thumperBank -= 30;
+            if (g.thumpers < 4) {
+              g.thumpers += 1;
+              this.onToast('A NEW THUMPER IS READY', 'success');
+            }
+          }
+          h.drum += dt * 8;
+          if (Math.random() < dt * 14) this._emitSpice(s.x + rand(-10, 10), s.y + rand(-10, 10), 1);
+          h.smokeT = (h.smokeT || 0) - dt;
+          if (h.smokeT <= 0 && !REDUCED && this.particles.length < 600) {
+            h.smokeT = rand(0.08, 0.14);
+            this.particles.push({
+              x: h.x + Math.cos(h.heading) * 18 + rand(-5, 5),
+              y: h.y + Math.sin(h.heading) * 18 - 12 + rand(-5, 5),
+              vx: rand(-8, 8) + this.wind * 0.12,
+              vy: rand(-30, -13),
+              life: rand(1.8, 3),
+              maxLife: 3,
+              size: rand(4, 8),
+              color: Math.random() < 0.5 ? this.pal.accent : this.pal.accentSoft,
+              drag: 0.975,
+              glow: false,
+              smoke: true,
+            });
+          }
+          if (s.amount <= 0) {
+            s.cooldown = rand(30, 50);
+            this._burst(s.x, s.y, 20, [this.pal.accent, this.pal.accentSoft], 80);
+          }
+          break;
+        }
+      }
+    }
+
+    // tracks and dust
+    if (h.speed > 7 && !REDUCED && this.particles.length < 900) {
+      h.dustT = (h.dustT || 0) - dt;
+      if (h.dustT <= 0) {
+        h.dustT = rand(0.06, 0.12);
+        const back = h.heading + Math.PI;
+        this.particles.push({
+          x: h.x + Math.cos(back) * 20 + rand(-6, 6),
+          y: h.y + Math.sin(back) * 20 + rand(-6, 6),
+          vx: Math.cos(back) * rand(8, 20),
+          vy: Math.sin(back) * rand(8, 20) - 3,
+          life: rand(0.9, 1.6),
+          maxLife: 1.6,
+          size: rand(4, 8),
+          color: this.pal.duneLight,
+          drag: 0.93,
+          glow: false,
+          puff: true,
+        });
+      }
+    }
+    if (Math.random() < dt * 5) {
+      h.history.push({ x: h.x, y: h.y, angle: h.heading, life: 1 });
+      if (h.history.length > 26) h.history.shift();
+    }
+    for (const p of h.history) p.life -= dt * 0.055;
+  }
+
+  _updateGame(dt) {
+    const g = this.game;
+    this.thumpers.forEach(() => {});
+    if (g.over) {
+      g.hudT -= dt;
+      if (g.hudT <= 0) {
+        g.hudT = 0.2;
+        this.onGame(this._gameState());
+      }
+      return;
+    }
+    g.time += dt;
+    g.grace = Math.max(0, g.grace - dt);
+
+    // difficulty: more worms, faster worms as the minutes pass
+    g.activeWorms = g.grace > 0 ? 0 : Math.min(this.worms.length, 1 + Math.floor(g.time / 50));
+    g.wormSpeed = (1 + Math.min(0.35, g.time / 400)) * (g.isNight ? 1.1 : 1);
+
+    // what the worms can hear
+    const p = g.player;
+    const spd = p.speed / 118;
+    const want = clamp(0.1 + spd * 0.5 + (g.harvesting ? 0.5 : 0) + (g.boostT > 0 ? 0.45 : 0), 0, 1);
+    g.noise = lerp(g.noise, want, 1 - Math.pow(0.05, dt));
+    g.noiseR = (120 + g.noise * 440) * (1 - this.stormK * 0.3);
+
+    // fuel: the crawler burns reserve, spice refills it
+    if (g.grace <= 0) g.reserve -= dt * (1.3 + spd * 1.5 + (g.boostT > 0 ? 3 : 0));
+    if (g.reserve <= 0) {
+      this._gameOver('reserve', p);
+      return;
+    }
+
+    // day and night, 150 s per cycle
+    const phase = (g.time % 150) / 150;
+    const night = phase > 0.5 && phase < 0.92;
+    if (night !== g.isNight) {
+      g.isNight = night;
+      this.setTheme(night ? 'night' : 'day');
+      this.onWormSign(night ? 'NIGHT FALLS · THE WORMS ARE BOLDER' : 'DAWN OVER ARRAKIS');
+    }
+
+    // sandstorms
+    if (g.storm === 'clear') {
+      g.stormIn -= dt;
+      if (g.stormIn <= 7) {
+        g.storm = 'warn';
+        this.onWormSign('SANDSTORM APPROACHING');
+        this.onToast('SANDSTORM INCOMING · VISIBILITY WILL DROP · THE WORMS WILL NOT', 'danger');
+        if (this.audio) this.audio.sfx('rumble');
+      }
+    } else if (g.storm === 'warn') {
+      g.stormIn -= dt;
+      this.stormK = lerp(this.stormK, 0.15, dt);
+      if (g.stormIn <= 0) {
+        g.storm = 'storm';
+        g.stormT = 0;
+      }
+    } else {
+      g.stormT += dt;
+      const ramp = Math.min(1, g.stormT / 3);
+      const fade = g.stormT > 21 ? Math.max(0, 1 - (g.stormT - 21) / 3) : 1;
+      this.stormK = ramp * fade;
+      if (g.stormT >= 24) {
+        g.storm = 'clear';
+        g.stormIn = rand(55, 80);
+        this.stormK = 0;
+        this.onWormSign('THE STORM PASSES');
+      }
+    }
+
+    g.ensureT -= dt;
+    if (g.ensureT <= 0) {
+      g.ensureT = 2;
+      this._gameEnsureSpice(false);
+    }
+    g.hudT -= dt;
+    if (g.hudT <= 0) {
+      g.hudT = 0.2;
+      this.onGame(this._gameState());
+    }
+  }
+
+  _gameOver(reason, at) {
+    const g = this.game;
+    if (!g || g.over) return;
+    g.over = true;
+    g.keys = {};
+    g.steer = null;
+    const p = g.player;
+    if (reason === 'devoured') {
+      this._removeHarvester(p);
+      p.hunted = null;
+      this.shake = 16;
+      this.flash = 0.8;
+      this._burst(at.x, at.y, 80, [this.pal.duneLight, this.pal.duneMid, this.pal.accent, this.pal.accentSoft], 240);
+      this._ring(at.x, at.y, 280, this.pal.accent, 1.8, 2.2);
+      if (this.audio) this.audio.sfx('breach');
+      this.worms.forEach((w) => {
+        if (w.targetHarvester === p) w.targetHarvester = null;
+      });
+      this.onWormSign('YOUR HARVESTER IS LOST');
+    } else {
+      p.speed = 0;
+      this.onWormSign('OUT OF SPICE · THE CRAWLER STALLS');
+    }
+    this.stormK = 0;
+    g.result = { reason, time: g.time, spice: Math.floor(g.spice) };
+    this.onGame(this._gameState());
+    this.onGameEnd(g.result);
+  }
+
+  _drawGameFx(ctx) {
+    const g = this.game;
+    if (!g) return;
+    const p = g.player;
+    const w = this.w;
+    const h = this.h;
+    const t = this.time;
+    const night = this.nightT;
+    const storm = this.stormK;
+    // visibility: sand-coloured fog in a storm, blue-black dark at night, both leave a lit pool around you
+    if (storm > 0.01 || night > 0.3) {
+      const alpha = Math.max(storm * 0.88, night * 0.5);
+      const inner = 70 + (1 - storm) * 70 + (1 - Math.max(storm, 0)) * night * 30;
+      const outer = inner + 170 + (1 - storm) * 260;
+      const col = storm > night * 0.8 ? [196, 148, 92] : [6, 9, 26];
+      const gr = ctx.createRadialGradient(p.x, p.y, inner, p.x, p.y, outer);
+      gr.addColorStop(0, rgba(col, 0));
+      gr.addColorStop(1, rgba(col, alpha));
+      ctx.fillStyle = gr;
+      ctx.fillRect(0, 0, w, h);
+    }
+    if (storm > 0.05 && !REDUCED) {
+      ctx.strokeStyle = `rgba(236,200,150,${0.32 * storm})`;
+      ctx.lineWidth = 1.1;
+      ctx.beginPath();
+      for (const s of g.streaks) {
+        const x = ((s.x * w + t * 520 * s.s) % (w + 200)) - 100;
+        const y = s.y * h + Math.sin(t * 2 + s.x * 9) * 10;
+        ctx.moveTo(x, y);
+        ctx.lineTo(x - s.l, y + s.l * 0.12);
+      }
+      ctx.stroke();
+    }
+
+    if (g.over && g.result && g.result.reason === 'devoured') return;
+    // sonar: the ring is how far your noise carries
+    ctx.save();
+    const pulse = 0.55 + 0.45 * Math.sin(t * 3);
+    ctx.setLineDash([6, 8]);
+    ctx.lineDashOffset = -t * 18;
+    ctx.strokeStyle = g.noise > 0.55 ? `rgba(255,90,60,${0.5 + pulse * 0.3})` : `rgba(255,200,130,${0.3 + pulse * 0.15})`;
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, g.noiseR, 0, TAU);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    // marker + label
+    ctx.strokeStyle = 'rgba(255,240,200,0.9)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, 26, 0, TAU);
+    ctx.stroke();
+    ctx.font = '600 9px "IBM Plex Mono", monospace';
+    ctx.textAlign = 'center';
+    ctx.fillStyle = 'rgba(255,240,200,0.95)';
+    ctx.fillText('YOU', p.x, p.y - 34);
+    // worm direction pointers while one is hunting you
+    for (const wm of this.worms) {
+      if (wm.state !== 'hunt' && wm.state !== 'rise') continue;
+      const a = Math.atan2(wm.y - p.y, wm.x - p.x);
+      const d = dist(wm.x, wm.y, p.x, p.y);
+      const k = clamp(1 - d / 700, 0.25, 1);
+      ctx.save();
+      ctx.translate(p.x + Math.cos(a) * 58, p.y + Math.sin(a) * 58);
+      ctx.rotate(a);
+      ctx.fillStyle = `rgba(255,70,50,${0.4 + k * 0.6})`;
+      ctx.beginPath();
+      ctx.moveTo(9, 0);
+      ctx.lineTo(-6, -6);
+      ctx.lineTo(-6, 6);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+    ctx.restore();
   }
 
   _updateDune(dt) {
@@ -2741,6 +3353,10 @@ export class DesertEngine {
         continue;
       }
       if (!h.carried && h.fade < 1 && !h.arriving && !h.leaving) h.fade = Math.min(1, h.fade + dt * 2);
+      if (h.player) {
+        this._updatePlayer(dt, h);
+        continue;
+      }
       if (h.stunT > 0) {
         // disabled by a Fremen charge: dead in the sand, belching smoke until repaired
         h.stunT -= dt;
@@ -2972,6 +3588,24 @@ export class DesertEngine {
           }
         }
 
+        // survival game: worms home in on the noise the player's harvester makes
+        const gm = this.game;
+        if (gm && !gm.over && gm.activeWorms > this.worms.indexOf(w) && !this.thumpers.length) {
+          const pl = gm.player;
+          const pd = dist(w.x, w.y, pl.x, pl.y);
+          if (pd < gm.noiseR && w.cooldown <= 0) {
+            w.state = 'hunt';
+            w.stateT = 0;
+            w.prey = pl;
+            pl.hunted = w;
+            this.onWormSign('SHAI-HULUD HEARS YOU');
+            if (this.audio) this.audio.sfx('rumble');
+          } else if (pd < gm.noiseR * 2.4 + 160) {
+            desired = Math.atan2(pl.y - w.y, pl.x - w.x);
+            targetSpeed *= 1.3;
+          }
+        }
+
         // every so often a roaming worm decides to surface on its own
         if (w.cooldown <= 0 && Math.random() < dt * (this.duneActive ? 0.13 : 0.045)) {
           w.state = 'surface';
@@ -3028,9 +3662,18 @@ export class DesertEngine {
           w.state = 'roam';
           w.cooldown = 2;
         } else {
+          if (prey.player && this.game && dist(w.x, w.y, prey.x, prey.y) > this.game.noiseR * 1.8 + 170) {
+            // the player has gone quiet and slipped away
+            prey.hunted = null;
+            w.prey = null;
+            w.state = 'roam';
+            w.cooldown = 5;
+            this.onWormSign('THE WORM LOSES YOUR TRAIL');
+            continue;
+          }
           prey.panic = Math.max(prey.panic, 1.5);
           desired = Math.atan2(prey.y - w.y, prey.x - w.x);
-          targetSpeed = 168;
+          targetSpeed = 168 * (this.game ? this.game.wormSpeed : 1);
           if (dist(w.x, w.y, prey.x, prey.y) < 38) {
             w.state = 'rise';
             w.stateT = 0;
@@ -3382,6 +4025,7 @@ export class DesertEngine {
     // subtle edge light (screen-space, unaffected by shake)
     ctx.fillStyle = this._vignetteGrad;
     ctx.fillRect(0, 0, w, h);
+    if (this.game) this._drawGameFx(ctx);
   }
 
   _drawSky(ctx) {

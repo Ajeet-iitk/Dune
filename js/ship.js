@@ -123,6 +123,7 @@ const MARKUP = `
           ${hard('gust', 'Gust', 'i-wind')}
           ${hard('raid', 'Send a raid', 'i-locate')}
           ${hard('hunt', 'Start a hunt', 'i-harvester')}
+          ${hard('survive', 'Survive', 'i-harvester')}
         </div>
       </div>
 
@@ -347,6 +348,7 @@ export function initShip(ctx) {
     else if (act === 'gust') gust();
     else if (act === 'raid') engine.raid();
     else if (act === 'hunt') engine.callHunt();
+    else if (act === 'survive') ctx.startSurvival();
   });
 
   modal.addEventListener('input', (e) => {

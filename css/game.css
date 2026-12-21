@@ -1,0 +1,32 @@
+/* Survival mini-game */
+.game-hud{position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:60;width:min(640px,calc(100vw - 20px));display:flex;flex-direction:column;gap:6px;pointer-events:none;font-family:var(--font-mono,monospace);color:#f3dfb6}
+.game-hud[hidden],.game-over[hidden]{display:none}
+.game-hud__row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:center}
+.game-bar,.game-stat{background:rgba(20,10,6,.78);border:1px solid rgba(226,150,70,.45);padding:5px 10px;font-size:11px;letter-spacing:.14em;display:flex;align-items:center;gap:8px}
+.game-bar{flex:1 1 220px}
+.game-bar i{flex:1;height:8px;background:rgba(255,255,255,.1);display:block;overflow:hidden}
+.game-bar b{display:block;height:100%;background:linear-gradient(90deg,#d9822b,#f4c26b);transition:width .2s}
+.game-bar b.is-low{background:#e0452b;animation:gpulse .6s infinite alternate}
+.game-stat b{font-size:15px;color:#ffd98a}
+.game-chip{background:rgba(20,10,6,.72);border:1px solid rgba(226,150,70,.3);padding:3px 8px;font-size:10px;letter-spacing:.14em}
+.game-chip.is-alert{border-color:#e0452b;color:#ff9a7a}
+.game-thumper,.game-quit{pointer-events:auto;cursor:pointer;background:rgba(40,20,8,.88);color:#ffd98a;border:1px solid rgba(226,150,70,.6);padding:5px 10px;font:inherit;font-size:11px;letter-spacing:.12em;display:inline-flex;gap:6px;align-items:center}
+.game-thumper .icon{width:14px;height:14px}
+.game-hud.is-armed .game-thumper{background:#d9822b;color:#1a0d05}
+.game-quit{opacity:.75}
+.game-danger{align-self:center;background:rgba(150,20,10,.85);padding:4px 14px;font-size:12px;letter-spacing:.2em;opacity:0;transition:opacity .2s}
+.game-danger.is-on{opacity:1;animation:gpulse .4s infinite alternate}
+.game-hint{align-self:center;font-size:10px;letter-spacing:.08em;opacity:.7;text-align:center;text-shadow:0 1px 3px #000}
+@keyframes gpulse{to{filter:brightness(1.5)}}
+.game-over{position:fixed;inset:0;z-index:70;display:grid;place-items:center;background:rgba(8,4,2,.6)}
+.game-over__card{background:#1a0d06;border:1px solid #d9822b;padding:26px 30px;width:min(420px,calc(100vw - 28px));text-align:center;color:#f3dfb6}
+.game-over__kicker{font-size:11px;letter-spacing:.24em;color:#e0705a;margin:0 0 6px}
+.game-over h3{margin:0 0 16px;font-size:22px}
+.game-over dl{display:flex;justify-content:space-around;margin:0 0 20px}
+.game-over dt{font-size:10px;letter-spacing:.18em;opacity:.7}
+.game-over dd{margin:2px 0 0;font-size:22px;color:#ffd98a}
+.game-over__btns{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+.game-btn{cursor:pointer;background:transparent;color:#f3dfb6;border:1px solid rgba(226,150,70,.6);padding:9px 16px;font:inherit;letter-spacing:.1em}
+.game-btn--hot{background:#d9822b;color:#1a0d05;border-color:#d9822b}
+html.is-surviving .dune-tools,html.is-surviving .dune-score{display:none!important}
+@media (max-width:640px){.game-hint{display:none}.game-hud{top:8px}.game-bar{flex-basis:100%}}
