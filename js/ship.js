@@ -70,8 +70,30 @@ const wormSlider = (id, label, note, min, max, val) => `
     <input class="wsl" type="range" min="${min}" max="${max}" value="${val}" aria-label="${label}" data-sl="${id}" />
   </div>`;
 
-const hard = (act, label, icon, tone = '') => `
-  <button class="wbtn ${tone}" type="button" data-hp="${act}"><svg class="icon"><use href="#${icon}"/></svg><span>${label}</span><i class="wbtn__teeth"></i></button>`;
+const hard = (act, label, icon) => `
+  <button class="wbtn" type="button" data-hp="${act}"><svg class="icon"><use href="#${icon}"/></svg><span>${label}</span><i class="wbtn__teeth"></i></button>`;
+
+/* colour presets: accent = [main, soft, deep], tone = sand tint */
+const ACCENTS = {
+  spice: { name: 'Spice', hex: '#ff7a2f', a: [255, 133, 63], s: [255, 186, 120], css: ['#ff7a2f', '#ffb46e', '#c9521b'] },
+  fremen: { name: 'Fremen', hex: '#3a96ff', a: [58, 150, 255], s: [150, 205, 255], css: ['#3a96ff', '#96cdff', '#1d62b8'] },
+  harkonnen: { name: 'Harkonnen', hex: '#e0301e', a: [224, 48, 30], s: [255, 120, 100], css: ['#e0301e', '#ff7864', '#9a1a10'] },
+  atreides: { name: 'Atreides', hex: '#3fc47a', a: [63, 196, 122], s: [150, 235, 185], css: ['#3fc47a', '#96ebb9', '#1f8a52'] },
+  sardaukar: { name: 'Sardaukar', hex: '#a878ff', a: [168, 120, 255], s: [212, 190, 255], css: ['#a878ff', '#d4beff', '#6a3fc4'] },
+};
+const TONES = {
+  gold: { name: 'Gold', hex: '#d9b47c', tone: null },
+  ember: { name: 'Ember', hex: '#c0704a', tone: { c: [196, 98, 62], k: 0.34 } },
+  ash: { name: 'Ash', hex: '#a7a7b3', tone: { c: [160, 162, 178], k: 0.5 } },
+  dusk: { name: 'Dusk', hex: '#8c6fb8', tone: { c: [128, 98, 176], k: 0.4 } },
+  jade: { name: 'Jade', hex: '#78a58a', tone: { c: [92, 150, 118], k: 0.38 } },
+};
+const swatches = (group, map) =>
+  Object.entries(map).map(([k, v]) => `<button type="button" class="sw-dot" role="radio" aria-checked="false" aria-label="${v.name}" title="${v.name}" data-${group}="${k}" style="--c:${v.hex}"></button>`).join('');
+
+const TABS = [
+  ['look', 'Look'], ['motion', 'Motion'], ['sound', 'Sound'], ['world', 'World'], ['ctrl', 'Controls'],
+];
 
 const MARKUP = `
 <div class="modal__scrim" data-close-modal></div>
@@ -79,75 +101,102 @@ const MARKUP = `
   <div class="ship__hull">${HULL}</div>
   <div class="ship__deck">
     <button class="btn-icon modal__close ship__close" type="button" data-close-modal aria-label="Close the command deck"><svg class="icon"><use href="#i-close"/></svg></button>
-    <p class="ship__eyebrow">HOUSE HARKONNEN · GIEDI PRIME FRIGATE</p>
-    <h2 class="ship__title" id="ship-title">COMMAND DECK</h2>
-    <p class="ship__lede">Every control of Arrakis, on one bridge. The worms are the switches. Be careful what you wake.</p>
+    <div class="ship__head">
+      <p class="ship__eyebrow">HOUSE HARKONNEN · GIEDI PRIME FRIGATE</p>
+      <h2 class="ship__title" id="ship-title">COMMAND DECK</h2>
+    </div>
 
-    <div class="ship__grid">
-      <section class="sh-card">
-        <h3 class="sh-card__t"><span>01</span> SYSTEMS</h3>
+    <div class="ship__tabs" role="tablist" aria-label="Command deck sections">
+      ${TABS.map(([id, label], i) => `<button type="button" role="tab" class="ship__tab" id="tab-${id}" aria-selected="${i === 0}" aria-controls="pane-${id}" data-tab="${id}"><i></i>${label}</button>`).join('')}
+    </div>
+
+    <div class="ship__panes">
+      <div class="ship__pane is-active" role="tabpanel" id="pane-look" aria-labelledby="tab-look">
         ${wormSwitch('night', 'Nightfall', 'Two moons over indigo dunes')}
-        ${wormSwitch('dune', 'Dune mode', 'Interface melts, worms feast')}
-        ${wormSwitch('sound', 'Sound', 'Master mute')}
+        <div class="sh-row sh-row--stack"><div class="sh-row__txt"><b>Accent colour</b><small>Interface, spice and glow</small></div>
+          <div class="sw-row" role="radiogroup" aria-label="Accent colour">${swatches('accent', ACCENTS)}</div></div>
+        <div class="sh-row sh-row--stack"><div class="sh-row__txt"><b>Sand tone</b><small>Tint of the whole desert</small></div>
+          <div class="sw-row" role="radiogroup" aria-label="Sand tone">${swatches('tone', TONES)}</div></div>
+        <div class="sh-row sh-row--stack"><div class="sh-row__txt"><b>Button style</b><small>Shape of every button</small></div>
+          <div class="wseg wseg--3" role="radiogroup" aria-label="Button style">
+            <button type="button" role="radio" aria-checked="true" data-bstyle="pill">Pill</button>
+            <button type="button" role="radio" aria-checked="false" data-bstyle="sharp">Bulkhead</button>
+            <button type="button" role="radio" aria-checked="false" data-bstyle="soft">Soft</button>
+          </div></div>
+        ${wormSwitch('depth', 'Far dunes & haze', 'Layered depth and parallax')}
         ${wormSwitch('flares', 'Machine flares', 'AI text the Jihad strikes out')}
-        ${wormSwitch('depth', 'Far dunes & haze', 'Layered depth, parallax')}
-        ${wormSwitch('raids', 'Fremen raids', 'Charges on harvesters')}
-        ${wormSwitch('hunts', 'Worm hunts', 'Worms stalk crawlers')}
-      </section>
+      </div>
 
-      <section class="sh-card">
-        <h3 class="sh-card__t"><span>02</span> LEVELS</h3>
-        ${wormSlider('volume', 'Volume', 'Score and desert', 0, 100, 60)}
+      <div class="ship__pane" role="tabpanel" id="pane-motion" aria-labelledby="tab-motion" hidden>
         ${wormSlider('wind', 'Wind force', 'Sand, smoke and dust', 0, 200, 100)}
-        <div class="sh-row sh-row--stack">
-          <div class="sh-row__txt"><b>Desert detail</b><small>Auto tunes itself to your frame rate</small></div>
+        ${wormSlider('wormSpeed', 'Worm speed', 'How fast Shai-Hulud moves', 30, 200, 100)}
+        ${wormSlider('harvSpeed', 'Harvester speed', 'Crawler pace', 30, 200, 100)}
+        ${wormSwitch('calm', 'Interface motion', 'Navbar, glints and flares animate')}
+        ${wormSwitch('grooves', 'Cursor trails', 'Your pointer carves the sand')}
+        ${wormSwitch('shake', 'Screen shake', 'Impacts rattle the view')}
+        <div class="sh-row sh-row--stack"><div class="sh-row__txt"><b>Desert detail</b><small>Auto tunes itself to your frame rate</small></div>
           <div class="wseg" role="radiogroup" aria-label="Desert detail">
             <button type="button" role="radio" aria-checked="true" data-q="auto">Auto</button>
             <button type="button" role="radio" aria-checked="false" data-q="2">Light</button>
             <button type="button" role="radio" aria-checked="false" data-q="1">Mid</button>
             <button type="button" role="radio" aria-checked="false" data-q="0">Full</button>
-          </div>
-        </div>
-        <h3 class="sh-card__t sh-card__t--sub"><span>03</span> WAYPOINTS</h3>
-        <div class="sh-way">
-          <button type="button" data-go="desert">Desert</button>
-          <button type="button" data-go="harvest">Harvest</button>
-          <button type="button" data-go="explore">Explore</button>
-          <button type="button" data-go="transmission">Transmission</button>
-        </div>
-      </section>
+          </div></div>
+      </div>
 
-      <section class="sh-card sh-card--wide">
-        <h3 class="sh-card__t"><span>04</span> HARDPOINTS</h3>
-        <div class="sh-hard">
-          ${hard('thumper', 'Plant thumper', 'i-thumper')}
-          ${hard('worm', 'Call a worm', 'i-worm')}
-          ${hard('gust', 'Stir a gust', 'i-wind')}
+      <div class="ship__pane" role="tabpanel" id="pane-sound" aria-labelledby="tab-sound" hidden>
+        ${wormSwitch('sound', 'Sound', 'Master mute')}
+        ${wormSlider('volume', 'Volume', 'Score and desert', 0, 100, 60)}
+        <div class="sh-hard sh-hard--3">
+          ${hard('music', 'Play / pause', 'i-play')}
+          ${hard('ost', 'Zimmer score', 'i-mic')}
+          ${hard('drone', 'Desert drone', 'i-wind')}
+        </div>
+      </div>
+
+      <div class="ship__pane" role="tabpanel" id="pane-world" aria-labelledby="tab-world" hidden>
+        ${wormSwitch('dune', 'Dune mode', 'Interface melts, worms feast')}
+        ${wormSwitch('raids', 'Fremen raids', 'Charges on harvesters')}
+        ${wormSwitch('hunts', 'Worm hunts', 'Worms stalk crawlers')}
+        <div class="sh-hard sh-hard--3">
           ${hard('raid', 'Send a raid', 'i-locate')}
           ${hard('hunt', 'Start a hunt', 'i-harvester')}
-          ${hard('music', 'Play / pause score', 'i-play')}
+          ${hard('worm', 'Call a worm', 'i-worm')}
+        </div>
+      </div>
+
+      <div class="ship__pane" role="tabpanel" id="pane-ctrl" aria-labelledby="tab-ctrl" hidden>
+        <div class="sh-hard">
+          ${hard('thumper', 'Thumper', 'i-thumper')}
+          ${hard('gust', 'Gust', 'i-wind')}
           ${hard('sync', 'Sync GitHub', 'i-refresh')}
           ${hard('callsign', 'Callsign', 'i-github')}
-          ${hard('manual', 'Field manual', 'i-book')}
+          ${hard('manual', 'Manual', 'i-book')}
           ${hard('fullscreen', 'Fullscreen', 'i-arrow-ur')}
         </div>
-      </section>
+        <div class="sh-way">
+          <button type="button" data-go="desert">Desert</button><button type="button" data-go="harvest">Harvest</button>
+          <button type="button" data-go="explore">Explore</button><button type="button" data-go="transmission">Transmission</button>
+        </div>
+        <p class="ship__keys"><span>T</span> thumper <span>W</span> worm <span>G</span> gust <span>N</span> night <span>D</span> Dune <span>M</span> mute <span>C</span> deck <span>?</span> manual</p>
+      </div>
     </div>
-
-    <p class="ship__keys"><span>T</span> thumper <span>W</span> worm <span>G</span> gust <span>N</span> night <span>D</span> Dune <span>M</span> mute <span>C</span> this deck <span>?</span> manual</p>
+    <div class="ship__foot"><button class="ship__reset" type="button" data-reset>Reset all settings</button></div>
   </div>
 </div>`;
 
 export function initShip(ctx) {
   const {
-    root, audio, engine, flares, toast, sfx, smooth,
+    root, audio, engine, flares, toast, smooth,
     theme, toggleTheme, isDune, setDuneMode, setArmed, summon, gust,
     openModal, closeModal, manualModal, settingsModal, sync,
   } = ctx;
 
-  let saved = {};
-  try { saved = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch { saved = {}; }
-  const st = { flares: true, depth: true, raids: true, hunts: true, wind: 100, quality: 'auto', ...saved };
+  const DEFAULTS = {
+    flares: true, depth: true, raids: true, hunts: true, grooves: true, shake: true, calm: true,
+    wind: 100, wormSpeed: 100, harvSpeed: 100, quality: 'auto', accent: 'spice', tone: 'gold', btn: 'pill',
+  };
+  let st = { ...DEFAULTS };
+  try { st = { ...DEFAULTS, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch { /* defaults */ }
   const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch { /* noop */ } };
 
   const modal = document.createElement('div');
@@ -158,40 +207,64 @@ export function initShip(ctx) {
   document.body.appendChild(modal);
 
   const q = (sel) => modal.querySelector(sel);
-  const sw = (id) => q(`[data-sw="${id}"]`);
-  const setSw = (id, on) => { const b = sw(id); if (b) b.setAttribute('aria-checked', on ? 'true' : 'false'); };
-  const slider = (id) => q(`[data-sl="${id}"]`);
+  const setSw = (id, on) => { const b = q(`[data-sw="${id}"]`); if (b) b.setAttribute('aria-checked', on ? 'true' : 'false'); };
   const paintSlider = (el) => { el.style.setProperty('--v', `${((el.value - el.min) / (el.max - el.min)) * 100}%`); };
 
-  /* apply persisted options to the engine and flares */
-  const applyOptions = () => {
+  const applyAccent = () => {
+    const a = ACCENTS[st.accent] || ACCENTS.spice;
+    const style = root.style;
+    if (st.accent === 'spice') ['--spice', '--spice-soft', '--spice-deep'].forEach((p) => style.removeProperty(p));
+    else ['--spice', '--spice-soft', '--spice-deep'].forEach((p, i) => style.setProperty(p, a.css[i]));
+    engine.setOption('accent', st.accent === 'spice' ? null : { a: a.a, s: a.s });
+  };
+  const applyTone = () => engine.setOption('tone', (TONES[st.tone] || TONES.gold).tone);
+  const applyBtn = () => { root.dataset.btn = st.btn; };
+  const applyCalm = () => root.classList.toggle('is-still', !st.calm);
+
+  const applyAll = () => {
     engine.setOption('depth', st.depth);
     engine.setOption('raids', st.raids);
     engine.setOption('hunts', st.hunts);
+    engine.setOption('grooves', st.grooves);
+    engine.setOption('shake', st.shake);
     engine.setOption('windScale', st.wind / 100);
+    engine.setOption('wormSpeed', st.wormSpeed / 100);
+    engine.setOption('harvSpeed', st.harvSpeed / 100);
     engine.setOption('quality', st.quality === 'auto' ? 'auto' : Number(st.quality));
     flares.setEnabled(st.flares);
+    applyAccent();
+    applyTone();
+    applyBtn();
+    applyCalm();
   };
-  applyOptions();
+  applyAll();
 
   const refresh = () => {
     const a = audio.getState();
     setSw('night', theme() === 'night');
     setSw('dune', isDune());
     setSw('sound', !a.muted);
-    setSw('flares', st.flares);
-    setSw('depth', st.depth);
-    setSw('raids', st.raids);
-    setSw('hunts', st.hunts);
-    const vol = slider('volume');
-    vol.value = Math.round(a.volume * 100);
-    paintSlider(vol);
-    const wind = slider('wind');
-    wind.value = st.wind;
-    paintSlider(wind);
+    for (const k of ['flares', 'depth', 'raids', 'hunts', 'grooves', 'shake', 'calm']) setSw(k, st[k]);
+    modal.querySelectorAll('[data-sl]').forEach((el) => {
+      const k = el.dataset.sl;
+      el.value = k === 'volume' ? Math.round(a.volume * 100) : st[k];
+      paintSlider(el);
+    });
     modal.querySelectorAll('[data-q]').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.q) === String(st.quality) ? 'true' : 'false'));
+    modal.querySelectorAll('[data-accent]').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.accent === st.accent)));
+    modal.querySelectorAll('[data-tone]').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.tone === st.tone)));
+    modal.querySelectorAll('[data-bstyle]').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.bstyle === st.btn)));
     const music = q('[data-hp="music"] span');
-    if (music) music.textContent = a.playing ? 'Pause score' : 'Play score';
+    if (music) music.textContent = a.playing ? 'Pause' : 'Play';
+  };
+
+  const showTab = (id) => {
+    modal.querySelectorAll('[data-tab]').forEach((t) => t.setAttribute('aria-selected', String(t.dataset.tab === id)));
+    modal.querySelectorAll('.ship__pane').forEach((p) => {
+      const on = p.id === `pane-${id}`;
+      p.hidden = !on;
+      p.classList.toggle('is-active', on);
+    });
   };
 
   const open = () => { refresh(); openModal(modal); };
@@ -201,21 +274,40 @@ export function initShip(ctx) {
   document.getElementById('ship-open')?.addEventListener('click', open);
 
   modal.addEventListener('click', (e) => {
+    const tab = e.target.closest('[data-tab]');
+    if (tab) { showTab(tab.dataset.tab); return; }
+
+    if (e.target.closest('[data-reset]')) {
+      st = { ...DEFAULTS };
+      persist();
+      applyAll();
+      audio.setVolume(0.6);
+      refresh();
+      toast('COMMAND DECK RESET TO FACTORY DUNES', 'info');
+      return;
+    }
+
     const s = e.target.closest('[data-sw]');
     if (s) {
       const id = s.dataset.sw;
       const on = s.getAttribute('aria-checked') !== 'true';
-      if (id === 'night') { toggleTheme(); }
-      else if (id === 'dune') { setDuneMode(on); }
+      if (id === 'night') toggleTheme();
+      else if (id === 'dune') setDuneMode(on);
       else if (id === 'sound') { audio.unlock(); audio.setMuted(!on); }
       else if (id === 'flares') { st.flares = on; flares.setEnabled(on); }
-      else if (id === 'depth') { st.depth = on; engine.setOption('depth', on); }
-      else if (id === 'raids') { st.raids = on; engine.setOption('raids', on); }
-      else if (id === 'hunts') { st.hunts = on; engine.setOption('hunts', on); }
+      else if (id === 'calm') { st.calm = on; applyCalm(); }
+      else if (id in st) { st[id] = on; engine.setOption(id, on); }
       persist();
       setSw(id, id === 'night' ? theme() === 'night' : on);
       return;
     }
+
+    const acc = e.target.closest('[data-accent]');
+    if (acc) { st.accent = acc.dataset.accent; applyAccent(); persist(); refresh(); return; }
+    const tone = e.target.closest('[data-tone]');
+    if (tone) { st.tone = tone.dataset.tone; applyTone(); persist(); refresh(); return; }
+    const bs = e.target.closest('[data-bstyle]');
+    if (bs) { st.btn = bs.dataset.bstyle; applyBtn(); persist(); refresh(); return; }
 
     const qb = e.target.closest('[data-q]');
     if (qb) {
@@ -236,11 +328,9 @@ export function initShip(ctx) {
     const hp = e.target.closest('[data-hp]');
     if (!hp) return;
     const act = hp.dataset.hp;
-    if (act === 'music') {
-      audio.unlock();
-      audio.toggle().then(refresh);
-      return;
-    }
+    if (act === 'music') { audio.unlock(); audio.toggle().then(refresh); return; }
+    if (act === 'ost') { audio.unlock(); audio.playOst().then(refresh).catch(() => {}); return; }
+    if (act === 'drone') { audio.unlock(); audio.selectTrack('drone').then(refresh).catch(() => {}); return; }
     if (act === 'manual') { openModal(manualModal); return; }
     if (act === 'callsign') { openModal(settingsModal); return; }
     if (act === 'sync') { sync(); toast('SYNCING THE ARCHIVE…', 'info'); return; }
@@ -262,15 +352,24 @@ export function initShip(ctx) {
     const el = e.target.closest('[data-sl]');
     if (!el) return;
     paintSlider(el);
-    if (el.dataset.sl === 'volume') { audio.unlock(); audio.setVolume(Number(el.value) / 100); }
-    else if (el.dataset.sl === 'wind') {
-      st.wind = Number(el.value);
-      engine.setOption('windScale', st.wind / 100);
-      persist();
-    }
+    const k = el.dataset.sl;
+    const v = Number(el.value);
+    if (k === 'volume') { audio.unlock(); audio.setVolume(v / 100); return; }
+    st[k] = v;
+    engine.setOption(k === 'wind' ? 'windScale' : k, v / 100);
+    persist();
   });
 
-  /* keep the deck in sync with outside changes (keyboard shortcuts, nav buttons) while open */
+  /* arrow keys move between tabs */
+  modal.addEventListener('keydown', (e) => {
+    const t = e.target.closest && e.target.closest('[data-tab]');
+    if (!t || (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft')) return;
+    const tabs = [...modal.querySelectorAll('[data-tab]')];
+    const next = tabs[(tabs.indexOf(t) + (e.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length];
+    next.focus();
+    showTab(next.dataset.tab);
+  });
+
   const live = () => { if (modal.classList.contains('is-open')) refresh(); };
   audio.addEventListener('change', live);
   new MutationObserver(live).observe(root, { attributes: true, attributeFilter: ['data-theme', 'class'] });

@@ -170,7 +170,7 @@ export class DesertEngine {
     this.ambientDust = 0;
     this.statsTimer = 0;
     this.tooltipCooldown = 0;
-    this.opts = { depth: true, raids: true, hunts: true, windScale: 1 };
+    this.opts = { depth: true, raids: true, hunts: true, windScale: 1, wormSpeed: 1, harvSpeed: 1, grooves: true, shake: true, accent: null, tone: null };
     this.qualityLock = false;
     this.quality = 0; // 0 = full, 1 = trimmed, 2 = light (auto-tuned from frame rate)
     this._perfFrames = 0;
@@ -229,7 +229,7 @@ export class DesertEngine {
         if (p.inside) {
           p.speed = Math.min(90, p.speed * 0.72 + p.moved * 0.9);
           this._stir(e.clientX, e.clientY, dx, dy);
-          this._addGroove(e.clientX, e.clientY);
+          if (this.opts.grooves) this._addGroove(e.clientX, e.clientY);
           const c = this._pitCand;
           if (c && !this.pit && Math.hypot(e.clientX - c.x, e.clientY - c.y) > 36) this._pitCand = null;
         } else {
@@ -1295,6 +1295,16 @@ export class DesertEngine {
       return;
     }
     if (key in this.opts) this.opts[key] = value;
+    if (key === 'accent' || key === 'tone') {
+      // force the palette to rebuild with the new tint
+      this.palT = -1;
+      this.pal = this._palette(this.nightT);
+      this._gradKey = null;
+      this._skyKey = null;
+      this._moonKey = null;
+      this._hazeKey = null;
+      if (this._buildRelief) this._draw();
+    }
   }
 
   /* explore-section triggers */
@@ -1760,7 +1770,7 @@ export class DesertEngine {
   _palette(t) {
     if (Math.abs(t - this.palT) < 0.002 && this.pal) return this.pal;
     this.palT = t;
-    return {
+    return this._tintPalette({
       skyTop: mix(DAY.skyTop, NIGHT.skyTop, t),
       skyBot: mix(DAY.skyBot, NIGHT.skyBot, t),
       duneLight: mix(DAY.duneLight, NIGHT.duneLight, t),
@@ -1774,7 +1784,28 @@ export class DesertEngine {
       glow: mix(DAY.glow, NIGHT.glow, t),
       moon: mix(DAY.moon, NIGHT.moon, t),
       haze: mix(DAY.haze, NIGHT.haze, t),
-    };
+    });
+  }
+
+  /* user-chosen accent colour and sand tone (command deck) */
+  _tintPalette(p) {
+    const tone = this.opts && this.opts.tone;
+    if (tone) {
+      const k = tone.k;
+      p.duneLight = mix(p.duneLight, tone.c, k);
+      p.duneMid = mix(p.duneMid, tone.c, k);
+      p.duneDark = mix(p.duneDark, tone.c, k * 0.7);
+      p.skyBot = mix(p.skyBot, tone.c, k * 0.6);
+      p.haze = mix(p.haze, tone.c, k * 0.5);
+      p.grain = p.grain.map((c) => mix(c, tone.c, k));
+    }
+    const acc = this.opts && this.opts.accent;
+    if (acc) {
+      p.accent = acc.a;
+      p.accentSoft = acc.s;
+      p.glow = mix(p.glow, acc.a, 0.7);
+    }
+    return p;
   }
 
   _updateTheme(dt) {
@@ -2365,7 +2396,7 @@ export class DesertEngine {
 
       const diff = angleDiff(h.heading, desired);
       h.heading += clamp(diff, -1.15 * dt, 1.15 * dt);
-      h.speed = lerp(h.speed, targetSpeed, 1 - Math.pow(0.02, dt));
+      h.speed = lerp(h.speed, targetSpeed * this.opts.harvSpeed, 1 - Math.pow(0.02, dt));
 
       if (h.speed > 1) {
         h.x += Math.cos(h.heading) * h.speed * dt;
@@ -2629,7 +2660,7 @@ export class DesertEngine {
         const diff = angleDiff(w.heading, desired);
         const turn = w.state === 'lure' || w.state === 'hunt' ? 3.2 : 1.7;
         w.heading += clamp(diff, -turn * dt, turn * dt);
-        w.speed = lerp(w.speed, targetSpeed, 1 - Math.pow(0.05, dt));
+        w.speed = lerp(w.speed, targetSpeed * this.opts.wormSpeed, 1 - Math.pow(0.05, dt));
         w.x += Math.cos(w.heading) * w.speed * dt;
         w.y += Math.sin(w.heading) * w.speed * dt;
         w.x = clamp(w.x, 40, this.w - 40);
@@ -2735,7 +2766,7 @@ export class DesertEngine {
 
   _updateCamera(dt) {
     this.shake *= Math.pow(0.02, dt);
-    if (this.shake < 0.05) this.shake = 0;
+    if (this.shake < 0.05 || !this.opts.shake) this.shake = 0;
     this.flash *= Math.pow(0.06, dt);
   }
 
