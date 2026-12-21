@@ -1,1 +1,1561 @@
-{"generatedAt":"","username":"Ajeet-iitk","repos":[]}
+{
+  "generatedAt": "2026-12-21T10:45:19Z",
+  "username": "Ajeet-iitk",
+  "repos": [
+    {
+      "name": "duo1",
+      "description": "Learn Indian languages",
+      "language": "JavaScript",
+      "stargazers_count": 0,
+      "forks_count": 0,
+      "size": 17067,
+      "pushed_at": "2026-12-21T10:20:24Z",
+      "updated_at": "2026-11-21T05:14:01Z",
+      "html_url": "https://github.com/Ajeet-iitk/duo1",
+      "homepage": "https://ajeet-iitk.github.io/duo1/",
+      "has_pages": true,
+      "fork": false,
+      "archived": false,
+      "topics": [],
+      "owner": {
+        "login": "Ajeet-iitk"
+      }
+    },
+    {
+      "name": "Ghazipur",
+      "description": "Self made website for district Ghazipur in Uttar Pradesh Inda",
+      "language": "JavaScript",
+      "stargazers_count": 1,
+      "forks_count": 0,
+      "size": 40165,
+      "pushed_at": "2026-12-21T05:36:37Z",
+      "updated_at": "2026-11-16T10:11:15Z",
+      "html_url": "https://github.com/Ajeet-iitk/Ghazipur",
+      "homepage": "https://ajeet-iitk.github.io/Ghazipur/",
+      "has_pages": true,
+      "fork": false,
+      "archived": false,
+      "topics": [],
+      "owner": {
+        "login": "Ajeet-iitk"
+      }
+    },
+    {
+      "name": "Dune",
+      "description": "ARRAKIS - a Dune-inspired living desert of code: your GitHub repos crawl as spice harvesters, the pointer stirs real sand, six Shai-Hulud roam the dunes, day/night, generative drone + soundtrack slot.",
+      "language": "JavaScript",
+      "stargazers_count": 1,
+      "forks_count": 0,
+      "size": 23159,
+      "pushed_at": "2026-12-21T05:15:25Z",
+      "updated_at": "2026-12-21T04:54:05Z",
+      "html_url": "https://github.com/Ajeet-iitk/Dune",
+      "homepage": "https://ajeet-iitk.github.io/Dune/",
+      "has_pages": true,
+      "fork": false,
+      "archived": false,
+      "topics": [],
+      "owner": {
+        "login": "Ajeet-iitk"
+      }
+    },
+    {
+      "name": "SelfProjects",
+      "description": "Interactive underwater portfolio shelving my hobby projects",
+      "language": "JavaScript",
+      "stargazers_count": 1,
+      "forks_count": 0,
+      "size": 22879,
+      "pushed_at": "2026-12-20T23:45:45Z",
+      "updated_at": "2026-11-16T10:11:57Z",
+      "html_url": "https://github.com/Ajeet-iitk/SelfProjects",
+      "homepage": "https://ajeet-iitk.github.io/SelfProjects/",
+      "has_pages": true,
+      "fork": false,
+      "archived": false,
+      "topics": [],
+      "owner": {
+        "login": "Ajeet-iitk"
+      }
+    },
+    {
+      "name": "Noor",
+      "description": "NOOR - The Last Light: a handcrafted cosmic arcade fable. A playable browser game with a Star Atlas, Raga Lab, generative music and 12 hidden mysteries. Zero engines, zero build step.",
+      "language": "JavaScript",
+      "stargazers_count": 0,
+      "forks_count": 0,
+      "size": 1790,
+      "pushed_at": "2026-12-18T04:55:06Z",
+      "updated_at": "2026-12-18T04:56:54Z",
+      "html_url": "https://github.com/Ajeet-iitk/Noor",
+      "homepage": "https://ajeet-iitk.github.io/Noor/",
+      "has_pages": true,
+      "fork": false,
+      "archived": false,
+      "topics": [
+        "arcade-game",
+        "canvas",
+        "creative-coding",
+        "game",
+        "generative-music",
+        "github-pages",
+        "javascript",
+        "no-dependencies",
+        "web-audio"
+      ],
+      "owner": {
+        "login": "Ajeet-iitk"
+      }
+    },
+    {
+      "name": "IndianParliament",
+      "description": "Sansad - an interactive UPSC mock Parliament simulator for bills, majorities, and impeachments.",
+      "language": "JavaScript",
+      "stargazers_count": 1,
+      "forks_count": 0,
+      "size": 3266,
+      "pushed_at": "2026-12-07T03:32:32Z",
+      "updated_at": "2026-11-12T13:36:25Z",
+      "html_url": "https://github.com/Ajeet-iitk/IndianParliament",
+      "homepage": "https://ajeet-iitk.github.io/IndianParliament/",
+      "has_pages": true,
+      "fork": false,
+      "archived": false,
+      "topics": [],
+      "owner": {
+        "login": "Ajeet-iitk"
+      }
+    },
+    {
+      "name": "kharidaar",
+      "description": "A walkable bazaar built from a real Indian price diary.",
+      "language": "JavaScript",
+      "stargazers_count": 1,
+      "forks_count": 0,
+      "size": 2131,
+      "pushed_at": "2026-12-07T03:25:20Z",
+      "updated_at": "2026-11-16T10:11:28Z",
+      "html_url": "https://github.com/Ajeet-iitk/kharidaar",
+      "homepage": "https://ajeet-iitk.github.io/kharidaar/",
+      "has_pages": true,
+      "fork": false,
+      "archived": false,
+      "topics": [],
+      "owner": {
+        "login": "Ajeet-iitk"
+      }
+    },
+    {
+      "name": "BazaarPulse",
+      "description": "Inactive. Low quality test run Bazaar.",
+      "language": "HTML",
+      "stargazers_count": 0,
+      "forks_count": 0,
+      "size": 535,
+      "pushed_at": "2026-12-07T03:24:36Z",
+      "updated_at": "2026-11-16T10:13:27Z",
+      "html_url": "https://github.com/Ajeet-iitk/BazaarPulse",
+      "homepage": "https://ajeet-iitk.github.io/BazaarPulse/",
+      "has_pages": true,
+      "fork": false,
+      "archived": false,
+      "topics": [],
+      "owner": {
+        "login": "Ajeet-iitk"
+      }
+    },
+    {
+      "name": "noonfall",
+      "description": "NOONFALL - a game of light and absence. A single-screen puzzle-platformer where sunlight erases the world and only shadow is solid.",
+      "language": "JavaScript",
+      "stargazers_count": 0,
+      "forks_count": 0,
+      "size": 595,
+      "pushed_at": "2026-12-07T03:24:14Z",
+      "updated_at": "2026-11-26T02:54:18Z",
+      "html_url": "https://github.com/Ajeet-iitk/noonfall",
+      "homepage": "https://ajeet-iitk.github.io/noonfall/",
+      "has_pages": true,
+      "fork": false,
+      "archived": false,
+      "topics": [],
+      "owner": {
+        "login": "Ajeet-iitk"
+      }
+    },
+    {
+      "name": "mental-maths",
+      "description": "Fast, free mental-maths trainer: 14 research-based exercises, adaptive difficulty, daily workout, timers, music, day/night mode. Works offline.",
+      "language": "JavaScript",
+      "stargazers_count": 0,
+      "forks_count": 0,
+      "size": 49669,
+      "pushed_at": "2026-12-03T13:13:03Z",
+      "updated_at": "2026-12-01T15:15:46Z",
+      "html_url": "https://github.com/Ajeet-iitk/mental-maths",
+      "homepage": "https://ajeet-iitk.github.io/mental-maths/",
+      "has_pages": true,
+      "fork": false,
+      "archived": false,
+      "topics": [],
+      "owner": {
+        "login": "Ajeet-iitk"
+      }
+    },
+    {
+      "name": "akash",
+      "description": "a game about the space between - a gravitational drifter in a sky that remembers",
+      "language": "JavaScript",
+      "stargazers_count": 0,
+      "forks_count": 0,
+      "size": 4832,
+      "pushed_at": "2026-12-03T05:08:39Z",
+      "updated_at": "2026-12-03T04:38:06Z",
+      "html_url": "https://github.com/Ajeet-iitk/akash",
+      "homepage": "https://ajeet-iitk.github.io/akash/",
+      "has_pages": true,
+      "fork": false,
+      "archived": false,
+      "topics": [
+        "canvas",
+        "creative-coding",
+        "game",
+        "github-pages",
+        "javascript",
+        "space",
+        "web-audio",
+        "webgl",
+        "zero-dependencies"
+      ],
+      "owner": {
+        "login": "Ajeet-iitk"
+      }
+    },
+    {
+      "name": "family-tree",
+      "description": "Sakura family tree: a living tree on a textured wall",
+      "language": "JavaScript",
+      "stargazers_count": 0,
+      "forks_count": 0,
+      "size": 22477,
+      "pushed_at": "2026-12-02T08:40:44Z",
+      "updated_at": "2026-12-02T03:44:15Z",
+      "html_url": "https://github.com/Ajeet-iitk/family-tree",
+      "homepage": "https://ajeet-iitk.github.io/family-tree/",
+      "has_pages": true,
+      "fork": false,
+      "archived": false,
+      "topics": [],
+      "owner": {
+        "login": "Ajeet-iitk"
+      }
+    },
+    {
+      "name": "PhotoExhibition",
+      "description": null,
+      "language": "JavaScript",
+      "stargazers_count": 0,
+      "forks_count": 0,
+      "size": 20832,
+      "pushed_at": "2026-11-30T05:43:28Z",
+      "updated_at": "2026-12-03T03:38:27Z",
+      "html_url": "https://github.com/Ajeet-iitk/PhotoExhibition",
+      "homepage": "https://ajeet-iitk.github.io/PhotoExhibition/",
+      "has_pages": true,
+      "fork": false,
+      "archived": false,
+      "topics": [],
+      "owner": {
+        "login": "Ajeet-iitk"
+      }
+    },
+    {
+      "name": "IVC",
+      "description": "Indus Valley Civilization",
+      "language": "JavaScript",
+      "stargazers_count": 0,
+      "forks_count": 0,
+      "size": 19208,
+      "pushed_at": "2026-11-29T12:48:39Z",
+      "updated_at": "2026-11-29T08:36:36Z",
+      "html_url": "https://github.com/Ajeet-iitk/IVC",
+      "homepage": "https://ajeet-iitk.github.io/IVC/",
+      "has_pages": true,
+      "fork": false,
+      "archived": false,
+      "topics": [],
+      "owner": {
+        "login": "Ajeet-iitk"
+      }
+    },
+    {
+      "name": "ChiriyaUdd",
+      "description": "The courtyard game of flying names - hold the palm, lift only when it flies. Vanilla JS, procedural music, 127 trilingual names.",
+      "language": "JavaScript",
+      "stargazers_count": 0,
+      "forks_count": 0,
+      "size": 41030,
+      "pushed_at": "2026-11-22T13:26:16Z",
+      "updated_at": "2026-11-17T09:45:13Z",
+      "html_url": "https://github.com/Ajeet-iitk/ChiriyaUdd",
+      "homepage": "https://ajeet-iitk.github.io/ChiriyaUdd/",
+      "has_pages": true,
+      "fork": false,
+      "archived": false,
+      "topics": [],
+      "owner": {
+        "login": "Ajeet-iitk"
+      }
+    },
+    {
+      "name": "upsc-desk",
+      "description": "Interactive 3D UPSC aspirant desk - Three.js + cannon-es physics, day/night, laptop OS",
+      "language": "JavaScript",
+      "stargazers_count": 0,
+      "forks_count": 0,
+      "size": 10913,
+      "pushed_at": "2026-11-21T15:47:29Z",
+      "updated_at": "2026-11-21T12:24:55Z",
+      "html_url": "https://github.com/Ajeet-iitk/upsc-desk",
+      "homepage": "https://ajeet-iitk.github.io/upsc-desk/",
+      "has_pages": true,
+      "fork": false,
+      "archived": false,
+      "topics": [],
+      "owner": {
+        "login": "Ajeet-iitk"
+      }
+    },
+    {
+      "name": "Swyamvar",
+      "description": "Draupadi Swayamwar Mahabharata",
+      "language": "JavaScript",
+      "stargazers_count": 0,
+      "forks_count": 0,
+      "size": 177,
+      "pushed_at": "2026-11-14T15:53:42Z",
+      "updated_at": "2026-11-16T10:12:40Z",
+      "html_url": "https://github.com/Ajeet-iitk/Swyamvar",
+      "homepage": "https://ajeet-iitk.github.io/Swyamvar/",
+      "has_pages": true,
+      "fork": false,
+      "archived": false,
+      "topics": [],
+      "owner": {
+        "login": "Ajeet-iitk"
+      }
+    },
+    {
+      "name": "movie-theme1",
+      "description": "Blind Reel - 60 films and series described only by their stories. Read the plot, then reveal the title.",
+      "language": "JavaScript",
+      "stargazers_count": 1,
+      "forks_count": 0,
+      "size": 2283,
+      "pushed_at": "2026-11-14T08:37:01Z",
+      "updated_at": "2026-11-10T03:26:43Z",
+      "html_url": "https://github.com/Ajeet-iitk/movie-theme1",
+      "homepage": "https://ajeet-iitk.github.io/movie-theme1/",
+      "has_pages": true,
+      "fork": false,
+      "archived": false,
+      "topics": [
+        "cinema",
+        "github-pages",
+        "movies",
+        "recommendations",
+        "series",
+        "vanilla-js"
+      ],
+      "owner": {
+        "login": "Ajeet-iitk"
+      }
+    },
+    {
+      "name": "story2",
+      "description": null,
+      "language": null,
+      "stargazers_count": 0,
+      "forks_count": 0,
+      "size": 3,
+      "pushed_at": "2026-11-10T03:28:21Z",
+      "updated_at": "2026-11-10T03:28:26Z",
+      "html_url": "https://github.com/Ajeet-iitk/story2",
+      "homepage": null,
+      "has_pages": false,
+      "fork": false,
+      "archived": false,
+      "topics": [],
+      "owner": {
+        "login": "Ajeet-iitk"
+      }
+    },
+    {
+      "name": "pmprojectajeet",
+      "description": null,
+      "language": null,
+      "stargazers_count": 0,
+      "forks_count": 0,
+      "size": 3,
+      "pushed_at": "2026-11-10T03:28:20Z",
+      "updated_at": "2026-11-10T03:28:23Z",
+      "html_url": "https://github.com/Ajeet-iitk/pmprojectajeet",
+      "homepage": null,
+      "has_pages": false,
+      "fork": false,
+      "archived": false,
+      "topics": [],
+      "owner": {
+        "login": "Ajeet-iitk"
+      }
+    },
+    {
+      "name": "OneWishWillow",
+      "description": "A cinematic wish-granting willow inspired by Obsession. Write a wish, break a branch, and meet the spiral.",
+      "language": "JavaScript",
+      "stargazers_count": 1,
+      "forks_count": 0,
+      "size": 171,
+      "pushed_at": "2026-11-10T03:26:41Z",
+      "updated_at": "2026-11-10T03:26:44Z",
+      "html_url": "https://github.com/Ajeet-iitk/OneWishWillow",
+      "homepage": "https://ajeet-iitk.github.io/OneWishWillow/",
+      "has_pages": true,
+      "fork": false,
+      "archived": false,
+      "topics": [],
+      "owner": {
+        "login": "Ajeet-iitk"
+      }
+    },
+    {
+      "name": "First_Repository",
+      "description": "Creating my first interaction with git hub",
+      "language": "HTML",
+      "stargazers_count": 0,
+      "forks_count": 0,
+      "size": 2069,
+      "pushed_at": "2026-11-10T03:25:39Z",
+      "updated_at": "2026-11-10T03:25:43Z",
+      "html_url": "https://github.com/Ajeet-iitk/First_Repository",
+      "homepage": null,
+      "has_pages": true,
+      "fork": false,
+      "archived": false,
+      "topics": [],
+      "owner": {
+        "login": "Ajeet-iitk"
+      }
+    },
+    {
+      "name": "basic_info921",
+      "description": null,
+      "language": "CSS",
+      "stargazers_count": 0,
+      "forks_count": 0,
+      "size": 2149,
+      "pushed_at": "2026-11-10T03:25:38Z",
+      "updated_at": "2026-11-10T03:25:42Z",
+      "html_url": "https://github.com/Ajeet-iitk/basic_info921",
+      "homepage": null,
+      "has_pages": true,
+      "fork": false,
+      "archived": false,
+      "topics": [],
+      "owner": {
+        "login": "Ajeet-iitk"
+      }
+    },
+    {
+      "name": "story-",
+      "description": "My Tutorial Example",
+      "language": null,
+      "stargazers_count": 0,
+      "forks_count": 0,
+      "size": 2,
+      "pushed_at": "2026-11-10T03:19:03Z",
+      "updated_at": "2026-11-10T03:19:07Z",
+      "html_url": "https://github.com/Ajeet-iitk/story-",
+      "homepage": null,
+      "has_pages": false,
+      "fork": false,
+      "archived": false,
+      "topics": [],
+      "owner": {
+        "login": "Ajeet-iitk"
+      }
+    },
+    {
+      "name": "Art-of-Analytics",
+      "description": null,
+      "language": "Jupyter Notebook",
+      "stargazers_count": 0,
+      "forks_count": 0,
+      "size": 52141,
+      "pushed_at": "2026-11-10T03:18:53Z",
+      "updated_at": "2026-11-10T03:18:57Z",
+      "html_url": "https://github.com/Ajeet-iitk/Art-of-Analytics",
+      "homepage": null,
+      "has_pages": false,
+      "fork": false,
+      "archived": false,
+      "topics": [],
+      "owner": {
+        "login": "Ajeet-iitk"
+      }
+    },
+    {
+      "name": "TicTacToe1.0",
+      "description": null,
+      "language": "HTML",
+      "stargazers_count": 0,
+      "forks_count": 0,
+      "size": 33,
+      "pushed_at": "2026-11-10T03:18:50Z",
+      "updated_at": "2026-11-10T03:18:54Z",
+      "html_url": "https://github.com/Ajeet-iitk/TicTacToe1.0",
+      "homepage": null,
+      "has_pages": true,
+      "fork": false,
+      "archived": false,
+      "topics": [],
+      "owner": {
+        "login": "Ajeet-iitk"
+      }
+    },
+    {
+      "name": "Raavan1",
+      "description": "Raavan from Ramayana",
+      "language": "HTML",
+      "stargazers_count": 1,
+      "forks_count": 0,
+      "size": 184,
+      "pushed_at": "2026-11-10T03:18:49Z",
+      "updated_at": "2026-11-16T10:14:15Z",
+      "html_url": "https://github.com/Ajeet-iitk/Raavan1",
+      "homepage": "https://ajeet-iitk.github.io/Raavan1/",
+      "has_pages": true,
+      "fork": false,
+      "archived": false,
+      "topics": [],
+      "owner": {
+        "login": "Ajeet-iitk"
+      }
+    },
+    {
+      "name": "Campus-Navigation-System",
+      "description": null,
+      "language": "C++",
+      "stargazers_count": 0,
+      "forks_count": 0,
+      "size": 5,
+      "pushed_at": "2026-11-10T03:18:48Z",
+      "updated_at": "2026-11-10T03:18:51Z",
+      "html_url": "https://github.com/Ajeet-iitk/Campus-Navigation-System",
+      "homepage": null,
+      "has_pages": false,
+      "fork": false,
+      "archived": false,
+      "topics": [],
+      "owner": {
+        "login": "Ajeet-iitk"
+      }
+    },
+    {
+      "name": "JantarMantar1",
+      "description": null,
+      "language": "HTML",
+      "stargazers_count": 0,
+      "forks_count": 0,
+      "size": 91,
+      "pushed_at": "2026-11-10T03:18:46Z",
+      "updated_at": "2026-11-10T03:18:50Z",
+      "html_url": "https://github.com/Ajeet-iitk/JantarMantar1",
+      "homepage": null,
+      "has_pages": true,
+      "fork": false,
+      "archived": false,
+      "topics": [],
+      "owner": {
+        "login": "Ajeet-iitk"
+      }
+    },
+    {
+      "name": "smartphone-recommendor",
+      "description": null,
+      "language": "HTML",
+      "stargazers_count": 0,
+      "forks_count": 0,
+      "size": 1229,
+      "pushed_at": "2026-11-10T03:18:45Z",
+      "updated_at": "2026-11-10T03:18:49Z",
+      "html_url": "https://github.com/Ajeet-iitk/smartphone-recommendor",
+      "homepage": null,
+      "has_pages": true,
+      "fork": false,
+      "archived": false,
+      "topics": [],
+      "owner": {
+        "login": "Ajeet-iitk"
+      }
+    },
+    {
+      "name": "MovieRecommendation1",
+      "description": null,
+      "language": "HTML",
+      "stargazers_count": 0,
+      "forks_count": 0,
+      "size": 160,
+      "pushed_at": "2026-11-10T03:18:44Z",
+      "updated_at": "2026-11-10T03:18:48Z",
+      "html_url": "https://github.com/Ajeet-iitk/MovieRecommendation1",
+      "homepage": null,
+      "has_pages": true,
+      "fork": false,
+      "archived": false,
+      "topics": [],
+      "owner": {
+        "login": "Ajeet-iitk"
+      }
+    },
+    {
+      "name": "DelhiSmog1",
+      "description": null,
+      "language": "HTML",
+      "stargazers_count": 0,
+      "forks_count": 0,
+      "size": 187,
+      "pushed_at": "2026-11-10T03:18:42Z",
+      "updated_at": "2026-11-10T03:18:46Z",
+      "html_url": "https://github.com/Ajeet-iitk/DelhiSmog1",
+      "homepage": null,
+      "has_pages": true,
+      "fork": false,
+      "archived": false,
+      "topics": [],
+      "owner": {
+        "login": "Ajeet-iitk"
+      }
+    },
+    {
+      "name": "kaancha-mela",
+      "description": null,
+      "language": "HTML",
+      "stargazers_count": 0,
+      "forks_count": 0,
+      "size": 18462,
+      "pushed_at": "2026-11-10T03:18:41Z",
+      "updated_at": "2026-11-10T03:18:45Z",
+      "html_url": "https://github.com/Ajeet-iitk/kaancha-mela",
+      "homepage": null,
+      "has_pages": true,
+      "fork": false,
+      "archived": false,
+      "topics": [],
+      "owner": {
+        "login": "Ajeet-iitk"
+      }
+    },
+    {
+      "name": "JantarMantar2",
+      "description": null,
+      "language": "HTML",
+      "stargazers_count": 0,
+      "forks_count": 0,
+      "size": 109,
+      "pushed_at": "2026-11-10T03:18:40Z",
+      "updated_at": "2026-11-10T03:18:44Z",
+      "html_url": "https://github.com/Ajeet-iitk/JantarMantar2",
+      "homepage": null,
+      "has_pages": true,
+      "fork": false,
+      "archived": false,
+      "topics": [],
+      "owner": {
+        "login": "Ajeet-iitk"
+      }
+    },
+    {
+      "name": "IndianGovt",
+      "description": null,
+      "language": "HTML",
+      "stargazers_count": 0,
+      "forks_count": 0,
+      "size": 80,
+      "pushed_at": "2026-11-10T03:18:39Z",
+      "updated_at": "2026-11-10T03:18:42Z",
+      "html_url": "https://github.com/Ajeet-iitk/IndianGovt",
+      "homepage": null,
+      "has_pages": true,
+      "fork": false,
+      "archived": false,
+      "topics": [],
+      "owner": {
+        "login": "Ajeet-iitk"
+      }
+    },
+    {
+      "name": "Hanoi1",
+      "description": null,
+      "language": "HTML",
+      "stargazers_count": 0,
+      "forks_count": 0,
+      "size": 19,
+      "pushed_at": "2026-11-10T03:18:37Z",
+      "updated_at": "2026-11-10T03:18:41Z",
+      "html_url": "https://github.com/Ajeet-iitk/Hanoi1",
+      "homepage": null,
+      "has_pages": true,
+      "fork": false,
+      "archived": false,
+      "topics": [],
+      "owner": {
+        "login": "Ajeet-iitk"
+      }
+    },
+    {
+      "name": "JantarMantar3",
+      "description": null,
+      "language": "HTML",
+      "stargazers_count": 1,
+      "forks_count": 0,
+      "size": 126,
+      "pushed_at": "2026-11-10T03:18:36Z",
+      "updated_at": "2026-11-10T03:18:40Z",
+      "html_url": "https://github.com/Ajeet-iitk/JantarMantar3",
+      "homepage": null,
+      "has_pages": true,
+      "fork": false,
+      "archived": false,
+      "topics": [],
+      "owner": {
+        "login": "Ajeet-iitk"
+      }
+    },
+    {
+      "name": "Boiling-Milk1",
+      "description": null,
+      "language": "HTML",
+      "stargazers_count": 1,
+      "forks_count": 0,
+      "size": 133,
+      "pushed_at": "2026-11-10T03:18:34Z",
+      "updated_at": "2026-11-10T03:18:39Z",
+      "html_url": "https://github.com/Ajeet-iitk/Boiling-Milk1",
+      "homepage": null,
+      "has_pages": true,
+      "fork": false,
+      "archived": false,
+      "topics": [],
+      "owner": {
+        "login": "Ajeet-iitk"
+      }
+    },
+    {
+      "name": "blog_share",
+      "description": null,
+      "language": "CSS",
+      "stargazers_count": 0,
+      "forks_count": 0,
+      "size": 2498,
+      "pushed_at": "2026-11-10T03:18:32Z",
+      "updated_at": "2026-11-10T03:18:35Z",
+      "html_url": "https://github.com/Ajeet-iitk/blog_share",
+      "homepage": null,
+      "has_pages": true,
+      "fork": false,
+      "archived": false,
+      "topics": [],
+      "owner": {
+        "login": "Ajeet-iitk"
+      }
+    },
+    {
+      "name": "loginpage_materate",
+      "description": null,
+      "language": "CSS",
+      "stargazers_count": 0,
+      "forks_count": 0,
+      "size": 5128,
+      "pushed_at": "2026-11-10T03:18:31Z",
+      "updated_at": "2026-11-10T03:18:34Z",
+      "html_url": "https://github.com/Ajeet-iitk/loginpage_materate",
+      "homepage": null,
+      "has_pages": false,
+      "fork": false,
+      "archived": false,
+      "topics": [],
+      "owner": {
+        "login": "Ajeet-iitk"
+      }
+    },
+    {
+      "name": "techkritiY21",
+      "description": null,
+      "language": "HTML",
+      "stargazers_count": 0,
+      "forks_count": 0,
+      "size": 25487,
+      "pushed_at": "2026-11-10T03:18:29Z",
+      "updated_at": "2026-11-10T03:18:33Z",
+      "html_url": "https://github.com/Ajeet-iitk/techkritiY21",
+      "homepage": null,
+      "has_pages": true,
+      "fork": false,
+      "archived": false,
+      "topics": [],
+      "owner": {
+        "login": "Ajeet-iitk"
+      }
+    },
+    {
+      "name": "india-reports",
+      "description": null,
+      "language": "HTML",
+      "stargazers_count": 0,
+      "forks_count": 0,
+      "size": 92,
+      "pushed_at": "2026-11-10T03:18:27Z",
+      "updated_at": "2026-11-10T03:18:30Z",
+      "html_url": "https://github.com/Ajeet-iitk/india-reports",
+      "homepage": null,
+      "has_pages": true,
+      "fork": false,
+      "archived": false,
+      "topics": [],
+      "owner": {
+        "login": "Ajeet-iitk"
+      }
+    },
+    {
+      "name": "blog_share_1",
+      "description": null,
+      "language": "CSS",
+      "stargazers_count": 0,
+      "forks_count": 0,
+      "size": 2837,
+      "pushed_at": "2026-11-10T03:18:26Z",
+      "updated_at": "2026-11-10T03:18:29Z",
+      "html_url": "https://github.com/Ajeet-iitk/blog_share_1",
+      "homepage": null,
+      "has_pages": true,
+      "fork": false,
+      "archived": false,
+      "topics": [],
+      "owner": {
+        "login": "Ajeet-iitk"
+      }
+    },
+    {
+      "name": "HabitTracker",
+      "description": null,
+      "language": "JavaScript",
+      "stargazers_count": 0,
+      "forks_count": 0,
+      "size": 29,
+      "pushed_at": "2026-11-10T03:18:24Z",
+      "updated_at": "2026-11-10T03:18:28Z",
+      "html_url": "https://github.com/Ajeet-iitk/HabitTracker",
+      "homepage": null,
+      "has_pages": true,
+      "fork": false,
+      "archived": false,
+      "topics": [],
+      "owner": {
+        "login": "Ajeet-iitk"
+      }
+    },
+    {
+      "name": "Analytics_Assignment",
+      "description": null,
+      "language": "HTML",
+      "stargazers_count": 0,
+      "forks_count": 0,
+      "size": 3,
+      "pushed_at": "2026-11-10T03:18:23Z",
+      "updated_at": "2026-11-10T03:18:27Z",
+      "html_url": "https://github.com/Ajeet-iitk/Analytics_Assignment",
+      "homepage": null,
+      "has_pages": false,
+      "fork": false,
+      "archived": false,
+      "topics": [],
+      "owner": {
+        "login": "Ajeet-iitk"
+      }
+    },
+    {
+      "name": "kushwaha1",
+      "description": null,
+      "language": "HTML",
+      "stargazers_count": 0,
+      "forks_count": 0,
+      "size": 174,
+      "pushed_at": "2026-11-10T03:18:21Z",
+      "updated_at": "2026-11-10T03:18:25Z",
+      "html_url": "https://github.com/Ajeet-iitk/kushwaha1",
+      "homepage": null,
+      "has_pages": true,
+      "fork": false,
+      "archived": false,
+      "topics": [],
+      "owner": {
+        "login": "Ajeet-iitk"
+      }
+    },
+    {
+      "name": "SlotAlarm1",
+      "description": null,
+      "language": null,
+      "stargazers_count": 0,
+      "forks_count": 0,
+      "size": 0,
+      "pushed_at": "2026-11-10T03:18:20Z",
+      "updated_at": "2026-11-10T03:18:23Z",
+      "html_url": "https://github.com/Ajeet-iitk/SlotAlarm1",
+      "homepage": null,
+      "has_pages": false,
+      "fork": false,
+      "archived": false,
+      "topics": [],
+      "owner": {
+        "login": "Ajeet-iitk"
+      }
+    },
+    {
+      "name": "Coding",
+      "description": null,
+      "language": null,
+      "stargazers_count": 0,
+      "forks_count": 0,
+      "size": 0,
+      "pushed_at": "2026-11-10T03:18:18Z",
+      "updated_at": "2026-11-10T03:18:22Z",
+      "html_url": "https://github.com/Ajeet-iitk/Coding",
+      "homepage": null,
+      "has_pages": false,
+      "fork": false,
+      "archived": false,
+      "topics": [],
+      "owner": {
+        "login": "Ajeet-iitk"
+      }
+    },
+    {
+      "name": "spi",
+      "description": null,
+      "language": "HTML",
+      "stargazers_count": 0,
+      "forks_count": 0,
+      "size": 20,
+      "pushed_at": "2026-11-10T03:18:17Z",
+      "updated_at": "2026-11-10T03:18:21Z",
+      "html_url": "https://github.com/Ajeet-iitk/spi",
+      "homepage": null,
+      "has_pages": true,
+      "fork": false,
+      "archived": false,
+      "topics": [],
+      "owner": {
+        "login": "Ajeet-iitk"
+      }
+    },
+    {
+      "name": "F1.1",
+      "description": null,
+      "language": "HTML",
+      "stargazers_count": 0,
+      "forks_count": 1,
+      "size": 95,
+      "pushed_at": "2026-11-10T03:18:14Z",
+      "updated_at": "2026-11-10T03:18:18Z",
+      "html_url": "https://github.com/Ajeet-iitk/F1.1",
+      "homepage": null,
+      "has_pages": true,
+      "fork": false,
+      "archived": false,
+      "topics": [],
+      "owner": {
+        "login": "Ajeet-iitk"
+      }
+    },
+    {
+      "name": "guess",
+      "description": null,
+      "language": "JavaScript",
+      "stargazers_count": 0,
+      "forks_count": 0,
+      "size": 2,
+      "pushed_at": "2026-11-10T03:18:13Z",
+      "updated_at": "2026-11-10T03:18:17Z",
+      "html_url": "https://github.com/Ajeet-iitk/guess",
+      "homepage": null,
+      "has_pages": false,
+      "fork": false,
+      "archived": false,
+      "topics": [],
+      "owner": {
+        "login": "Ajeet-iitk"
+      }
+    },
+    {
+      "name": "cpi",
+      "description": null,
+      "language": "HTML",
+      "stargazers_count": 0,
+      "forks_count": 0,
+      "size": 32,
+      "pushed_at": "2026-11-10T03:18:10Z",
+      "updated_at": "2026-11-10T03:18:13Z",
+      "html_url": "https://github.com/Ajeet-iitk/cpi",
+      "homepage": null,
+      "has_pages": true,
+      "fork": false,
+      "archived": false,
+      "topics": [],
+      "owner": {
+        "login": "Ajeet-iitk"
+      }
+    },
+    {
+      "name": "xvideo1",
+      "description": null,
+      "language": "HTML",
+      "stargazers_count": 0,
+      "forks_count": 0,
+      "size": 49,
+      "pushed_at": "2026-11-10T03:18:08Z",
+      "updated_at": "2026-11-10T03:18:12Z",
+      "html_url": "https://github.com/Ajeet-iitk/xvideo1",
+      "homepage": null,
+      "has_pages": true,
+      "fork": false,
+      "archived": false,
+      "topics": [],
+      "owner": {
+        "login": "Ajeet-iitk"
+      }
+    },
+    {
+      "name": "shortsYT",
+      "description": null,
+      "language": "JavaScript",
+      "stargazers_count": 0,
+      "forks_count": 0,
+      "size": 40,
+      "pushed_at": "2026-11-10T03:18:07Z",
+      "updated_at": "2026-11-10T03:18:11Z",
+      "html_url": "https://github.com/Ajeet-iitk/shortsYT",
+      "homepage": null,
+      "has_pages": false,
+      "fork": false,
+      "archived": false,
+      "topics": [],
+      "owner": {
+        "login": "Ajeet-iitk"
+      }
+    },
+    {
+      "name": "MathuraTrip1",
+      "description": "Bhai, Dheere Chala! - a first-person browser game about five friends, one shaky Innova, and 84 km to Mathura.",
+      "language": "JavaScript",
+      "stargazers_count": 1,
+      "forks_count": 0,
+      "size": 485,
+      "pushed_at": "2026-11-10T03:15:10Z",
+      "updated_at": "2026-11-10T03:15:12Z",
+      "html_url": "https://github.com/Ajeet-iitk/MathuraTrip1",
+      "homepage": "https://ajeet-iitk.github.io/MathuraTrip1/",
+      "has_pages": true,
+      "fork": false,
+      "archived": false,
+      "topics": [
+        "browser-game",
+        "comedy",
+        "driving-game",
+        "github-pages",
+        "javascript",
+        "threejs",
+        "webgl"
+      ],
+      "owner": {
+        "login": "Ajeet-iitk"
+      }
+    },
+    {
+      "name": "wedding-invitation-hritesh",
+      "description": null,
+      "language": null,
+      "stargazers_count": 0,
+      "forks_count": 0,
+      "size": 6523,
+      "pushed_at": "2026-11-09T10:25:08Z",
+      "updated_at": "2026-11-10T07:54:39Z",
+      "html_url": "https://github.com/Ajeet-iitk/wedding-invitation-hritesh",
+      "homepage": null,
+      "has_pages": false,
+      "fork": false,
+      "archived": false,
+      "topics": [],
+      "owner": {
+        "login": "Ajeet-iitk"
+      }
+    },
+    {
+      "name": "koobs",
+      "description": "Your own book reading  manager",
+      "language": null,
+      "stargazers_count": 0,
+      "forks_count": 0,
+      "size": 372,
+      "pushed_at": "2026-11-05T09:26:58Z",
+      "updated_at": "2026-11-05T13:56:12Z",
+      "html_url": "https://github.com/Ajeet-iitk/koobs",
+      "homepage": null,
+      "has_pages": false,
+      "fork": true,
+      "archived": false,
+      "topics": [],
+      "owner": {
+        "login": "Ajeet-iitk"
+      }
+    },
+    {
+      "name": "SlotAlarmClock",
+      "description": null,
+      "language": "Kotlin",
+      "stargazers_count": 0,
+      "forks_count": 0,
+      "size": 133,
+      "pushed_at": "2026-10-16T09:32:12Z",
+      "updated_at": "2026-10-16T09:32:15Z",
+      "html_url": "https://github.com/Ajeet-iitk/SlotAlarmClock",
+      "homepage": null,
+      "has_pages": false,
+      "fork": false,
+      "archived": false,
+      "topics": [],
+      "owner": {
+        "login": "Ajeet-iitk"
+      }
+    },
+    {
+      "name": "GhostTrack",
+      "description": "Useful tool to track location or mobile number",
+      "language": null,
+      "stargazers_count": 0,
+      "forks_count": 0,
+      "size": 295,
+      "pushed_at": "2024-01-11T15:36:46Z",
+      "updated_at": "2026-02-23T07:39:21Z",
+      "html_url": "https://github.com/Ajeet-iitk/GhostTrack",
+      "homepage": "",
+      "has_pages": false,
+      "fork": true,
+      "archived": false,
+      "topics": [],
+      "owner": {
+        "login": "Ajeet-iitk"
+      }
+    },
+    {
+      "name": "Mathematical-Trading-Strategies",
+      "description": "Official repo for submission of assignments in Mathematical Trading Strategies",
+      "language": "Jupyter Notebook",
+      "stargazers_count": 0,
+      "forks_count": 0,
+      "size": 976,
+      "pushed_at": "2023-07-13T13:15:25Z",
+      "updated_at": "2023-07-13T13:14:04Z",
+      "html_url": "https://github.com/Ajeet-iitk/Mathematical-Trading-Strategies",
+      "homepage": null,
+      "has_pages": false,
+      "fork": true,
+      "archived": false,
+      "topics": [],
+      "owner": {
+        "login": "Ajeet-iitk"
+      }
+    },
+    {
+      "name": "Sales-Insights-of-AtliQ-Hardware",
+      "description": null,
+      "language": null,
+      "stargazers_count": 0,
+      "forks_count": 0,
+      "size": 2757,
+      "pushed_at": "2023-05-14T19:45:14Z",
+      "updated_at": "2023-06-01T17:27:47Z",
+      "html_url": "https://github.com/Ajeet-iitk/Sales-Insights-of-AtliQ-Hardware",
+      "homepage": null,
+      "has_pages": false,
+      "fork": true,
+      "archived": false,
+      "topics": [],
+      "owner": {
+        "login": "Ajeet-iitk"
+      }
+    },
+    {
+      "name": "Chinmay-A.github.io",
+      "description": "The website for ShARE IIT, Kanpur",
+      "language": null,
+      "stargazers_count": 0,
+      "forks_count": 0,
+      "size": 13962,
+      "pushed_at": "2022-09-03T17:29:44Z",
+      "updated_at": "2022-08-31T13:13:28Z",
+      "html_url": "https://github.com/Ajeet-iitk/Chinmay-A.github.io",
+      "homepage": null,
+      "has_pages": false,
+      "fork": true,
+      "archived": false,
+      "topics": [],
+      "owner": {
+        "login": "Ajeet-iitk"
+      }
+    },
+    {
+      "name": "ShARE_v1_trial_1",
+      "description": "The website for ShARE IITK",
+      "language": null,
+      "stargazers_count": 0,
+      "forks_count": 0,
+      "size": 1449,
+      "pushed_at": "2022-08-09T06:55:12Z",
+      "updated_at": "2022-08-08T09:44:58Z",
+      "html_url": "https://github.com/Ajeet-iitk/ShARE_v1_trial_1",
+      "homepage": null,
+      "has_pages": false,
+      "fork": true,
+      "archived": false,
+      "topics": [],
+      "owner": {
+        "login": "Ajeet-iitk"
+      }
+    },
+    {
+      "name": "30-Days-Of-React",
+      "description": "30 Days of  React challenge is a step by step guide to learn React in 30 days. It requires HTML, CSS, and JavaScript knowledge. You should be comfortable with JavaScript before you start to React.  If you are not comfortable with JavaScript check out 30DaysOfJavaScript. This is a continuation of 30 Days Of JS.  This challenge may take more than 100 days, follow your own pace. ",
+      "language": null,
+      "stargazers_count": 0,
+      "forks_count": 0,
+      "size": 18494,
+      "pushed_at": "2022-07-22T06:11:00Z",
+      "updated_at": "2022-07-22T07:27:07Z",
+      "html_url": "https://github.com/Ajeet-iitk/30-Days-Of-React",
+      "homepage": "",
+      "has_pages": false,
+      "fork": true,
+      "archived": false,
+      "topics": [],
+      "owner": {
+        "login": "Ajeet-iitk"
+      }
+    },
+    {
+      "name": "30-Days-Of-JavaScript",
+      "description": "30 days of JavaScript programming challenge is a step-by-step guide to learn JavaScript programming language in 30 days. This challenge may take more than 100 days,  please just follow your own pace. ",
+      "language": null,
+      "stargazers_count": 0,
+      "forks_count": 0,
+      "size": 124641,
+      "pushed_at": "2022-07-22T00:16:17Z",
+      "updated_at": "2022-07-22T07:27:52Z",
+      "html_url": "https://github.com/Ajeet-iitk/30-Days-Of-JavaScript",
+      "homepage": "",
+      "has_pages": false,
+      "fork": true,
+      "archived": false,
+      "topics": [],
+      "owner": {
+        "login": "Ajeet-iitk"
+      }
+    },
+    {
+      "name": "css-protips",
+      "description": "A collection of tips to help take your CSS skills pro",
+      "language": null,
+      "stargazers_count": 0,
+      "forks_count": 0,
+      "size": 7195,
+      "pushed_at": "2022-07-21T14:08:21Z",
+      "updated_at": "2022-07-22T07:29:10Z",
+      "html_url": "https://github.com/Ajeet-iitk/css-protips",
+      "homepage": "",
+      "has_pages": false,
+      "fork": true,
+      "archived": false,
+      "topics": [],
+      "owner": {
+        "login": "Ajeet-iitk"
+      }
+    },
+    {
+      "name": "awesome",
+      "description": "😎 Awesome lists about all kinds of interesting topics",
+      "language": null,
+      "stargazers_count": 0,
+      "forks_count": 0,
+      "size": 1410,
+      "pushed_at": "2022-07-20T16:27:04Z",
+      "updated_at": "2022-07-22T07:27:34Z",
+      "html_url": "https://github.com/Ajeet-iitk/awesome",
+      "homepage": "",
+      "has_pages": false,
+      "fork": true,
+      "archived": false,
+      "topics": [],
+      "owner": {
+        "login": "Ajeet-iitk"
+      }
+    },
+    {
+      "name": "50projects50days",
+      "description": "50+ mini web projects using HTML, CSS & JS",
+      "language": null,
+      "stargazers_count": 0,
+      "forks_count": 0,
+      "size": 457,
+      "pushed_at": "2022-07-20T09:34:23Z",
+      "updated_at": "2022-07-22T07:25:51Z",
+      "html_url": "https://github.com/Ajeet-iitk/50projects50days",
+      "homepage": null,
+      "has_pages": false,
+      "fork": true,
+      "archived": false,
+      "topics": [],
+      "owner": {
+        "login": "Ajeet-iitk"
+      }
+    },
+    {
+      "name": "ESO208",
+      "description": "Computational Assignments for the course ESO208.",
+      "language": null,
+      "stargazers_count": 0,
+      "forks_count": 0,
+      "size": 331,
+      "pushed_at": "2022-07-19T13:45:55Z",
+      "updated_at": "2022-07-19T13:36:59Z",
+      "html_url": "https://github.com/Ajeet-iitk/ESO208",
+      "homepage": null,
+      "has_pages": false,
+      "fork": true,
+      "archived": false,
+      "topics": [],
+      "owner": {
+        "login": "Ajeet-iitk"
+      }
+    },
+    {
+      "name": "computer-science",
+      "description": ":mortar_board: Path to a free self-taught education in Computer Science!",
+      "language": null,
+      "stargazers_count": 0,
+      "forks_count": 0,
+      "size": 1160,
+      "pushed_at": "2022-07-19T13:25:02Z",
+      "updated_at": "2022-07-22T07:32:15Z",
+      "html_url": "https://github.com/Ajeet-iitk/computer-science",
+      "homepage": "",
+      "has_pages": false,
+      "fork": true,
+      "archived": false,
+      "topics": [],
+      "owner": {
+        "login": "Ajeet-iitk"
+      }
+    },
+    {
+      "name": "typescript-book",
+      "description": ":books: The definitive guide to TypeScript and possibly the best TypeScript book :book:. Free and Open Source 🌹",
+      "language": null,
+      "stargazers_count": 0,
+      "forks_count": 0,
+      "size": 8692,
+      "pushed_at": "2022-07-15T01:53:00Z",
+      "updated_at": "2022-07-22T06:56:48Z",
+      "html_url": "https://github.com/Ajeet-iitk/typescript-book",
+      "homepage": "https://basarat.gitbook.io/typescript/",
+      "has_pages": false,
+      "fork": true,
+      "archived": false,
+      "topics": [],
+      "owner": {
+        "login": "Ajeet-iitk"
+      }
+    },
+    {
+      "name": "clean-code-javascript",
+      "description": ":bathtub: Clean Code concepts adapted for JavaScript",
+      "language": null,
+      "stargazers_count": 0,
+      "forks_count": 0,
+      "size": 574,
+      "pushed_at": "2022-07-10T17:10:14Z",
+      "updated_at": "2022-07-22T06:58:12Z",
+      "html_url": "https://github.com/Ajeet-iitk/clean-code-javascript",
+      "homepage": null,
+      "has_pages": false,
+      "fork": true,
+      "archived": false,
+      "topics": [],
+      "owner": {
+        "login": "Ajeet-iitk"
+      }
+    },
+    {
+      "name": "git-cheat-sheet",
+      "description": ":octocat: git and git flow cheat sheet",
+      "language": null,
+      "stargazers_count": 0,
+      "forks_count": 0,
+      "size": 792,
+      "pushed_at": "2022-06-11T12:56:30Z",
+      "updated_at": "2022-07-22T06:50:15Z",
+      "html_url": "https://github.com/Ajeet-iitk/git-cheat-sheet",
+      "homepage": "http://bilalarslan.me/git-cheat-sheet/",
+      "has_pages": false,
+      "fork": true,
+      "archived": false,
+      "topics": [],
+      "owner": {
+        "login": "Ajeet-iitk"
+      }
+    },
+    {
+      "name": "ML-For-Beginners",
+      "description": "12 weeks, 26 lessons, 52 quizzes, classic Machine Learning for all",
+      "language": null,
+      "stargazers_count": 0,
+      "forks_count": 0,
+      "size": 177885,
+      "pushed_at": "2022-06-07T14:50:54Z",
+      "updated_at": "2022-06-09T09:54:48Z",
+      "html_url": "https://github.com/Ajeet-iitk/ML-For-Beginners",
+      "homepage": "https://microsoft.github.io/ML-For-Beginners/",
+      "has_pages": false,
+      "fork": true,
+      "archived": false,
+      "topics": [],
+      "owner": {
+        "login": "Ajeet-iitk"
+      }
+    },
+    {
+      "name": "Web-Dev-For-Beginners",
+      "description": "24 Lessons, 12 Weeks, Get Started as a Web Developer",
+      "language": null,
+      "stargazers_count": 0,
+      "forks_count": 0,
+      "size": 64462,
+      "pushed_at": "2022-06-06T14:41:22Z",
+      "updated_at": "2022-06-09T09:58:23Z",
+      "html_url": "https://github.com/Ajeet-iitk/Web-Dev-For-Beginners",
+      "homepage": "https://microsoft.github.io/Web-Dev-For-Beginners/",
+      "has_pages": false,
+      "fork": true,
+      "archived": false,
+      "topics": [],
+      "owner": {
+        "login": "Ajeet-iitk"
+      }
+    },
+    {
+      "name": "Data-Science-For-Beginners",
+      "description": "10 Weeks, 20 Lessons, Data Science for All!",
+      "language": null,
+      "stargazers_count": 0,
+      "forks_count": 0,
+      "size": 79641,
+      "pushed_at": "2022-06-01T21:48:21Z",
+      "updated_at": "2022-06-09T10:03:02Z",
+      "html_url": "https://github.com/Ajeet-iitk/Data-Science-For-Beginners",
+      "homepage": "https://microsoft.github.io/Data-Science-For-Beginners/",
+      "has_pages": false,
+      "fork": true,
+      "archived": false,
+      "topics": [],
+      "owner": {
+        "login": "Ajeet-iitk"
+      }
+    },
+    {
+      "name": "pandas-videos",
+      "description": "Jupyter notebook and datasets from the pandas Q&A video series",
+      "language": null,
+      "stargazers_count": 0,
+      "forks_count": 0,
+      "size": 1915,
+      "pushed_at": "2022-05-16T19:34:29Z",
+      "updated_at": "2022-05-24T19:17:30Z",
+      "html_url": "https://github.com/Ajeet-iitk/pandas-videos",
+      "homepage": "https://www.youtube.com/playlist?list=PL5-da3qGB5ICCsgW1MxlZ0Hq8LL5U3u9y",
+      "has_pages": false,
+      "fork": true,
+      "archived": false,
+      "topics": [],
+      "owner": {
+        "login": "Ajeet-iitk"
+      }
+    },
+    {
+      "name": "ESO208-Asssignments-Autumn-Semester-2021",
+      "description": "This repository is a collection of ESO208 assignments and their MATLAB codes offered in the autumn semester 2021 at IIT Kanpur",
+      "language": null,
+      "stargazers_count": 0,
+      "forks_count": 0,
+      "size": 19976,
+      "pushed_at": "2022-04-08T19:35:46Z",
+      "updated_at": "2022-04-07T21:26:15Z",
+      "html_url": "https://github.com/Ajeet-iitk/ESO208-Asssignments-Autumn-Semester-2021",
+      "homepage": null,
+      "has_pages": false,
+      "fork": true,
+      "archived": false,
+      "topics": [],
+      "owner": {
+        "login": "Ajeet-iitk"
+      }
+    },
+    {
+      "name": "100-days-of-python",
+      "description": "🐍 The Complete Python Pro Bootcamp for 2021",
+      "language": "Jupyter Notebook",
+      "stargazers_count": 0,
+      "forks_count": 0,
+      "size": 392317,
+      "pushed_at": "2022-01-15T10:26:34Z",
+      "updated_at": "2022-01-15T10:26:43Z",
+      "html_url": "https://github.com/Ajeet-iitk/100-days-of-python",
+      "homepage": "",
+      "has_pages": false,
+      "fork": true,
+      "archived": false,
+      "topics": [],
+      "owner": {
+        "login": "Ajeet-iitk"
+      }
+    },
+    {
+      "name": "EC-website",
+      "description": null,
+      "language": null,
+      "stargazers_count": 0,
+      "forks_count": 0,
+      "size": 68679,
+      "pushed_at": "2021-11-01T06:39:11Z",
+      "updated_at": "2021-11-07T07:21:03Z",
+      "html_url": "https://github.com/Ajeet-iitk/EC-website",
+      "homepage": null,
+      "has_pages": false,
+      "fork": true,
+      "archived": false,
+      "topics": [],
+      "owner": {
+        "login": "Ajeet-iitk"
+      }
+    }
+  ]
+}
