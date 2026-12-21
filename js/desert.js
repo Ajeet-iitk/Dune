@@ -3001,14 +3001,14 @@ export class DesertEngine {
 
   _gameEnsureSpice(force) {
     const live = this.spicePatches.filter((s) => s.amount > 0.15);
-    const need = 7 - live.length;
+    const need = 9 - live.length;
     if (need <= 0 && !force) return;
     const pl = this.game && this.game.player;
     for (let n = 0; n < Math.max(need, 0); n += 1) {
       for (let tries = 0; tries < 30; tries += 1) {
-        const x = rand(this.w * 0.08, this.w - this.wall.w - 90);
-        const y = rand(this.h * 0.2, this.h * 0.92);
-        if (pl && dist(x, y, pl.x, pl.y) < 220) continue;
+        const x = pl && tries < 20 ? clamp(pl.x + rand(-520, 520), this.w * 0.06, this.w - this.wall.w - 90) : rand(this.w * 0.08, this.w - this.wall.w - 90);
+        const y = pl && tries < 20 ? clamp(pl.y + rand(-300, 300), this.h * 0.2, this.h * 0.92) : rand(this.h * 0.2, this.h * 0.92);
+        if (pl && dist(x, y, pl.x, pl.y) < 150) continue;
         if (this.rockCircles && this.rockCircles.some((c) => dist(c.x, c.y, x, y) < c.r + 60)) continue;
         if (this.spicePatches.some((s) => dist(s.x, s.y, x, y) < 130)) continue;
         this.spicePatches.push(this._makeSpice(x, y, 1));
@@ -3071,12 +3071,12 @@ export class DesertEngine {
 
     // spice: park on a bloom and work it, which is loud but keeps you alive
     g.harvesting = false;
-    if (!g.over && h.speed < 26 && g.spice < g.cap && g.extract !== 'lift') {
+    if (!g.over && h.speed < 75 && g.spice < g.cap && g.extract !== 'lift') {
       for (const s of this.spicePatches) {
-        if (s.amount > 0.05 && dist(h.x, h.y, s.x, s.y) < s.r * 0.55 + 12) {
+        if (s.amount > 0.05 && dist(h.x, h.y, s.x, s.y) < s.r * 0.95 + 26) {
           g.harvesting = true;
-          s.amount -= dt * 0.09;
-          const gain = dt * 13;
+          s.amount -= dt * 0.07;
+          const gain = dt * 28;
           g.spice = Math.min(g.cap, g.spice + gain);
           g.reserve = Math.min(100, g.reserve + dt * 14);
           g.thumperBank += gain;
@@ -3391,6 +3391,37 @@ export class DesertEngine {
     ctx.textAlign = 'center';
     ctx.fillStyle = 'rgba(255,240,200,0.95)';
     ctx.fillText('YOU', p.x, p.y - 34);
+    // guide: points at the nearest spice bloom, and shows the hold filling
+    if (!g.extract) {
+      let near = null;
+      let nd = 1e9;
+      for (const sp of this.spicePatches) {
+        if (sp.amount <= 0.1) continue;
+        const dd = dist(sp.x, sp.y, p.x, p.y);
+        if (dd < nd) { nd = dd; near = sp; }
+      }
+      if (near && nd > 90) {
+        const a = Math.atan2(near.y - p.y, near.x - p.x);
+        ctx.save();
+        ctx.translate(p.x + Math.cos(a) * 78, p.y + Math.sin(a) * 78);
+        ctx.rotate(a);
+        ctx.fillStyle = 'rgba(255,205,110,0.95)';
+        ctx.strokeStyle = 'rgba(60,30,8,0.7)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(12, 0);
+        ctx.lineTo(-7, -8);
+        ctx.lineTo(-3, 0);
+        ctx.lineTo(-7, 8);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+        ctx.fillStyle = 'rgba(255,225,160,0.95)';
+        ctx.font = '600 9px "IBM Plex Mono", monospace';
+        ctx.fillText(`SPICE ${Math.round(nd / 10) * 10}`, p.x + Math.cos(a) * 78, p.y + Math.sin(a) * 78 + 20);
+      }
+    }
     // worm direction pointers while one is hunting you
     for (const wm of this.worms) {
       if (wm.state !== 'hunt' && wm.state !== 'rise') continue;
