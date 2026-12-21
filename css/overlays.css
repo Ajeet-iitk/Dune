@@ -141,7 +141,6 @@
 }
 
 .worm-sign.is-on .worm-sign__text {
-  animation: signFlicker 1.2s steps(2, end) infinite;
 }
 
 /* Day palette: burnt spice reads on both the cream dunes and the dark title. */

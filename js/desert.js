@@ -176,7 +176,10 @@ export class DesertEngine {
       this._grainsSparks = [];
     }
 
-    this._onResize = this._debounce(() => this.resize(), 180);
+    this._onResize = this._debounce(() => {
+      this.resize();
+      this._draw(); // repaint at once so a resized (cleared) canvas never shows a blank frame
+    }, 180);
     this._onVisibility = () => {
       if (document.hidden) {
         this.running = false;
@@ -2708,6 +2711,7 @@ export class DesertEngine {
           if (avg > 1 / 34) {
             this.quality += 1;
             this.resize();
+            this._draw();
             this._perfGrace = 1.2;
           }
         }

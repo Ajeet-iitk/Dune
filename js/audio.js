@@ -518,6 +518,8 @@ export class AudioEngine extends EventTarget {
   }
 
   sfx(name) {
+    // UI click blips were removed on request; the rest of the effects are untouched.
+    if (name === 'tick') return;
     if (!this._sfxReady()) return;
     const ctx = this.ctx;
     const now = ctx.currentTime;
