@@ -348,3 +348,7 @@ No workflow files, base-path tweaks or build commands are needed: every asset is
 - The page reads your repositories live from the GitHub API and re-checks every 30 minutes while open.
 - `.github/workflows/update-repos.yml` runs daily (03:17 UTC) and commits `data/repos.json`, the archive used when the API is slow or rate-limited. Enable Actions and run it once via **Actions → Update repo archive → Run workflow** to populate it.
 - Every card has a **Play** button: it opens the repo's homepage or GitHub Pages site, and is greyed out for repos with no live build.
+
+## Opening locally
+
+`index.html` loads `js/arrakis.bundle.js`, a classic-script bundle of `js/*.js`, so it works when double-clicked (browsers block ES modules on `file://`). After editing anything in `js/`, run `npm install` once, then `npm run build` to regenerate the bundle.

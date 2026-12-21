@@ -1,0 +1,13 @@
+{
+  "name": "arrakis-field-terminal",
+  "private": true,
+  "version": "1.0.0",
+  "description": "A living desert of code. Edit js/*.js, then run `npm run build` to refresh js/arrakis.bundle.js.",
+  "scripts": {
+    "build": "esbuild js/app.js --bundle --format=iife --target=es2019 --outfile=js/arrakis.bundle.js",
+    "watch": "esbuild js/app.js --bundle --format=iife --target=es2019 --outfile=js/arrakis.bundle.js --watch"
+  },
+  "devDependencies": {
+    "esbuild": "^0.24.0"
+  }
+}
