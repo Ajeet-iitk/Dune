@@ -446,13 +446,14 @@
   }
 
   .worm-sign {
-    top: 20vh;
-    gap: 12px;
+    top: 76px;
+    right: 12px;
+    gap: 8px;
   }
 
   .worm-sign__text {
-    font-size: clamp(0.95rem, 4.7vw, 1.75rem);
-    letter-spacing: 0.05em;
+    font-size: 0.62rem;
+    letter-spacing: 0.14em;
   }
 
   .repo-drawer__panel {
