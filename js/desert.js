@@ -112,6 +112,7 @@ export class DesertEngine {
     this.harvesters = [];
     this.rotateTimer = rand(7, 13);
     this.duneActive = false;
+    this.carryalls = [];
     this.duneMix = 0;
     this.duneTimer = 0;
     this.duneClashTimer = 0;
@@ -615,45 +616,254 @@ export class DesertEngine {
     this._emitStats(true);
   }
 
+  /* New harvesters are airlifted in by a Carryall, as in the films: it flies in
+     high, hovers over a drop zone, lowers the crawler on cables and leaves. */
   _spawnArrival(repo) {
     if (!repo || !repo.name) return null;
-    const padX = 44;
-    const topY = 90;
-    const botY = this.h - 34;
-    const edge = (Math.random() * 4) | 0;
-    let x;
-    let y;
-    let heading;
-    if (edge === 0) {
-      x = rand(this.w * 0.18, this.w * 0.82);
-      y = topY + 4;
-      heading = Math.PI / 2 + rand(-0.5, 0.5);
-    } else if (edge === 1) {
-      x = this.w - padX - 4;
-      y = rand(topY + 20, botY - 20);
-      heading = Math.PI + rand(-0.5, 0.5);
-    } else if (edge === 2) {
-      x = rand(this.w * 0.18, this.w * 0.82);
-      y = botY - 4;
-      heading = -Math.PI / 2 + rand(-0.5, 0.5);
-    } else {
-      x = padX + 4;
-      y = rand(topY + 20, botY - 20);
-      heading = rand(-0.5, 0.5);
-    }
     const h = this._makeHarvester(repo, this.harvesters.length, null);
-    h.x = clamp(x, padX, this.w - padX);
-    h.y = clamp(y, topY, botY);
-    h.heading = heading;
+    const tx = rand(this.w * 0.2, this.w * 0.8);
+    const ty = rand(this.h * 0.3, this.h * 0.76);
+    h.heading = rand(0, TAU);
     h.speed = 0;
-    h.fade = 0;
     h.arriving = true;
     h.leaving = false;
+    if (REDUCED) {
+      h.x = tx;
+      h.y = ty;
+      h.fade = 0;
+    } else {
+      const fromLeft = Math.random() < 0.5;
+      const ang = rand(-0.32, 0.32);
+      const heading = fromLeft ? ang : Math.PI - ang;
+      const D = Math.max(tx, this.w - tx) + 340;
+      const c = {
+        x: tx - Math.cos(heading) * D,
+        y: ty - Math.sin(heading) * D,
+        heading,
+        tx,
+        ty,
+        alt: 1,
+        state: 'in',
+        t: 0,
+        speed: rand(190, 240),
+        rotor: rand(0, TAU),
+        dustT: 0,
+        seed: rand(0, 100),
+        h,
+      };
+      this.carryalls.push(c);
+      h.carried = c;
+      h.fade = 1;
+      h.x = c.x;
+      h.y = c.y;
+      h.heading = heading;
+    }
     this.harvesters.push(h);
     if (!this.repos.some((r) => r.name === repo.name)) this.repos.push(repo);
-    this._ring(h.x, h.y, 70, this.pal.duneLight, 1.1, 0.8);
     this._emitStats(true);
     return h;
+  }
+
+  _updateCarryalls(dt) {
+    for (let i = this.carryalls.length - 1; i >= 0; i -= 1) {
+      const c = this.carryalls[i];
+      c.t += dt;
+      c.rotor += dt * 34;
+      const h = c.h;
+
+      if (c.state === 'in') {
+        const dx = c.tx - c.x;
+        const dy = c.ty - c.y;
+        const d = Math.hypot(dx, dy);
+        const sp = Math.min(c.speed, 38 + d * 0.95);
+        if (d > 5) {
+          c.x += (dx / d) * sp * dt;
+          c.y += (dy / d) * sp * dt;
+        }
+        if (d < 12) {
+          c.state = 'lower';
+          c.t = 0;
+        }
+      } else if (c.state === 'lower') {
+        const k = Math.min(1, c.t / 3.4);
+        c.alt = 1 - k * k * (3 - 2 * k);
+        c.x = c.tx + Math.sin(c.t * 1.7 + c.seed) * 3.5;
+        c.y = c.ty + Math.cos(c.t * 1.3 + c.seed) * 2.5;
+        // rotor downwash blows sand out from under the craft
+        c.dustT -= dt;
+        if (c.dustT <= 0 && this.particles.length < 900) {
+          c.dustT = 0.05;
+          for (let n = 0; n < 3; n += 1) {
+            const a = rand(0, TAU);
+            const sp = rand(50, 120) * (0.5 + (1 - c.alt) * 0.8);
+            this.particles.push({
+              x: c.tx + Math.cos(a) * 14,
+              y: c.ty + Math.sin(a) * 10,
+              vx: Math.cos(a) * sp,
+              vy: Math.sin(a) * sp * 0.7,
+              life: rand(0.7, 1.3),
+              maxLife: 1.3,
+              size: rand(4, 8),
+              color: this.pal.duneLight,
+              drag: 0.9,
+              glow: false,
+              puff: true,
+            });
+          }
+        }
+        if (c.t >= 3.4) {
+          h.carried = null;
+          h.arriving = false;
+          h.x = c.tx;
+          h.y = c.ty;
+          h.phase = 0;
+          this._burst(h.x, h.y, 22, [this.pal.duneLight, this.pal.duneMid, this.pal.accentSoft], 85);
+          this._ring(h.x, h.y, 110, this.pal.duneLight, 1.2, 1);
+          this.shake = Math.max(this.shake, 2);
+          c.state = 'out';
+          c.t = 0;
+        }
+      } else {
+        c.alt = Math.min(1, c.t / 2.6);
+        const sp = 40 + c.t * 120;
+        c.x += Math.cos(c.heading) * sp * dt;
+        c.y += Math.sin(c.heading) * sp * dt;
+        if (c.x < -420 || c.x > this.w + 420 || c.y < -420 || c.y > this.h + 420) {
+          this.carryalls.splice(i, 1);
+        }
+      }
+    }
+  }
+
+  _carryallPose(c) {
+    const small = this.w < 760 ? 0.74 : 1;
+    return { sc: (1 + c.alt * 0.26) * small, ox: c.x, oy: c.y - c.alt * 30 };
+  }
+
+  _carryallShape(ctx) {
+    // fuselage + four swept wings, facing +x
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 64, 11, 0, 0, TAU);
+    for (const wx of [20, -26]) {
+      for (const sd of [-1, 1]) {
+        ctx.moveTo(wx + 12, sd * 8);
+        ctx.lineTo(wx - 14, sd * 8);
+        ctx.lineTo(wx - 26, sd * 60);
+        ctx.lineTo(wx - 4, sd * 60);
+        ctx.closePath();
+      }
+    }
+  }
+
+  _drawCarryallShadows(ctx) {
+    if (!this.carryalls.length) return;
+    const p = this.pal;
+    for (const c of this.carryalls) {
+      const { sc } = this._carryallPose(c);
+      ctx.save();
+      ctx.translate(c.x + 18 + c.alt * 52, c.y + 26 + c.alt * 70);
+      ctx.rotate(c.heading);
+      ctx.scale(sc * 0.96, sc * 0.96);
+      this._carryallShape(ctx);
+      ctx.fillStyle = rgba(p.shadow, 0.16 + (1 - c.alt) * 0.08);
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  _drawCarryalls(ctx) {
+    if (!this.carryalls.length) return;
+    const p = this.pal;
+    const hull = rgba(mix(p.duneDark, p.shadow, 0.8), 0.96);
+    const hullLit = rgba(mix(p.duneLight, p.duneMid, 0.4), 0.55);
+    for (const c of this.carryalls) {
+      const { sc, ox, oy } = this._carryallPose(c);
+      const cos = Math.cos(c.heading);
+      const sin = Math.sin(c.heading);
+      const toWorld = (lx, ly) => [ox + (lx * cos - ly * sin) * sc, oy + (lx * sin + ly * cos) * sc];
+
+      // lift cables down to the slung harvester
+      const h = c.h;
+      if (h && h.carried === c) {
+        const lift = c.alt;
+        const hx = h.x;
+        const hy = h.y - lift * 16;
+        const hs = h.size * (1 + lift * 0.08);
+        const hc = Math.cos(h.heading);
+        const hsn = Math.sin(h.heading);
+        ctx.strokeStyle = rgba(p.ink, 0.55);
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        const pairs = [[26, -6, 18, -10], [26, 6, 18, 10], [-30, -6, -18, -10], [-30, 6, -18, 10]];
+        for (const [lx, ly, qx, qy] of pairs) {
+          const [ax, ay] = toWorld(lx, ly);
+          ctx.moveTo(ax, ay);
+          ctx.lineTo(hx + (qx * hc - qy * hsn) * hs, hy + (qx * hsn + qy * hc) * hs);
+        }
+        ctx.stroke();
+      }
+
+      ctx.save();
+      ctx.translate(ox, oy);
+      ctx.rotate(c.heading);
+      ctx.scale(sc, sc);
+
+      // wings
+      ctx.fillStyle = hull;
+      ctx.strokeStyle = rgba(p.duneLight, 0.4);
+      ctx.lineWidth = 1.2;
+      this._carryallShape(ctx);
+      ctx.fill();
+      ctx.stroke();
+
+      // fuselage highlight + canopy
+      ctx.beginPath();
+      ctx.ellipse(-2, -3, 52, 3.4, 0, 0, TAU);
+      ctx.fillStyle = hullLit;
+      ctx.fill();
+      ctx.beginPath();
+      ctx.ellipse(46, 0, 9, 5.5, 0, 0, TAU);
+      ctx.fillStyle = rgba(p.glow, 0.5);
+      ctx.fill();
+
+      // four lift rotors at the wing tips
+      for (const wx of [20, -26]) {
+        for (const sd of [-1, 1]) {
+          const rx = wx - 15;
+          const ry = sd * 60;
+          ctx.beginPath();
+          ctx.arc(rx, ry, 15, 0, TAU);
+          ctx.fillStyle = rgba(p.haze, 0.14);
+          ctx.fill();
+          ctx.strokeStyle = rgba(p.duneLight, 0.35);
+          ctx.beginPath();
+          ctx.arc(rx, ry, 15, 0, TAU);
+          ctx.stroke();
+          ctx.strokeStyle = rgba(p.ink, 0.45);
+          ctx.beginPath();
+          const spin = c.rotor + wx;
+          ctx.moveTo(rx + Math.cos(spin) * 15, ry + Math.sin(spin) * 15);
+          ctx.lineTo(rx - Math.cos(spin) * 15, ry - Math.sin(spin) * 15);
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.arc(rx, ry, 5.5, 0, TAU);
+          ctx.fillStyle = hull;
+          ctx.fill();
+          ctx.beginPath();
+          ctx.arc(rx, ry, 2.4, 0, TAU);
+          ctx.fillStyle = rgba(p.accentSoft, 0.9);
+          ctx.fill();
+        }
+      }
+
+      // tail beacon
+      const blink = Math.max(0, Math.sin(this.time * 5 + c.seed));
+      ctx.beginPath();
+      ctx.arc(-60, 0, 2.2, 0, TAU);
+      ctx.fillStyle = rgba(p.accent, 0.35 + blink * 0.65);
+      ctx.fill();
+      ctx.restore();
+    }
   }
 
   _rotateCast() {
@@ -667,7 +877,7 @@ export class DesertEngine {
     const live = this.harvesters.filter((h) => !h.leaving);
     const pickLeaver = () => {
       const candidates = live.filter(
-        (h) => !(this.highlight.name === h.repo.name && now < this.highlight.until)
+        (h) => !h.carried && !(this.highlight.name === h.repo.name && now < this.highlight.until)
       );
       return candidates.length ? pick(candidates) : null;
     };
@@ -993,7 +1203,7 @@ export class DesertEngine {
     let best = null;
     let bestD = Infinity;
     for (const h of this.harvesters) {
-      if (h.leaving || h.fade < 0.35) continue;
+      if (h.leaving || h.carried || h.fade < 0.35) continue;
       const d = dist(x, y, h.x, h.y);
       if (d < 36 * h.size + 8 && d < bestD) {
         best = h;
@@ -1303,13 +1513,20 @@ export class DesertEngine {
           this._burst(h.x, h.y, 12, [this.pal.duneLight, this.pal.duneMid], 48);
           this._emitStats(true);
         }
-      } else if (h.arriving) {
+      } else if (h.arriving && !h.carried) {
         h.fade = Math.min(1, h.fade + dt / 1.6);
         if (h.fade >= 1) h.arriving = false;
       }
     }
 
     for (const h of this.harvesters) {
+      if (h.carried) {
+        // slung under a Carryall: it only follows the aircraft
+        h.x = h.carried.x;
+        h.y = h.carried.y;
+        h.heading = h.carried.heading;
+        continue;
+      }
       h.phase += dt;
       h.panic = Math.max(0, h.panic - dt);
       h.pingT -= dt;
@@ -1780,10 +1997,12 @@ export class DesertEngine {
     this._drawWormTrails(ctx);
     this._drawHarvesterTracks(ctx);
     this._drawThumperGround(ctx);
+    this._drawCarryallShadows(ctx);
     this._drawHarvesters(ctx);
     this._drawWorms(ctx);
     this._drawThumpers(ctx);
     this._drawParticles(ctx);
+    this._drawCarryalls(ctx);
     this._drawRipples(ctx);
     this._drawPointerWake(ctx);
     this._drawArmedGhost(ctx);
@@ -2203,11 +2422,12 @@ export class DesertEngine {
         ctx.stroke();
       }
 
+      const lift = h.carried ? h.carried.alt : 0;
       ctx.save();
       ctx.globalAlpha = h.fade;
-      ctx.translate(h.x, h.y);
+      ctx.translate(h.x, h.y - lift * 16);
       ctx.rotate(h.heading);
-      ctx.scale(size, size);
+      ctx.scale(size * (1 + lift * 0.08), size * (1 + lift * 0.08));
 
       // night headlights sweeping the sand ahead of the intake
       if (this.nightT > 0.25) {
@@ -2226,8 +2446,8 @@ export class DesertEngine {
 
       // shadow
       ctx.save();
-      ctx.translate(5, 7);
-      ctx.fillStyle = rgba(p.shadow, 0.26);
+      ctx.translate(5 + lift * 22, 7 + lift * 34);
+      ctx.fillStyle = rgba(p.shadow, 0.26 * (1 - lift * 0.35));
       roundRect(ctx, -24, -17, 50, 34, 10);
       ctx.fill();
       ctx.restore();
@@ -2881,6 +3101,7 @@ export class DesertEngine {
     this._updateRipples(dt);
     this._updateSpice(dt);
     this._updateHarvesters(dt);
+    this._updateCarryalls(dt);
     this._updateWorms(dt);
     this._updateThumpers(dt);
     this._updateCamera(dt);

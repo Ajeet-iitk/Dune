@@ -343,6 +343,10 @@ No workflow files, base-path tweaks or build commands are needed: every asset is
 
 </div>
 
+## Carryall deliveries
+
+When the cast rotates, new harvesters are airlifted in: a four-rotor Carryall flies over the dunes, hovers, lowers the crawler on cables with rotor downwash kicking up sand, releases it and climbs away. (Reduced-motion users get a simple fade-in.)
+
 ## Harvester cards
 
 Each repo card is a machine bay: a top-down crawler in the language colour, sized by repo footprint, with a hopper that fills with its spice-yield score. Treads roll and the intake rotor spins on hover.
