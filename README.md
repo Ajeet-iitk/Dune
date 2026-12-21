@@ -343,6 +343,10 @@ No workflow files, base-path tweaks or build commands are needed: every asset is
 
 </div>
 
+## Worm vs harvester drama (Dune mode)
+
+Every ~10 s a Shai-Hulud hunts a harvester. Usually a Carryall answers the distress call: if it hooks the crawler before the maw closes the harvester is **saved** and dropped far from the worms; if it is late the harvester is **lost**. A small SAVED / LOST score pill tracks the battle (reset each time you enter Dune mode).
+
 ## Carryall deliveries
 
 When the cast rotates, new harvesters are airlifted in: a four-rotor Carryall flies over the dunes, hovers, lowers the crawler on cables with rotor downwash kicking up sand, releases it and climbs away. (Reduced-motion users get a simple fade-in.)

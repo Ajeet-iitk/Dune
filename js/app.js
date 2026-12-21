@@ -60,6 +60,9 @@ const duneToggle = $('dune-toggle');
 const menuDune = $('menu-dune');
 const duneExit = $('dune-exit');
 const duneVeil = $('dune-veil');
+const duneSaved = $('dune-saved');
+const duneLost = $('dune-lost');
+const duneScoreEl = $('dune-score');
 const duneThumperBtn = $('dune-thumper');
 const duneThumperLabel = $('dune-thumper-label');
 const duneThumperCount = $('dune-thumper-count');
@@ -324,6 +327,12 @@ function setStat(el, key, value) {
   el.textContent = value;
 }
 
+function pulseScore(kind) {
+  duneScoreEl.classList.remove('is-saved', 'is-lost');
+  void duneScoreEl.offsetWidth;
+  duneScoreEl.classList.add(kind === 'saved' ? 'is-saved' : 'is-lost');
+}
+
 function updateStats(s) {
   if (!s) return;
   setStat(stat.spice, 'spice', pad(s.spice, 4));
@@ -333,6 +342,14 @@ function updateStats(s) {
   setStat(stat.thumpers, 'thumpers', `${s.thumpers}/${s.maxThumpers}`);
   if (duneThumperCount) setStat(duneThumperCount, 'duneThumpers', `${s.thumpers}/${s.maxThumpers}`);
   setStat(stat.wind, 'wind', String(s.wind));
+  if (duneSaved && statCache.saved !== s.saved) {
+    if (statCache.saved !== undefined && duneScoreEl) pulseScore('saved');
+    setStat(duneSaved, 'saved', pad(s.saved || 0, 2));
+  }
+  if (duneLost && statCache.lost !== s.lost) {
+    if (statCache.lost !== undefined && duneScoreEl) pulseScore('lost');
+    setStat(duneLost, 'lost', pad(s.lost || 0, 2));
+  }
 
   const windPct = clamp(Math.round((Number(s.wind) / 70) * 100), 6, 100);
   if (statCache.windPct !== windPct) {

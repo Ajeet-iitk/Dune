@@ -113,6 +113,8 @@ export class DesertEngine {
     this.rotateTimer = rand(7, 13);
     this.duneActive = false;
     this.carryalls = [];
+    this.huntTimer = 0;
+    this.duneScore = { saved: 0, lost: 0 };
     this.duneMix = 0;
     this.duneTimer = 0;
     this.duneClashTimer = 0;
@@ -342,8 +344,8 @@ export class DesertEngine {
     const count = Math.ceil(this.h / 32) + 8;
     this.dunes = Array.from({ length: count }, (_, i) => ({
       y: (i / count) * (this.h + 80) - 40 + rand(-14, 14),
-      amp: rand(7, 24),
-      freq: rand(0.0014, 0.0058),
+      amp: rand(5, 15),
+      freq: rand(0.0032, 0.0115),
       phase: rand(0, TAU),
       drift: rand(0.035, 0.15) * (Math.random() > 0.5 ? 1 : -1),
       width: rand(1, 2.8),
@@ -357,7 +359,7 @@ export class DesertEngine {
      sharp slip-face crests, fine wind ripples) baked once per resize into two
      small alpha layers (sunlit / shaded) that are tinted and drifted per frame. */
   _buildRelief() {
-    const sc = 0.3;
+    const sc = 0.4;
     const span = Math.ceil(this.w * 1.3);
     const pw = Math.max(16, Math.ceil(span * sc));
     const ph = Math.max(16, Math.ceil(this.h * sc));
@@ -374,13 +376,13 @@ export class DesertEngine {
       const Y = y * inv;
       for (let x = 0; x < pw; x += 1) {
         const X = x * inv;
-        const wx = X + Math.sin(Y * 0.011 + seed) * 70 + Math.sin(Y * 0.027 + X * 0.006 + seed * 2) * 26;
-        const wy = Y + Math.sin(X * 0.008 + seed * 3) * 60;
+        const wx = X + Math.sin(Y * 0.024 + seed) * 34 + Math.sin(Y * 0.06 + X * 0.012 + seed * 2) * 12;
+        const wy = Y + Math.sin(X * 0.019 + seed * 3) * 26;
         const along = wx * ca + wy * sa;
         const across = wy * ca - wx * sa;
-        let hgt = saw(along / 380) + saw((along * 0.92 - across * 0.38 + 140) / 205 + 0.37) * 0.45;
+        let hgt = saw(along / 150) + saw((along * 0.92 - across * 0.38 + 140) / 84 + 0.37) * 0.5;
         hgt += Math.sin(X * 0.004 + seed) * 0.1 + Math.sin(Y * 0.006 + X * 0.002) * 0.08;
-        hgt += Math.sin(along / 13 + Math.sin(across * 0.04) * 2.4) * 0.012;
+        hgt += Math.sin(along / 6.5 + Math.sin(across * 0.09) * 2.4) * 0.014;
         H[y * pw + x] = hgt;
       }
     }
@@ -435,9 +437,9 @@ export class DesertEngine {
     ctx.save();
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'low';
-    ctx.globalAlpha = lerp(0.36, 0.5, nt);
+    ctx.globalAlpha = lerp(0.24, 0.38, nt);
     ctx.drawImage(this._reliefShade, sx, 0, sw, sh, 0, 0, this.w, this.h);
-    ctx.globalAlpha = lerp(0.36, 0.12, nt);
+    ctx.globalAlpha = lerp(0.3, 0.1, nt);
     ctx.drawImage(this._reliefLight, sx, 0, sw, sh, 0, 0, this.w, this.h);
     ctx.restore();
   }
@@ -671,6 +673,75 @@ export class DesertEngine {
       c.rotor += dt * 34;
       const h = c.h;
 
+      if (c.state === 'wait') {
+        c.wait -= dt;
+        if (c.wait <= 0) {
+          c.state = 'rin';
+          c.t = 0;
+        }
+        continue;
+      }
+
+      if (c.state === 'rin' || c.state === 'hook') {
+        if (!h || !this.harvesters.includes(h)) {
+          c.state = 'out';
+          c.t = 0;
+          continue;
+        }
+        const dx = h.x - c.x;
+        const dy = h.y - c.y;
+        const d = Math.hypot(dx, dy) || 1;
+        c.heading += clamp(angleDiff(c.heading, Math.atan2(dy, dx)), -4 * dt, 4 * dt);
+        if (c.state === 'rin') {
+          const sp = Math.min(c.speed, 90 + d * 2.2);
+          c.x += (dx / d) * sp * dt;
+          c.y += (dy / d) * sp * dt;
+          c.alt = Math.max(0.35, c.alt - dt * 0.2);
+          if (d < 26) {
+            c.state = 'hook';
+            c.t = 0;
+          }
+        } else {
+          const k = Math.min(1, dt * 7);
+          c.x += dx * k;
+          c.y += dy * k;
+          c.alt = Math.max(0.2, 0.4 - c.t * 0.25);
+          if (c.t >= 0.8) {
+            h.carried = c;
+            h.fade = 1;
+            if (h.hunted) h.hunted.prey = null;
+            h.hunted = null;
+            this.duneScore.saved += 1;
+            this.onToast(`SAVED · ${h.repo.name.toUpperCase()} LIFTED FROM THE SAND`, 'success');
+            this.onWormSign('HARVESTER SAVED');
+            this._ring(h.x, h.y, 150, this.pal.accentSoft, 1.2, 1.6);
+            const spot = this._safeDropPoint(h);
+            c.tx = spot.x;
+            c.ty = spot.y;
+            c.state = 'carry';
+            c.t = 0;
+            this._emitStats(true);
+          }
+        }
+        continue;
+      }
+
+      if (c.state === 'carry') {
+        const dx = c.tx - c.x;
+        const dy = c.ty - c.y;
+        const d = Math.hypot(dx, dy) || 1;
+        c.heading += clamp(angleDiff(c.heading, Math.atan2(dy, dx)), -2.2 * dt, 2.2 * dt);
+        c.alt = Math.min(0.9, 0.2 + c.t * 0.9);
+        const sp = Math.min(250, 50 + d * 1.1);
+        c.x += (dx / d) * sp * dt;
+        c.y += (dy / d) * sp * dt;
+        if (d < 14) {
+          c.state = 'lower';
+          c.t = 0;
+        }
+        continue;
+      }
+
       if (c.state === 'in') {
         const dx = c.tx - c.x;
         const dy = c.ty - c.y;
@@ -685,7 +756,8 @@ export class DesertEngine {
           c.t = 0;
         }
       } else if (c.state === 'lower') {
-        const k = Math.min(1, c.t / 3.4);
+        const dur = c.lowerDur || 3.4;
+        const k = Math.min(1, c.t / dur);
         c.alt = 1 - k * k * (3 - 2 * k);
         c.x = c.tx + Math.sin(c.t * 1.7 + c.seed) * 3.5;
         c.y = c.ty + Math.cos(c.t * 1.3 + c.seed) * 2.5;
@@ -711,7 +783,7 @@ export class DesertEngine {
             });
           }
         }
-        if (c.t >= 3.4) {
+        if (c.t >= dur) {
           h.carried = null;
           h.arriving = false;
           h.x = c.tx;
@@ -877,7 +949,7 @@ export class DesertEngine {
     const live = this.harvesters.filter((h) => !h.leaving);
     const pickLeaver = () => {
       const candidates = live.filter(
-        (h) => !h.carried && !(this.highlight.name === h.repo.name && now < this.highlight.until)
+        (h) => !h.carried && !h.hunted && !(this.highlight.name === h.repo.name && now < this.highlight.until)
       );
       return candidates.length ? pick(candidates) : null;
     };
@@ -950,6 +1022,9 @@ export class DesertEngine {
     if (next) {
       this.sceneVisible = true;
       this.duneTimer = 0.5;
+      this.huntTimer = 4;
+      this.duneScore = { saved: 0, lost: 0 };
+      this._emitStats(true);
       this.duneClashTimer = 1.3;
       this.duneSpiceTimer = 0.15;
       this.rotateTimer = Math.min(this.rotateTimer, 2.2);
@@ -1405,20 +1480,20 @@ export class DesertEngine {
 
   _duneClash() {
     if (!this.harvesters.length || !this.worms.length) return;
-    const active = this.harvesters.filter((h) => !h.leaving && !h.arriving);
+    const active = this.harvesters.filter((h) => !h.leaving && !h.arriving && !h.carried && !h.hunted);
     if (!active.length) return;
     const h = pick(active);
     let worm = null;
     let wd = Infinity;
     for (const w of this.worms) {
-      if (w.state === 'rise' || w.state === 'surface') continue;
+      if (w.state === 'rise' || w.state === 'surface' || w.state === 'hunt') continue;
       const d = dist(w.x, w.y, h.x, h.y);
       if (d < wd) {
         wd = d;
         worm = w;
       }
     }
-    if (!worm) worm = pick(this.worms);
+    if (!worm) return;
     const ang = rand(0, TAU);
     const x = clamp(h.x + Math.cos(ang) * rand(74, 128), 60, this.w - 60);
     const y = clamp(h.y + Math.sin(ang) * rand(64, 104), 100, this.h - 50);
@@ -1457,6 +1532,123 @@ export class DesertEngine {
     }
   }
 
+  _startHunt() {
+    if (this.worms.filter((w) => w.state === 'hunt' || (w.state === 'rise' && w.targetHarvester)).length >= 2) return;
+    const free = this.harvesters.filter(
+      (h) => !h.leaving && !h.arriving && !h.carried && !h.hunted && h.fade > 0.9
+    );
+    if (!free.length) return;
+    const h = pick(free);
+    let worm = null;
+    let wd = Infinity;
+    for (const w of this.worms) {
+      if (w.state !== 'roam') continue;
+      const d = dist(w.x, w.y, h.x, h.y);
+      if (d < 300) continue; // keep the chase fair: the prey needs a head start
+      if (d < wd) {
+        wd = d;
+        worm = w;
+      }
+    }
+    if (!worm) return;
+    worm.state = 'hunt';
+    worm.stateT = 0;
+    worm.prey = h;
+    worm.lure = null;
+    h.hunted = worm;
+    h.panic = Math.max(h.panic, 3);
+    this.onWormSign('SHAI-HULUD IS HUNTING');
+    this.onToast(`HUNT · SHAI-HULUD CLOSES ON ${h.repo.name.toUpperCase()}`, 'danger');
+    if (this.audio) this.audio.sfx('rumble');
+    this.shake = Math.max(this.shake, 4);
+
+    // Most of the time a Carryall answers the distress call; timing decides if it is in time.
+    if (Math.random() < 0.82) {
+      const etaWorm = wd / 168;
+      this._dispatchRescue(h, etaWorm);
+    }
+  }
+
+  _dispatchRescue(h, etaWorm) {
+    const edges = [
+      [h.x, -1],
+      [this.w - h.x, 1],
+    ];
+    const toLeft = h.x < this.w - h.x;
+    const sx = toLeft ? -340 : this.w + 340;
+    const sy = clamp(h.y + rand(-160, 160), 40, this.h - 40);
+    void edges;
+    const speed = 340;
+    const D = dist(sx, sy, h.x, h.y);
+    // the prey flees, so the real strike comes later than the straight-line estimate
+    const wait = Math.max(0, etaWorm * 1.25 + rand(-1.0, 1.5) - D / speed);
+    const heading = Math.atan2(h.y - sy, h.x - sx);
+    this.carryalls.push({
+      x: sx,
+      y: sy,
+      heading,
+      tx: h.x,
+      ty: h.y,
+      alt: 1,
+      state: 'wait',
+      wait,
+      t: 0,
+      speed,
+      rotor: rand(0, TAU),
+      dustT: 0,
+      seed: rand(0, 100),
+      lowerDur: 2.2,
+      rescue: true,
+      h,
+    });
+  }
+
+  _safeDropPoint(h) {
+    let best = null;
+    let bestScore = -1;
+    for (let i = 0; i < 14; i += 1) {
+      const x = rand(this.w * 0.12, this.w * 0.88);
+      const y = rand(this.h * 0.26, this.h * 0.8);
+      let m = dist(x, y, h.x, h.y) > 300 ? Infinity : 0;
+      for (const w of this.worms) m = Math.min(m, dist(x, y, w.x, w.y));
+      if (m > bestScore) {
+        bestScore = m;
+        best = { x, y };
+      }
+    }
+    return best || { x: this.w * 0.5, y: this.h * 0.5 };
+  }
+
+  _devourHarvester(h, w) {
+    const idx = this.harvesters.indexOf(h);
+    if (idx >= 0) this.harvesters.splice(idx, 1);
+    this.repos = this.repos.filter((r) => r.name !== h.repo.name);
+    if (this.hoverRepo === h.repo) {
+      this.hoverRepo = null;
+      this.onHover(null);
+    }
+    h.hunted = null;
+    for (const c of this.carryalls) {
+      if (c.h === h && c.rescue && c.state !== 'carry' && c.state !== 'lower' && c.state !== 'out') {
+        c.state = 'out';
+        c.t = 0;
+        c.h = null;
+      }
+    }
+    this.duneScore.lost += 1;
+    this.shake = 16;
+    this.flash = 0.8;
+    this._burst(w.x, w.y, 80, [this.pal.duneLight, this.pal.duneMid, this.pal.accent, this.pal.accentSoft], 240);
+    this._ring(w.x, w.y, 280, this.pal.accent, 1.8, 2.2);
+    this._emitSpice(w.x, w.y, 22);
+    this.spicePatches.push(this._makeSpice(w.x, w.y, 1.1));
+    if (this.spicePatches.length > 16) this.spicePatches.shift();
+    if (this.audio) this.audio.sfx('breach');
+    this.onToast(`HARVESTER LOST · ${h.repo.name.toUpperCase()}`, 'danger');
+    this.onWormSign('HARVESTER LOST');
+    this._emitStats(true);
+  }
+
   _updateDune(dt) {
     const target = this.duneActive ? 1 : 0;
     this.duneMix = lerp(this.duneMix, target, 1 - Math.pow(0.05, dt));
@@ -1465,6 +1657,13 @@ export class DesertEngine {
       return;
     }
     if (this.duneMix < 0.02) return;
+
+    // Worm vs harvester drama: a worm hunts a crawler, a Carryall may snatch it away.
+    this.huntTimer -= dt;
+    if (this.huntTimer <= 0) {
+      this.huntTimer = rand(8, 13);
+      this._startHunt();
+    }
 
     // A worm erupts beside a harvester every few seconds.
     this.duneClashTimer -= dt;
@@ -1520,6 +1719,17 @@ export class DesertEngine {
     }
 
     for (const h of this.harvesters) {
+      const hw = h.hunted;
+      if (!h.carried && hw && hw.state === 'rise' && hw.targetHarvester === h) {
+        // dragged into the opening maw
+        const k = Math.min(1, dt * 2.2);
+        h.x += (hw.x - h.x) * k;
+        h.y += (hw.y - h.y) * k;
+        h.speed = 0;
+        h.fade = Math.max(0.25, 1 - hw.stateT / 1.5);
+        continue;
+      }
+      if (!h.carried && h.fade < 1 && !h.arriving && !h.leaving) h.fade = Math.min(1, h.fade + dt * 2);
       if (h.carried) {
         // slung under a Carryall: it only follows the aircraft
         h.x = h.carried.x;
@@ -1724,6 +1934,29 @@ export class DesertEngine {
         if (w.x > this.w - 150) desired = lerp(desired, Math.PI, 0.22);
         if (w.y < 140) desired = lerp(desired, Math.PI / 2, 0.22);
         if (w.y > this.h - 100) desired = lerp(desired, -Math.PI / 2, 0.22);
+      } else if (w.state === 'hunt') {
+        const prey = w.prey;
+        if (!prey || !this.harvesters.includes(prey) || prey.carried || prey.leaving || !this.duneActive) {
+          if (prey) prey.hunted = null;
+          w.prey = null;
+          w.state = 'roam';
+          w.cooldown = 2;
+        } else {
+          prey.panic = Math.max(prey.panic, 1.5);
+          desired = Math.atan2(prey.y - w.y, prey.x - w.x);
+          targetSpeed = 168;
+          if (dist(w.x, w.y, prey.x, prey.y) < 38) {
+            w.state = 'rise';
+            w.stateT = 0;
+            w.targetHarvester = prey;
+            w.mawTarget = 1;
+            w.speed = 0;
+            this.onWormSign('THE MAW OPENS');
+            if (this.audio) this.audio.sfx('breach');
+            this.shake = Math.max(this.shake, 9);
+            this._ring(w.x, w.y, 240, this.pal.accent, 1.6, 2);
+          }
+        }
       } else if (w.state === 'lure') {
         const t = w.lure;
         if (!t || !this.thumpers.includes(t)) {
@@ -1764,6 +1997,33 @@ export class DesertEngine {
         if (w.pulseTimer <= 0) {
           w.pulseTimer = 0.38;
           this._ring(w.x, w.y, 70 + w.radius * 2.4, this.pal.duneLight, 1.0, 0.7);
+        }
+        if (w.targetHarvester) {
+          const ph = w.targetHarvester;
+          const hooking = this.carryalls.some((c) => c.h === ph && c.state === 'hook');
+          if (ph.carried) {
+            // snatched out of the maw by a Carryall
+            ph.hunted = null;
+            w.targetHarvester = null;
+            w.prey = null;
+            this.onWormSign('SNATCHED FROM THE MAW');
+            this.shake = Math.max(this.shake, 8);
+            this._burst(w.x, w.y, 40, [this.pal.duneLight, this.pal.duneMid], 200);
+            w.state = 'dive';
+            w.stateT = 0;
+            w.diveHeading = w.heading;
+            w.cooldown = rand(5, 9);
+            w.mawTarget = 0;
+          } else if (w.stateT > 1.25 && !hooking) {
+            w.targetHarvester = null;
+            w.prey = null;
+            this._devourHarvester(ph, w);
+            w.state = 'dive';
+            w.stateT = 0;
+            w.diveHeading = w.heading;
+            w.cooldown = rand(5, 9);
+            w.mawTarget = 0;
+          }
         }
         if (w.stateT > 1.25 && w.targetThumper) {
           const t = w.targetThumper;
@@ -1826,7 +2086,7 @@ export class DesertEngine {
 
       if (w.state !== 'rise' && w.state !== 'surface') {
         const diff = angleDiff(w.heading, desired);
-        const turn = w.state === 'lure' ? 3.2 : 1.7;
+        const turn = w.state === 'lure' || w.state === 'hunt' ? 3.2 : 1.7;
         w.heading += clamp(diff, -turn * dt, turn * dt);
         w.speed = lerp(w.speed, targetSpeed, 1 - Math.pow(0.05, dt));
         w.x += Math.cos(w.heading) * w.speed * dt;
@@ -1951,6 +2211,8 @@ export class DesertEngine {
       lured: this.worms.filter((w) => w.state === 'lure' || w.state === 'rise').length,
       wind: Math.round(this.wind * 2.6),
       armed: this.armed,
+      saved: this.duneScore.saved,
+      lost: this.duneScore.lost,
       night: this.nightT > 0.5,
       x: Math.round(this.pointer.x),
       y: Math.round(this.pointer.y),

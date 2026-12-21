@@ -426,7 +426,6 @@ html.dune-mode .nav,
 html.dune-mode .audio-dock,
 html.dune-mode .toasts,
 html.dune-mode .arm-banner,
-html.dune-mode .worm-sign,
 html.dune-mode .repo-tip {
   opacity: 0 !important;
   pointer-events: none !important;
@@ -495,6 +494,80 @@ html.dune-mode .audio-dock {
   color: var(--ui-dim);
   font-size: 10px;
   letter-spacing: 0.12em;
+}
+
+/* rescue score, shown only in Dune mode */
+.dune-score {
+  position: fixed;
+  top: 22px;
+  left: 50%;
+  z-index: 90;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 20px;
+  border: 1px solid rgba(255, 190, 120, 0.4);
+  border-radius: 999px;
+  background: rgba(16, 10, 6, 0.74);
+  color: var(--ui-ink);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.18em;
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(-50%, -14px);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  transition: opacity 0.5s ease 0.8s, transform 0.6s var(--ease) 0.8s, border-color 0.4s ease, box-shadow 0.4s ease;
+}
+
+html.dune-mode .dune-score {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+.dune-score__item {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.dune-score__item i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+
+.dune-score__item--saved i {
+  background: var(--teal, #93d9c8);
+  box-shadow: 0 0 10px var(--teal, #93d9c8);
+}
+
+.dune-score__item--lost i {
+  background: #ff5a3c;
+  box-shadow: 0 0 10px #ff5a3c;
+}
+
+.dune-score__item b {
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+}
+
+.dune-score__sep {
+  width: 1px;
+  height: 16px;
+  background: rgba(255, 190, 120, 0.3);
+}
+
+.dune-score.is-saved {
+  border-color: var(--teal, #93d9c8);
+  box-shadow: 0 0 28px rgba(147, 217, 200, 0.45);
+}
+
+.dune-score.is-lost {
+  border-color: #ff5a3c;
+  box-shadow: 0 0 28px rgba(255, 90, 60, 0.5);
 }
 
 .dune-tools {
