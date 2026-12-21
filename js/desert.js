@@ -313,6 +313,7 @@ export class DesertEngine {
     this.sceneVisible = this.duneActive || window.scrollY < this.h * 0.82;
 
     this._buildDunes();
+    this._buildRelief();
     this._seedSandStreaks();
     this._seedGrains();
     this._seedStars();
@@ -349,6 +350,95 @@ export class DesertEngine {
       tone: Math.random(),
       big: Math.random() > 0.78,
     }));
+  }
+
+  /* Lit dune relief: a wind-shaped height field (long gentle windward slopes,
+     sharp slip-face crests, fine wind ripples) baked once per resize into two
+     small alpha layers (sunlit / shaded) that are tinted and drifted per frame. */
+  _buildRelief() {
+    const sc = 0.3;
+    const span = Math.ceil(this.w * 1.3);
+    const pw = Math.max(16, Math.ceil(span * sc));
+    const ph = Math.max(16, Math.ceil(this.h * sc));
+    const inv = 1 / sc;
+    const seed = Math.random() * 100;
+    const saw = (u) => {
+      u -= Math.floor(u);
+      return u < 0.86 ? Math.pow(u / 0.86, 1.6) : 1 - (u - 0.86) / 0.14;
+    };
+    const ca = Math.cos(-0.42);
+    const sa = Math.sin(-0.42);
+    const H = new Float32Array(pw * ph);
+    for (let y = 0; y < ph; y += 1) {
+      const Y = y * inv;
+      for (let x = 0; x < pw; x += 1) {
+        const X = x * inv;
+        const wx = X + Math.sin(Y * 0.011 + seed) * 70 + Math.sin(Y * 0.027 + X * 0.006 + seed * 2) * 26;
+        const wy = Y + Math.sin(X * 0.008 + seed * 3) * 60;
+        const along = wx * ca + wy * sa;
+        const across = wy * ca - wx * sa;
+        let hgt = saw(along / 380) + saw((along * 0.92 - across * 0.38 + 140) / 205 + 0.37) * 0.45;
+        hgt += Math.sin(X * 0.004 + seed) * 0.1 + Math.sin(Y * 0.006 + X * 0.002) * 0.08;
+        hgt += Math.sin(along / 13 + Math.sin(across * 0.04) * 2.4) * 0.012;
+        H[y * pw + x] = hgt;
+      }
+    }
+    const mk = () => {
+      const c = document.createElement('canvas');
+      c.width = pw;
+      c.height = ph;
+      return c;
+    };
+    const lightC = mk();
+    const shadeC = mk();
+    const lctx = lightC.getContext('2d');
+    const sctx = shadeC.getContext('2d');
+    const li = lctx.createImageData(pw, ph);
+    const si = sctx.createImageData(pw, ph);
+    const Lx = -0.72;
+    const Ly = -0.69;
+    const k = 6;
+    for (let y = 1; y < ph - 1; y += 1) {
+      for (let x = 1; x < pw - 1; x += 1) {
+        const i = y * pw + x;
+        const hx = (H[i + 1] - H[i - 1]) * 0.5;
+        const hy = (H[i + pw] - H[i - pw]) * 0.5;
+        const lit = -(hx * Lx + hy * Ly) * k;
+        const o = i * 4;
+        if (lit > 0) {
+          li.data[o] = 255; li.data[o + 1] = 236; li.data[o + 2] = 200;
+          li.data[o + 3] = Math.min(255, lit * 255);
+        } else {
+          si.data[o] = 22; si.data[o + 1] = 10; si.data[o + 2] = 4;
+          si.data[o + 3] = Math.min(255, -lit * 255);
+        }
+      }
+    }
+    lctx.putImageData(li, 0, 0);
+    sctx.putImageData(si, 0, 0);
+    this._reliefLight = lightC;
+    this._reliefShade = shadeC;
+    this._reliefScale = sc;
+    this._reliefSpan = span;
+  }
+
+  _drawRelief(ctx) {
+    if (!this._reliefLight) return;
+    const sc = this._reliefScale;
+    const range = Math.max(0, this._reliefSpan - this.w);
+    const ox = REDUCED ? range * 0.5 : (0.5 + 0.5 * Math.sin(this.time * 0.035)) * range;
+    const sx = ox * sc;
+    const sw = this.w * sc;
+    const sh = this._reliefShade.height;
+    const nt = this.nightT;
+    ctx.save();
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'low';
+    ctx.globalAlpha = lerp(0.36, 0.5, nt);
+    ctx.drawImage(this._reliefShade, sx, 0, sw, sh, 0, 0, this.w, this.h);
+    ctx.globalAlpha = lerp(0.36, 0.12, nt);
+    ctx.drawImage(this._reliefLight, sx, 0, sw, sh, 0, 0, this.w, this.h);
+    ctx.restore();
   }
 
   _seedSandStreaks() {
@@ -1329,6 +1419,30 @@ export class DesertEngine {
       h.x = clamp(h.x, 44, this.w - 44);
       h.y = clamp(h.y, 90, this.h - 34);
 
+      if (h.speed > 7 && !REDUCED && this.quality < 2 && this.particles.length < 900) {
+        h.dustT = (h.dustT || 0) - dt;
+        if (h.dustT <= 0) {
+          h.dustT = rand(0.08, 0.17);
+          const back = h.heading + Math.PI;
+          const side = Math.random() < 0.5 ? -1 : 1;
+          const bx = h.x + Math.cos(back) * 22 * h.size + Math.cos(h.heading + Math.PI / 2) * side * 13 * h.size;
+          const by = h.y + Math.sin(back) * 22 * h.size + Math.sin(h.heading + Math.PI / 2) * side * 13 * h.size;
+          this.particles.push({
+            x: bx,
+            y: by,
+            vx: Math.cos(back) * rand(5, 15) + rand(-6, 6),
+            vy: Math.sin(back) * rand(5, 15) + rand(-8, -1),
+            life: rand(0.9, 1.7),
+            maxLife: 1.7,
+            size: rand(3.5, 7) * h.size,
+            color: this.pal.duneLight,
+            drag: 0.93,
+            glow: false,
+            puff: true,
+          });
+        }
+      }
+
       if (Math.random() < dt * 5) {
         h.history.push({ x: h.x, y: h.y, angle: h.heading, life: 1 });
         if (h.history.length > 26) h.history.shift();
@@ -1660,6 +1774,7 @@ export class DesertEngine {
     ctx.fillStyle = this._bgGrad;
     ctx.fillRect(-40, -40, w + 80, h + 80);
 
+    this._drawRelief(ctx);
     this._drawSky(ctx);
     this._drawDunes(ctx);
     this._drawSandStreaks(ctx);
@@ -1785,7 +1900,7 @@ export class DesertEngine {
         else ctx.lineTo(x, y);
       }
       const shade = d.tone > 0.45 ? p.duneLight : p.duneDark;
-      ctx.strokeStyle = rgba(shade, d.alpha);
+      ctx.strokeStyle = rgba(shade, d.alpha * 0.55);
       ctx.lineWidth = d.width;
       ctx.stroke();
 
@@ -2097,6 +2212,21 @@ export class DesertEngine {
       ctx.rotate(h.heading);
       ctx.scale(size, size);
 
+      // night headlights sweeping the sand ahead of the intake
+      if (this.nightT > 0.25) {
+        const beam = ctx.createLinearGradient(26, 0, 96, 0);
+        beam.addColorStop(0, rgba(p.glow, 0.2 * this.nightT));
+        beam.addColorStop(1, rgba(p.glow, 0));
+        ctx.fillStyle = beam;
+        ctx.beginPath();
+        ctx.moveTo(26, -3);
+        ctx.lineTo(96, -24);
+        ctx.lineTo(96, 24);
+        ctx.lineTo(26, 3);
+        ctx.closePath();
+        ctx.fill();
+      }
+
       // shadow
       ctx.save();
       ctx.translate(5, 7);
@@ -2175,6 +2305,33 @@ export class DesertEngine {
         ctx.lineTo(Math.cos(a) * 5, Math.sin(a) * 5);
         ctx.stroke();
       }
+      ctx.restore();
+
+      // hopper hatch ribs, exhaust stack and a sweeping survey radar on the cab
+      ctx.strokeStyle = rgba(p.shadow, 0.4);
+      ctx.lineWidth = 0.8;
+      ctx.beginPath();
+      ctx.moveTo(-18, -4.5); ctx.lineTo(-13, -4.5);
+      ctx.moveTo(-18, 0); ctx.lineTo(-13, 0);
+      ctx.moveTo(-18, 4.5); ctx.lineTo(-13, 4.5);
+      ctx.stroke();
+      ctx.fillStyle = rgba(p.shadow, 0.8);
+      ctx.fillRect(3, 6, 3, 3);
+      if (h.speed > 4 && !REDUCED) {
+        ctx.beginPath();
+        ctx.arc(2 - ((this.time * 6 + h.seed) % 7), 7.5, 1 + ((this.time * 6 + h.seed) % 7) * 0.25, 0, TAU);
+        ctx.fillStyle = rgba(p.haze, 0.12);
+        ctx.fill();
+      }
+      ctx.save();
+      ctx.translate(14, 0);
+      ctx.rotate(this.time * 1.6 + h.seed);
+      ctx.strokeStyle = rgba(p.duneLight, 0.8);
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(-3.2, 0);
+      ctx.lineTo(3.2, 0);
+      ctx.stroke();
       ctx.restore();
 
       // beacon
@@ -2274,6 +2431,8 @@ export class DesertEngine {
     const ridgeR = this._wormRidgeR || (this._wormRidgeR = []);
     const bellyL = this._wormBellyL || (this._wormBellyL = []);
     const bellyR = this._wormBellyR || (this._wormBellyR = []);
+    const moundL = this._wormMoundL || (this._wormMoundL = []);
+    const moundR = this._wormMoundR || (this._wormMoundR = []);
 
     const traceRibbon = (l, r, n) => {
       ctx.beginPath();
@@ -2294,6 +2453,8 @@ export class DesertEngine {
       ridgeR.length = 0;
       bellyL.length = 0;
       bellyR.length = 0;
+      moundL.length = 0;
+      moundR.length = 0;
 
       for (let i = 0; i < len; i += 1) {
         const pt = hist[i];
@@ -2313,6 +2474,9 @@ export class DesertEngine {
         const wobble = 1 + 0.12 * Math.sin(this.time * 4.4 + i * 0.58 + w.seed);
         const r = w.radius * taper * mawK * wobble;
         const hw = r * 1.06;
+        const mw = hw * (1.75 + 0.25 * Math.sin(i * 0.4 + w.seed));
+        moundL.push({ x: pt.x + nx * mw, y: pt.y + ny * mw });
+        moundR.push({ x: pt.x - nx * mw, y: pt.y - ny * mw });
         left.push({ x: pt.x + nx * hw, y: pt.y + ny * hw });
         right.push({ x: pt.x - nx * hw, y: pt.y - ny * hw });
         // shaded flank ribbon gives the tube cylindrical volume
@@ -2325,6 +2489,18 @@ export class DesertEngine {
 
       const headPt = hist[0];
       const headR = w.radius * mawK * 1.06;
+
+      // displaced-sand mound the body pushes up as it ploughs through the dune
+      ctx.save();
+      ctx.translate(3, 4);
+      traceRibbon(moundL, moundR, len);
+      ctx.fillStyle = rgba(p.shadow, 0.1);
+      ctx.fill();
+      ctx.translate(-5, -6);
+      traceRibbon(moundL, moundR, len);
+      ctx.fillStyle = rgba(p.duneLight, 0.1);
+      ctx.fill();
+      ctx.restore();
 
       // soft under-shadow
       ctx.save();
@@ -2355,15 +2531,26 @@ export class DesertEngine {
       ctx.fillStyle = lightStyle;
       ctx.fill();
 
-      // segment creases every other ring, batched in one stroke
-      ctx.strokeStyle = edgeStyle;
-      ctx.lineWidth = 0.8;
-      ctx.beginPath();
-      for (let i = len - 1; i >= 0; i -= 2) {
-        ctx.moveTo(left[i].x, left[i].y);
-        ctx.lineTo(right[i].x, right[i].y);
+      // curved armour plates: each ring bows toward the head like a real worm segment
+      ctx.lineWidth = 0.9;
+      for (let pass = 0; pass < 2; pass += 1) {
+        ctx.strokeStyle = pass === 0 ? edgeStyle : rgba(p.duneLight, 0.11);
+        ctx.beginPath();
+        const off = pass === 0 ? 0 : -1;
+        for (let i = len - 1; i >= 1; i -= 2) {
+          const l = left[i];
+          const r = right[i];
+          const dx = hist[i - 1].x - hist[i].x;
+          const dy = hist[i - 1].y - hist[i].y;
+          const dl = Math.hypot(dx, dy) || 1;
+          const bow = Math.hypot(l.x - r.x, l.y - r.y) * 0.24;
+          const cx = (l.x + r.x) / 2 + (dx / dl) * bow + off;
+          const cy = (l.y + r.y) / 2 + (dy / dl) * bow + off;
+          ctx.moveTo(l.x + off, l.y + off);
+          ctx.quadraticCurveTo(cx, cy, r.x + off, r.y + off);
+        }
+        ctx.stroke();
       }
-      ctx.stroke();
 
       const head = hist[0];
       const neck = hist[Math.min(3, hist.length - 1)];
@@ -2556,7 +2743,13 @@ export class DesertEngine {
     ctx.save();
     for (const particle of this.particles) {
       const alpha = Math.max(0, particle.life / particle.maxLife);
-      if (particle.glow) {
+      if (particle.puff) {
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.fillStyle = rgba(particle.color, alpha * 0.2);
+        ctx.beginPath();
+        ctx.arc(particle.x, particle.y, particle.size * (1 + (1 - alpha) * 2.4), 0, TAU);
+        ctx.fill();
+      } else if (particle.glow) {
         ctx.globalCompositeOperation = 'lighter';
         ctx.fillStyle = rgba(particle.color, alpha * 0.7);
         ctx.beginPath();
