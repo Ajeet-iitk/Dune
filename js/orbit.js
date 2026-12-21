@@ -79,8 +79,8 @@ export function initOrbit({ canvas, getRepos, onSelect, hud }) {
 
   function buildPlanet() {
     const R = geo.R;
-    const TW = 512;
-    const TH = 256;
+    const TW = 384;
+    const TH = 192;
     // equirectangular colour + dust textures (generated once)
     if (!planet || !planet.tex) {
       const tex = new Uint8ClampedArray(TW * TH * 4);
@@ -132,7 +132,7 @@ export function initOrbit({ canvas, getRepos, onSelect, hud }) {
     }
 
     // render target is a smaller canvas, upscaled smooth: sphere pixels cost O(Rs^2)
-    const Rs = Math.round(clamp(R * 0.7, 80, 190));
+    const Rs = Math.round(clamp(R * 0.6, 70, 150));
     const D = Rs * 2;
     const rc = document.createElement('canvas');
     rc.width = D;
@@ -244,6 +244,11 @@ export function initOrbit({ canvas, getRepos, onSelect, hud }) {
     c.height = Math.ceil(H * dpr);
     const x = c.getContext('2d');
     x.scale(dpr, dpr);
+    const bgG = x.createLinearGradient(0, 0, 0, H);
+    bgG.addColorStop(0, '#04050c');
+    bgG.addColorStop(1, '#0a0710');
+    x.fillStyle = bgG;
+    x.fillRect(0, 0, W, H);
     for (let i = 0; i < 260; i += 1) {
       const r = Math.random() < 0.08 ? rand(1.2, 1.9) : rand(0.4, 1.1);
       x.fillStyle = `rgba(${Math.random() < 0.2 ? '255,214,170' : '215,228,255'},${rand(0.25, 0.95).toFixed(2)})`;
@@ -265,7 +270,7 @@ export function initOrbit({ canvas, getRepos, onSelect, hud }) {
     const r = stage.getBoundingClientRect();
     W = Math.max(320, Math.floor(r.width));
     H = Math.max(360, Math.floor(r.height));
-    dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    dpr = Math.min(window.devicePixelRatio || 1, 1.25);
     canvas.width = Math.floor(W * dpr);
     canvas.height = Math.floor(H * dpr);
     canvas.style.width = `${W}px`;
@@ -612,76 +617,108 @@ export function initOrbit({ canvas, getRepos, onSelect, hud }) {
     ctx.scale(stretch, 1);
     ctx.globalAlpha = a;
 
-    // fold-space engine glow behind the hull
+    // engine glow: one pre-rendered sprite, brightness follows the spice heat
     const ex = hw * 0.5;
-    const glow = ctx.createRadialGradient(ex, 0, 0, ex, 0, hh * (2.2 + state.heat * 2.2));
-    glow.addColorStop(0, `rgba(150,200,255,${0.55 + state.heat * 0.4})`);
-    glow.addColorStop(0.4, 'rgba(90,130,255,0.25)');
-    glow.addColorStop(1, 'rgba(60,80,255,0)');
-    ctx.fillStyle = glow;
-    ctx.fillRect(ex - hh * 5, -hh * 5, hh * 10, hh * 10);
+    const gr = hh * (2.2 + state.heat * 2.2);
+    ctx.globalAlpha = a * clamp(0.55 + state.heat * 0.45, 0, 1);
+    ctx.drawImage(engineGlow, ex - gr, -gr, gr * 2, gr * 2);
+    ctx.globalAlpha = a;
 
-    // monolithic hull: dark slab with a lit spine and pressure ribs
-    const x0 = -hw / 2;
-    ctx.beginPath();
-    ctx.roundRect ? ctx.roundRect(x0, -hh / 2, hw, hh, hh * 0.22) : ctx.rect(x0, -hh / 2, hw, hh);
-    const hull = ctx.createLinearGradient(0, -hh / 2, 0, hh / 2);
-    hull.addColorStop(0, '#3a3d4a');
-    hull.addColorStop(0.35, '#1d1f28');
-    hull.addColorStop(1, '#07080b');
-    ctx.fillStyle = hull;
-    ctx.fill();
-    ctx.lineWidth = 1.5;
-    ctx.strokeStyle = 'rgba(160,175,210,0.35)';
-    ctx.stroke();
-    ctx.save();
-    ctx.clip();
-    ctx.strokeStyle = 'rgba(0,0,0,0.5)';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    for (let x = x0 + hw * 0.06; x < x0 + hw; x += hw * 0.062) {
-      ctx.moveTo(x, -hh / 2);
-      ctx.lineTo(x, hh / 2);
+    // static hull (ribs, bays, nozzles, lettering) is painted once per size
+    if (!hullCache || hullCache.key !== `${hw}x${hh}`) buildHull();
+    ctx.drawImage(hullCache.c, -hw / 2 - hullCache.pad, -hh / 2 - hullCache.pad, hullCache.c.width / hullCache.s, hullCache.c.height / hullCache.s);
+
+    // lit cabin windows flicker softly (positions and seeds precomputed)
+    for (const w of windows) {
+      const on = 0.35 + 0.65 * Math.abs(Math.sin(time * w.sp + w.ph));
+      ctx.fillStyle = w.blue ? `rgba(130,190,255,${on * 0.85})` : `rgba(255,${w.g},90,${on * 0.9})`;
+      ctx.fillRect(-hw / 2 + w.x * hw, -hh / 2 + w.y * hh, hw * 0.014, hh * 0.05);
     }
-    ctx.stroke();
-    ctx.strokeStyle = 'rgba(190,205,240,0.1)';
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    for (let x = x0 + hw * 0.06 + 2; x < x0 + hw; x += hw * 0.062) {
-      ctx.moveTo(x, -hh / 2);
-      ctx.lineTo(x, hh / 2);
-    }
-    ctx.stroke();
-    // lit port rows: each window is a navigator's cabin, flickering softly
-    for (let row = 0; row < 3; row += 1) {
-      const y = -hh * 0.22 + row * hh * 0.2;
-      for (let x = x0 + hw * 0.04; x < x0 + hw * 0.92; x += hw * 0.031) {
-        const f = hash(`${row}:${Math.round(x)}`);
-        const on = 0.35 + 0.65 * Math.abs(Math.sin(time * (0.4 + f) + f * 20));
-        ctx.fillStyle = f < 0.25 ? `rgba(130,190,255,${on * 0.85})` : `rgba(255,${150 + f * 60},90,${on * 0.9})`;
-        ctx.fillRect(x, y, hw * 0.014, hh * 0.05);
-      }
-    }
-    // docking bays on the planet-facing flank
-    ctx.fillStyle = '#020204';
-    for (let i = 0; i < 4; i += 1) ctx.fillRect(x0 + hw * (0.2 + i * 0.13), hh * 0.28, hw * 0.07, hh * 0.22);
+    // docking bay strip lights and engine nozzles brighten as the holds fill
     ctx.fillStyle = `rgba(255,170,90,${0.4 + state.heat * 0.4})`;
-    for (let i = 0; i < 4; i += 1) ctx.fillRect(x0 + hw * (0.2 + i * 0.13), hh * 0.47, hw * 0.07, 2);
-    ctx.restore();
-
-    // engine array
+    for (let i = 0; i < 4; i += 1) ctx.fillRect(-hw / 2 + hw * (0.2 + i * 0.13), hh * 0.47, hw * 0.07, 2);
     ctx.fillStyle = `rgba(190,225,255,${0.7 + state.heat * 0.3})`;
     for (let i = -1; i <= 1; i += 1) {
       ctx.beginPath();
       ctx.ellipse(hw / 2, i * hh * 0.28, hh * 0.08, hh * 0.16, 0, 0, TAU);
       ctx.fill();
     }
-    // GUILD sigil glyph
-    ctx.fillStyle = 'rgba(220,200,160,0.55)';
-    ctx.font = `500 ${Math.max(8, hh * 0.13)}px "IBM Plex Mono", monospace`;
-    ctx.textAlign = 'left';
-    ctx.fillText('SPACING GUILD · HEIGHLINER 07', x0 + hw * 0.04, -hh * 0.36);
     ctx.restore();
+  }
+
+  // ---- cached pieces ----
+  const warp = Array.from({ length: 56 }, (_, i) => ({ x: hash(`x${i}`), y: hash(`w${i}`), s: 0.5 + hash(`s${i}`), l: 0.4 + hash(`l${i}`) }));
+  let hullCache = null;
+  let windows = [];
+  const engineGlow = (() => {
+    const c = document.createElement('canvas');
+    c.width = c.height = 128;
+    const x = c.getContext('2d');
+    const g = x.createRadialGradient(64, 64, 0, 64, 64, 64);
+    g.addColorStop(0, 'rgba(150,200,255,1)');
+    g.addColorStop(0.4, 'rgba(90,130,255,0.45)');
+    g.addColorStop(1, 'rgba(60,80,255,0)');
+    x.fillStyle = g;
+    x.fillRect(0, 0, 128, 128);
+    return c;
+  })();
+
+  function buildHull() {
+    const { hw, hh } = geo;
+    const pad = 6;
+    const sc = Math.min(dpr, 1.5);
+    const c = document.createElement('canvas');
+    c.width = Math.ceil((hw + pad * 2) * sc);
+    c.height = Math.ceil((hh + pad * 2) * sc);
+    const g = c.getContext('2d');
+    g.scale(sc, sc);
+    g.translate(pad + hw / 2, pad + hh / 2);
+    const x0 = -hw / 2;
+    g.beginPath();
+    g.roundRect ? g.roundRect(x0, -hh / 2, hw, hh, hh * 0.22) : g.rect(x0, -hh / 2, hw, hh);
+    const hull = g.createLinearGradient(0, -hh / 2, 0, hh / 2);
+    hull.addColorStop(0, '#3a3d4a');
+    hull.addColorStop(0.35, '#1d1f28');
+    hull.addColorStop(1, '#07080b');
+    g.fillStyle = hull;
+    g.fill();
+    g.lineWidth = 1.5;
+    g.strokeStyle = 'rgba(160,175,210,0.35)';
+    g.stroke();
+    g.save();
+    g.clip();
+    g.strokeStyle = 'rgba(0,0,0,0.5)';
+    g.lineWidth = 2;
+    g.beginPath();
+    for (let x = x0 + hw * 0.06; x < x0 + hw; x += hw * 0.062) {
+      g.moveTo(x, -hh / 2);
+      g.lineTo(x, hh / 2);
+    }
+    g.stroke();
+    g.strokeStyle = 'rgba(190,205,240,0.1)';
+    g.lineWidth = 1;
+    g.beginPath();
+    for (let x = x0 + hw * 0.06 + 2; x < x0 + hw; x += hw * 0.062) {
+      g.moveTo(x, -hh / 2);
+      g.lineTo(x, hh / 2);
+    }
+    g.stroke();
+    g.fillStyle = '#020204';
+    for (let i = 0; i < 4; i += 1) g.fillRect(x0 + hw * (0.2 + i * 0.13), hh * 0.28, hw * 0.07, hh * 0.22);
+    g.restore();
+    g.fillStyle = 'rgba(220,200,160,0.55)';
+    g.font = `500 ${Math.max(8, hh * 0.13)}px "IBM Plex Mono", monospace`;
+    g.textAlign = 'left';
+    g.fillText('SPACING GUILD · HEIGHLINER 07', x0 + hw * 0.04, -hh * 0.36);
+    hullCache = { c, pad, s: sc, key: `${hw}x${hh}` };
+
+    windows = [];
+    for (let row = 0; row < 3; row += 1) {
+      for (let k = 0; k < 28; k += 1) {
+        const f = hash(`${row}:${k}`);
+        windows.push({ x: 0.04 + k * 0.031, y: 0.5 - 0.22 + row * 0.2, sp: 0.4 + f, ph: f * 20, blue: f < 0.25, g: Math.round(150 + f * 60) });
+      }
+    }
   }
 
   function drawPlanet() {
@@ -714,12 +751,6 @@ export function initOrbit({ canvas, getRepos, onSelect, hud }) {
   function draw() {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, W, H);
-    const bg = ctx.createLinearGradient(0, 0, 0, H);
-    bg.addColorStop(0, '#04050c');
-    bg.addColorStop(1, '#0a0710');
-    ctx.fillStyle = bg;
-    ctx.fillRect(0, 0, W, H);
-
     // stars (stretch into warp lines while the Heighliner folds)
     ctx.drawImage(stars, 0, 0, W, H);
     if (state.jump) {
@@ -727,11 +758,10 @@ export function initOrbit({ canvas, getRepos, onSelect, hud }) {
       ctx.strokeStyle = `rgba(190,215,255,${0.5 * k})`;
       ctx.lineWidth = 1;
       ctx.beginPath();
-      for (let i = 0; i < 70; i += 1) {
-        const y = hash(`w${i}`) * H;
-        const x = (hash(`x${i}`) * W + time * 600 * (0.5 + hash(`s${i}`))) % W;
-        ctx.moveTo(x, y);
-        ctx.lineTo(x - 140 * k * (0.4 + hash(`l${i}`)), y);
+      for (const l of warp) {
+        const x = (l.x * W + time * 600 * l.s) % W;
+        ctx.moveTo(x, l.y * H);
+        ctx.lineTo(x - 140 * k * l.l, l.y * H);
       }
       ctx.stroke();
     }
@@ -842,14 +872,18 @@ export function initOrbit({ canvas, getRepos, onSelect, hud }) {
   function frame(now) {
     raf = 0;
     if (!visible) return;
-    const dt = Math.min(0.05, (now - last) / 1000 || 0.016);
+    if (now - last < 31) {
+      raf = requestAnimationFrame(frame);
+      return;
+    }
+    const dt = Math.min(0.06, (now - last) / 1000 || 0.033);
     last = now;
     update(dt);
     if (planet && planet.rc) {
       planet.rot += dt * (REDUCED ? 0.01 : 0.075);
       planet.rot2 += dt * (REDUCED ? 0.015 : 0.115);
       planetTick += 1;
-      if (planetTick % 3 === 0 || !planet.rendered) { renderPlanet(); planet.rendered = true; }
+      if (planetTick % 2 === 0 || !planet.rendered) { renderPlanet(); planet.rendered = true; }
     }
     draw();
     raf = requestAnimationFrame(frame);
