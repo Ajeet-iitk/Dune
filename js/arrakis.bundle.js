@@ -1082,7 +1082,7 @@
           )) {
             return;
           }
-          if (this.armed || this.duneActive) {
+          if (this.armed) {
             if (!this.duneActive && window.scrollY > this.h * 0.9) {
               this.onToast("Return to the desert to plant a thumper.", "warn");
               return;
@@ -1918,16 +1918,6 @@
         return;
       }
       if (this.duneMix < 0.02) return;
-      this.duneTimer -= dt;
-      if (this.duneTimer <= 0) {
-        this.duneTimer = rand(3.2, 5.4);
-        const cap = Math.min(3, CONFIG.maxThumpers);
-        if (this.thumpers.length < cap) {
-          const x = rand(this.w * 0.16, this.w * 0.84);
-          const y = rand(this.h * 0.28, this.h * 0.82);
-          this.placeThumper(x, y);
-        }
-      }
       this.duneClashTimer -= dt;
       if (this.duneClashTimer <= 0) {
         this.duneClashTimer = rand(1.7, 3.4);
@@ -4788,6 +4778,9 @@
   var menuDune = $3("menu-dune");
   var duneExit = $3("dune-exit");
   var duneVeil = $3("dune-veil");
+  var duneThumperBtn = $3("dune-thumper");
+  var duneThumperLabel = $3("dune-thumper-label");
+  var duneThumperCount = $3("dune-thumper-count");
   var themeVeil = $3("theme-veil");
   var duneLabels = document.querySelectorAll("[data-dune-label]");
   var stat = {
@@ -4978,6 +4971,7 @@
     setStat(stat.worms, "worms", pad2(s.worms, 2));
     setStat(stat.lured, "lured", String(s.lured || 0));
     setStat(stat.thumpers, "thumpers", `${s.thumpers}/${s.maxThumpers}`);
+    if (duneThumperCount) setStat(duneThumperCount, "duneThumpers", `${s.thumpers}/${s.maxThumpers}`);
     setStat(stat.wind, "wind", String(s.wind));
     const windPct = clamp4(Math.round(Number(s.wind) / 70 * 100), 6, 100);
     if (statCache.windPct !== windPct) {
@@ -5035,6 +5029,11 @@
     cursorEl.classList.toggle("is-armed", on);
     heroArm.classList.toggle("is-armed", on);
     heroArm.setAttribute("aria-pressed", on ? "true" : "false");
+    if (duneThumperBtn) {
+      duneThumperBtn.classList.toggle("is-armed", on);
+      duneThumperBtn.setAttribute("aria-pressed", on ? "true" : "false");
+    }
+    if (duneThumperLabel) duneThumperLabel.textContent = on ? "Click the sand" : "Plant thumper";
     if (heroArmLabel) heroArmLabel.textContent = on ? "Armed \xB7 click the dunes" : "Plant a thumper";
   }
   function setArmed(armed, { quiet = false } = {}) {
@@ -5219,7 +5218,8 @@
       }
       if (duneMode) {
         event.preventDefault();
-        setDuneMode(false);
+        if (engine && engine.armed) setArmed(false);
+        else setDuneMode(false);
         return;
       }
       if (engine && engine.armed) {
@@ -5283,6 +5283,18 @@
       event.preventDefault();
       if (duneBtn.id === "dune-exit") setDuneMode(false);
       else toggleDune();
+      return;
+    }
+    if (event.target.closest("#dune-thumper")) {
+      toggleArm();
+      return;
+    }
+    if (event.target.closest("#dune-worm")) {
+      summon();
+      return;
+    }
+    if (event.target.closest("#dune-gust")) {
+      gust();
       return;
     }
     const modalClose = event.target.closest("[data-close-modal]");

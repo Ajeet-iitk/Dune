@@ -60,6 +60,9 @@ const duneToggle = $('dune-toggle');
 const menuDune = $('menu-dune');
 const duneExit = $('dune-exit');
 const duneVeil = $('dune-veil');
+const duneThumperBtn = $('dune-thumper');
+const duneThumperLabel = $('dune-thumper-label');
+const duneThumperCount = $('dune-thumper-count');
 const themeVeil = $('theme-veil');
 const duneLabels = document.querySelectorAll('[data-dune-label]');
 
@@ -306,6 +309,7 @@ function updateStats(s) {
   setStat(stat.worms, 'worms', pad(s.worms, 2));
   setStat(stat.lured, 'lured', String(s.lured || 0));
   setStat(stat.thumpers, 'thumpers', `${s.thumpers}/${s.maxThumpers}`);
+  if (duneThumperCount) setStat(duneThumperCount, 'duneThumpers', `${s.thumpers}/${s.maxThumpers}`);
   setStat(stat.wind, 'wind', String(s.wind));
 
   const windPct = clamp(Math.round((Number(s.wind) / 70) * 100), 6, 100);
@@ -376,6 +380,11 @@ function handleModeChange(armed) {
   cursorEl.classList.toggle('is-armed', on);
   heroArm.classList.toggle('is-armed', on);
   heroArm.setAttribute('aria-pressed', on ? 'true' : 'false');
+  if (duneThumperBtn) {
+    duneThumperBtn.classList.toggle('is-armed', on);
+    duneThumperBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
+  }
+  if (duneThumperLabel) duneThumperLabel.textContent = on ? 'Click the sand' : 'Plant thumper';
   if (heroArmLabel) heroArmLabel.textContent = on ? 'Armed · click the dunes' : 'Plant a thumper';
 }
 
@@ -593,7 +602,9 @@ window.addEventListener('keydown', (event) => {
     }
     if (duneMode) {
       event.preventDefault();
-      setDuneMode(false);
+      // first ESC lowers an armed thumper, the next one leaves Dune mode
+      if (engine && engine.armed) setArmed(false);
+      else setDuneMode(false);
       return;
     }
     if (engine && engine.armed) {
@@ -670,6 +681,10 @@ document.addEventListener('click', (event) => {
     else toggleDune();
     return;
   }
+
+  if (event.target.closest('#dune-thumper')) { toggleArm(); return; }
+  if (event.target.closest('#dune-worm')) { summon(); return; }
+  if (event.target.closest('#dune-gust')) { gust(); return; }
 
   const modalClose = event.target.closest('[data-close-modal]');
   if (modalClose) {

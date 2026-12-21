@@ -493,6 +493,82 @@ html.dune-mode .audio-dock {
   letter-spacing: 0.12em;
 }
 
+.dune-tools {
+  position: fixed;
+  left: 50%;
+  bottom: 84px;
+  z-index: 90;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  max-width: calc(100vw - 24px);
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(-50%, 18px);
+  transition: opacity 0.5s ease 0.6s, transform 0.6s var(--ease) 0.6s;
+}
+
+html.dune-mode .dune-tools {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translate(-50%, 0);
+  transition-delay: 0.85s, 0.85s;
+}
+
+.dune-tool {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  padding: 11px 16px;
+  border: 1px solid rgba(255, 190, 120, 0.4);
+  border-radius: 999px;
+  background: rgba(16, 10, 6, 0.74);
+  color: var(--ui-ink);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.14em;
+  line-height: 1;
+  text-transform: uppercase;
+  cursor: pointer;
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  transition: border-color 0.25s ease, background-color 0.25s ease, color 0.25s ease;
+}
+
+.dune-tool .icon {
+  width: 15px;
+  height: 15px;
+}
+
+.dune-tool__count {
+  padding: 3px 7px;
+  border-radius: 999px;
+  background: rgba(255, 150, 80, 0.18);
+  color: var(--spice-soft);
+  font-weight: 500;
+  letter-spacing: 0.08em;
+}
+
+.dune-tool:hover,
+.dune-tool:focus-visible {
+  border-color: var(--spice-soft);
+  color: #fff1da;
+}
+
+.dune-tool.is-armed {
+  border-color: var(--spice);
+  background: var(--spice);
+  color: #1a0d05;
+  box-shadow: 0 0 26px rgba(255, 122, 47, 0.55);
+  animation: livePulse 1.6s ease-out infinite;
+}
+
+.dune-tool.is-armed .dune-tool__count {
+  background: rgba(26, 13, 5, 0.2);
+  color: #1a0d05;
+}
+
 html.dune-mode .dune-exit {
   opacity: 1;
   pointer-events: auto;

@@ -577,10 +577,23 @@
   </div>
 
   <!-- Dune mode exit -->
+  <div class="dune-tools" id="dune-tools" role="toolbar" aria-label="Dune mode tools">
+    <button class="dune-tool" id="dune-thumper" type="button" aria-pressed="false" title="Arm a thumper, then click the sand (T)">
+      <svg class="icon"><use href="#i-thumper" /></svg>
+      <span class="dune-tool__label" id="dune-thumper-label">Plant thumper</span>
+      <b class="dune-tool__count" id="dune-thumper-count">0/3</b>
+    </button>
+    <button class="dune-tool" id="dune-worm" type="button" title="Wake a worm (W)">
+      <svg class="icon"><use href="#i-worm" /></svg><span class="dune-tool__label">Call a worm</span>
+    </button>
+    <button class="dune-tool" id="dune-gust" type="button" title="Send a gust (G)">
+      <svg class="icon"><use href="#i-wind" /></svg><span class="dune-tool__label">Gust</span>
+    </button>
+  </div>
   <button class="dune-exit" id="dune-exit" type="button" aria-label="Exit Dune mode">
     <span class="dune-exit__dot"></span>
     <span class="dune-exit__label">EXIT DUNE</span>
-    <span class="dune-exit__hint">CLICK DUNES TO PLANT · ESC</span>
+    <span class="dune-exit__hint">ESC</span>
   </button>
 
   <!-- Harvester hover tip -->
@@ -775,7 +788,7 @@
             <li><b>Listen for the worm.</b> A worm within 560 m of a thumper turns toward it. When it arrives, the maw opens, the thumper is taken, and a spice bloom grows in its place.</li>
             <li><b>Read the harvesters.</b> A slow, rotating cast of harvesters crawls to spice blooms. Hover one in the desert to see its repo, click it for the full manifest. Use the cards below the desert to locate any harvester.</li>
             <li><b>Night is a different desert.</b> Toggle nightfall for two moons, indigo dunes and stars. The sun sets, the moons rise and the palette sweeps across the sand instead of jumping.</li>
-            <li><b>Answer the Dune.</b> Press <span class="kbd">D</span> or choose <b>Dune</b> in the nav: the interface fades into the dunes while harvesters and Shai-Hulud clash in clouds of spice. Click the sand to plant thumpers; press <span class="kbd">ESC</span> to return.</li>
+            <li><b>Answer the Dune.</b> Press <span class="kbd">D</span> or choose <b>Dune</b> in the nav: the interface fades into the dunes while harvesters and Shai-Hulud clash in clouds of spice. Thumpers are yours to place: use the toolbar (or <span class="kbd">T</span>), then click the sand. Press <span class="kbd">ESC</span> to return.</li>
             <li><b>Mind the soundtrack.</b> Hans Zimmer's Dune score is the default track. Drop your own OST into the slot, switch to the generative drone, or set a permanent path in <code>js/config.js</code>.</li>
           </ol>
         </div>

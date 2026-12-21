@@ -253,7 +253,8 @@ export class DesertEngine {
           return;
         }
 
-        if (this.armed || this.duneActive) {
+        // Thumpers are only ever planted by the player: armed first, then one click.
+        if (this.armed) {
           if (!this.duneActive && window.scrollY > this.h * 0.9) {
             this.onToast('Return to the desert to plant a thumper.', 'warn');
             return;
@@ -1161,18 +1162,6 @@ export class DesertEngine {
       return;
     }
     if (this.duneMix < 0.02) return;
-
-    // Auto-planted thumpers keep the worms hunting through the battle.
-    this.duneTimer -= dt;
-    if (this.duneTimer <= 0) {
-      this.duneTimer = rand(3.2, 5.4);
-      const cap = Math.min(3, CONFIG.maxThumpers);
-      if (this.thumpers.length < cap) {
-        const x = rand(this.w * 0.16, this.w * 0.84);
-        const y = rand(this.h * 0.28, this.h * 0.82);
-        this.placeThumper(x, y);
-      }
-    }
 
     // A worm erupts beside a harvester every few seconds.
     this.duneClashTimer -= dt;
