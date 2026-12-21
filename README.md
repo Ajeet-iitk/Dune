@@ -343,6 +343,10 @@ No workflow files, base-path tweaks or build commands are needed: every asset is
 
 </div>
 
+## Harvester cards
+
+Each repo card is a machine bay: a top-down crawler in the language colour, sized by repo footprint, with a hopper that fills with its spice-yield score. Treads roll and the intake rotor spins on hover.
+
 ## Automatic repo updates
 
 - The page reads your repositories live from the GitHub API and re-checks every 30 minutes while open.

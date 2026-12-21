@@ -251,6 +251,10 @@
     padding: 18px 18px 16px;
   }
 
+  .repo-card__bay {
+    margin: -18px -18px 0;
+  }
+
   .repo-card__desc {
     min-height: 0;
     -webkit-line-clamp: 4;

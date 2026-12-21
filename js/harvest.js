@@ -53,14 +53,41 @@ function yieldScore(repo) {
   return Math.round(clamp(score, 8, 100));
 }
 
-function glyphSvg(color) {
-  return `<svg class="repo-card__glyph" viewBox="0 0 58 36" aria-hidden="true" style="color:${esc(color)}">
-    <g fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round">
-      <rect x="6" y="17" width="46" height="8" rx="4"/>
-      <rect x="14" y="10" width="26" height="15" rx="5"/>
-      <rect x="40" y="9" width="14" height="18" rx="4"/>
-      <circle cx="47" cy="18" r="3.2"/>
-      <path d="M20 10V6h10v4M10 25v5M18 25v5M26 25v5M34 25v5M42 25v5M50 25v5"/>
+const CLASS_SCALE = { 'SCOUT CLASS': 0.84, 'CRAWLER CLASS': 0.95, 'HEAVY CRAWLER': 1.06, 'CITY-CLASS': 1.16 };
+
+/* Top-down spice harvester, drawn like the ones crawling the dunes:
+   twin treads, hull, livery-coloured hopper that fills with the repo's yield,
+   cab and a spinning intake rotor. */
+function machineSvg(fraction) {
+  const f = clamp(fraction, 0.06, 1);
+  const hopperH = 30;
+  const fillH = Math.round(hopperH * f);
+  const dust = [0, 1, 2, 3].map((i) => `<circle class="machine__dust machine__dust--${i}" cx="${24 - i * 8}" cy="${42 + (i % 2) * 14}" r="${3 - i * 0.4}"/>`).join('');
+  return `<svg class="machine" viewBox="0 0 244 100" aria-hidden="true">
+    <ellipse class="machine__shadow" cx="112" cy="92" rx="98" ry="6"/>
+    ${dust}
+    <g class="machine__rig">
+      <g class="machine__tread">
+        <rect class="tread__body" x="24" y="10" width="152" height="20" rx="10"/>
+        <path class="tread__ticks" d="M36 20H164"/>
+      </g>
+      <g class="machine__tread">
+        <rect class="tread__body" x="24" y="70" width="152" height="20" rx="10"/>
+        <path class="tread__ticks" d="M36 80H164"/>
+      </g>
+      <rect class="machine__hull" x="34" y="24" width="126" height="52" rx="13"/>
+      <rect class="machine__hopper-well" x="44" y="35" width="48" height="30" rx="7"/>
+      <rect class="machine__hopper-fill" x="44" y="${35 + hopperH - fillH}" width="48" height="${fillH}" rx="6"/>
+      <path class="machine__hopper-lines" d="M56 35v30M68 35v30M80 35v30"/>
+      <rect class="machine__cab" x="102" y="37" width="38" height="26" rx="8"/>
+      <rect class="machine__glass" x="124" y="41" width="12" height="18" rx="4"/>
+      <path class="machine__pipe" d="M144 50h18"/>
+      <rect class="machine__arm" x="158" y="41" width="28" height="18" rx="5"/>
+      <g class="machine__rotor">
+        <circle class="machine__rotor-ring" cx="200" cy="50" r="17"/>
+        <path class="machine__rotor-blades" d="M200 33v34M183 50h34M188 38l24 24M212 38l-24 24"/>
+        <circle class="machine__rotor-hub" cx="200" cy="50" r="4"/>
+      </g>
     </g>
   </svg>`;
 }
@@ -70,6 +97,9 @@ function cardHTML(repo, idx) {
   const lang = repo.language || 'Unknown';
   const label = repo.updatedLabel || relativeTime(repo.updated);
   const liveKind = repo.liveKind === 'play' ? 'play' : 'open';
+  const cls = crawlerClass(repo.size || 0);
+  const yieldPct = yieldScore(repo);
+  const cells = Array.from({ length: 10 }, (_, i) => `<i${i < Math.round(yieldPct / 10) ? ' class="on"' : ''}></i>`).join('');
   const liveAction = repo.liveUrl
     ? `<a class="repo-card__play" href="${esc(repo.liveUrl)}" target="_blank" rel="noopener" title="${liveKind === 'play' ? 'Play the live site' : 'Open the live site'}">
         <svg class="icon"><use href="#i-play"/></svg>${repo.liveLabel || (liveKind === 'play' ? 'Play' : 'Open')}
@@ -77,10 +107,11 @@ function cardHTML(repo, idx) {
     : `<span class="repo-card__play is-off" aria-disabled="true" title="No live build published for this repository yet">
         <svg class="icon"><use href="#i-play"/></svg>Play
       </span>`;
-  return `<article class="repo-card reveal" tabindex="0" role="group" aria-label="${esc(repo.name)} · GitHub repository harvester" data-repo="${esc(repo.name)}" style="--card-accent:${esc(color)}">
-    <div class="repo-card__top">
-      <span class="repo-card__id">H-<b>${pad(idx + 1)}</b> // ${esc(lang)}</span>
-      ${glyphSvg(color)}
+  return `<article class="repo-card reveal" tabindex="0" role="group" aria-label="${esc(repo.name)} · GitHub repository harvester" data-repo="${esc(repo.name)}" style="--card-accent:${esc(color)};--machine-scale:${CLASS_SCALE[cls] || 1}">
+    <div class="repo-card__bay">
+      <span class="bay__id">H-<b>${pad(idx + 1)}</b></span>
+      <span class="bay__class">${esc(cls)}</span>
+      ${machineSvg(yieldPct / 100)}
     </div>
     <button class="repo-card__title" type="button" data-open>${esc(repo.name)}</button>
     <p class="repo-card__desc">${esc(repo.description || 'Undocumented manifest. The desert keeps its secrets.')}</p>
@@ -89,6 +120,9 @@ function cardHTML(repo, idx) {
       <span class="repo-card__stat repo-card__stat--spice" title="Stars">★ ${Number(repo.stars) || 0}</span>
       <span class="repo-card__stat" title="Forks">FORKS ${Number(repo.forks) || 0}</span>
       <span class="repo-card__stat" title="Last push">${esc(label)}</span>
+    </div>
+    <div class="repo-card__gauge" title="Estimated spice yield: ${yieldPct}%" aria-label="Estimated spice yield ${yieldPct} percent">
+      <span>HOPPER</span><span class="gauge__cells">${cells}</span><b>${yieldPct}%</b>
     </div>
     <div class="repo-card__actions">
       <span class="repo-card__links">

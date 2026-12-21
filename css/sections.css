@@ -231,10 +231,10 @@ html[data-theme='night'] .section::before {
   position: relative;
   display: flex;
   flex-direction: column;
-  min-height: 262px;
+  min-height: 330px;
   padding: 20px 22px 18px;
   border: 1px solid var(--line);
-  border-radius: 16px;
+  border-radius: 6px 24px 6px 24px;
   background: linear-gradient(160deg, rgba(14, 10, 7, 0.7), rgba(14, 10, 7, 0.52));
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
   overflow: hidden;
@@ -287,41 +287,287 @@ html[data-theme='night'] .section::before {
   opacity: 1;
 }
 
-.repo-card__top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
+/* ---- machine bay: each card is a harvester in its garage ---- */
+
+.repo-card__bay {
+  position: relative;
+  height: 118px;
+  margin: -20px -22px 0;
+  overflow: hidden;
+  border-bottom: 1px solid var(--line);
+  background:
+    linear-gradient(180deg, transparent 58%, color-mix(in srgb, var(--card-accent, #ff7a2f) 14%, transparent) 100%),
+    repeating-linear-gradient(90deg, color-mix(in srgb, var(--ui-ink) 5%, transparent) 0 1px, transparent 1px 22px),
+    repeating-linear-gradient(0deg, color-mix(in srgb, var(--ui-ink) 5%, transparent) 0 1px, transparent 1px 22px);
 }
 
-.repo-card__id {
+/* hazard stripe along the top edge */
+.repo-card__bay::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 5px;
+  background: repeating-linear-gradient(-45deg, var(--card-accent, #ff7a2f) 0 7px, rgba(20, 12, 6, 0.85) 7px 14px);
+  opacity: 0.8;
+}
+
+/* rivets in the bottom corners of the bay */
+.repo-card__bay::after {
+  content: '';
+  position: absolute;
+  inset: auto 10px 8px;
+  height: 4px;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 2px 2px, var(--ui-faint) 1.4px, transparent 1.9px) left / 4px 4px no-repeat,
+    radial-gradient(circle at 2px 2px, var(--ui-faint) 1.4px, transparent 1.9px) right / 4px 4px no-repeat;
+  opacity: 0.7;
+}
+
+.bay__id,
+.bay__class {
+  position: absolute;
+  z-index: 2;
+  top: 16px;
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: 10px;
   letter-spacing: 0.16em;
+  line-height: 1;
   color: var(--ui-faint);
 }
 
-.repo-card__id b {
+.bay__id {
+  left: 22px;
+}
+
+.bay__id b {
   color: var(--card-accent, var(--spice-soft));
   font-weight: 600;
 }
 
-.repo-card__glyph {
-  width: 58px;
-  height: 36px;
-  flex: none;
-  opacity: 0.9;
-  transition: transform 0.6s var(--ease);
+.bay__class {
+  right: 22px;
+  padding: 4px 8px;
+  border: 1px solid color-mix(in srgb, var(--card-accent, #ff7a2f) 45%, transparent);
+  border-radius: 3px;
+  color: var(--ui-dim);
+  font-size: 9px;
 }
 
-.repo-card:hover .repo-card__glyph {
-  transform: translateX(3px);
+.machine {
+  position: absolute;
+  left: 50%;
+  bottom: 6px;
+  width: calc(190px * var(--machine-scale, 1));
+  height: auto;
+  overflow: visible;
+  transform: translateX(-50%);
+  transition: transform 0.9s var(--ease);
+  --m-line: color-mix(in srgb, var(--ui-ink) 55%, transparent);
+  --m-hull: color-mix(in srgb, var(--ui-ink) 11%, transparent);
+}
+
+.repo-card:hover .machine,
+.repo-card:focus-within .machine {
+  transform: translateX(calc(-50% + 14px));
+}
+
+.machine__shadow {
+  fill: rgba(0, 0, 0, 0.32);
+  filter: blur(2px);
+}
+
+.machine__rig {
+  animation: machineIdle 3.2s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.tread__body {
+  fill: color-mix(in srgb, var(--ui-ink) 20%, transparent);
+  stroke: var(--m-line);
+  stroke-width: 1.3;
+}
+
+.tread__ticks {
+  fill: none;
+  stroke: var(--m-line);
+  stroke-width: 15;
+  stroke-dasharray: 2.4 9.6;
+  opacity: 0.55;
+}
+
+.machine__hull {
+  fill: var(--m-hull);
+  stroke: var(--m-line);
+  stroke-width: 1.4;
+}
+
+.machine__hopper-well {
+  fill: rgba(0, 0, 0, 0.28);
+  stroke: var(--card-accent, #ff7a2f);
+  stroke-width: 1.4;
+}
+
+.machine__hopper-fill {
+  fill: var(--card-accent, #ff7a2f);
+  fill-opacity: 0.78;
+  transition: fill-opacity 0.4s ease;
+}
+
+.repo-card:hover .machine__hopper-fill {
+  fill-opacity: 1;
+}
+
+.machine__hopper-lines {
+  fill: none;
+  stroke: rgba(0, 0, 0, 0.3);
+  stroke-width: 1;
+}
+
+.machine__cab {
+  fill: color-mix(in srgb, var(--ui-ink) 16%, transparent);
+  stroke: var(--m-line);
+  stroke-width: 1.3;
+}
+
+.machine__glass {
+  fill: color-mix(in srgb, var(--teal, #93d9c8) 55%, transparent);
+  stroke: var(--m-line);
+  stroke-width: 1;
+}
+
+.machine__pipe {
+  stroke: var(--m-line);
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+
+.machine__arm {
+  fill: color-mix(in srgb, var(--ui-ink) 18%, transparent);
+  stroke: var(--m-line);
+  stroke-width: 1.3;
+}
+
+.machine__rotor {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.machine__rotor-ring {
+  fill: rgba(0, 0, 0, 0.18);
+  stroke: var(--card-accent, #ff7a2f);
+  stroke-width: 1.5;
+  stroke-dasharray: 5 3;
+}
+
+.machine__rotor-blades {
+  fill: none;
+  stroke: var(--m-line);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.machine__rotor-hub {
+  fill: var(--card-accent, #ff7a2f);
+}
+
+.machine__dust {
+  fill: color-mix(in srgb, var(--card-accent, #ff7a2f) 55%, var(--ui-ink));
+  opacity: 0;
+}
+
+/* in motion on hover / focus */
+.repo-card:hover .tread__ticks,
+.repo-card:focus-within .tread__ticks {
+  animation: treadRoll 0.5s linear infinite;
+}
+
+.repo-card:hover .machine__rotor,
+.repo-card:focus-within .machine__rotor {
+  animation: rotorSpin 0.9s linear infinite;
+}
+
+.repo-card:hover .machine__rig {
+  animation-duration: 0.5s;
+}
+
+.repo-card:hover .machine__dust,
+.repo-card:focus-within .machine__dust {
+  animation: dustPuff 1.1s ease-out infinite;
+}
+
+.machine__dust--1 { animation-delay: 0.18s !important; }
+.machine__dust--2 { animation-delay: 0.36s !important; }
+.machine__dust--3 { animation-delay: 0.54s !important; }
+
+@keyframes treadRoll {
+  to { stroke-dashoffset: -12; }
+}
+
+@keyframes rotorSpin {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes machineIdle {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-1.2px); }
+}
+
+@keyframes dustPuff {
+  0% { opacity: 0.7; transform: translate(0, 0) scale(0.6); }
+  100% { opacity: 0; transform: translate(-22px, -6px) scale(2); }
+}
+
+/* hopper gauge: ten cells that light up with the repo's spice yield */
+.repo-card__gauge {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 12px;
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  letter-spacing: 0.16em;
+  color: var(--ui-faint);
+}
+
+.repo-card__gauge b {
+  margin-left: auto;
+  color: var(--card-accent, var(--spice-soft));
+  font-weight: 500;
+}
+
+.gauge__cells {
+  display: inline-flex;
+  gap: 3px;
+}
+
+.gauge__cells i {
+  width: 11px;
+  height: 7px;
+  border-radius: 1.5px;
+  background: color-mix(in srgb, var(--ui-ink) 14%, transparent);
+  transition: background-color 0.4s ease, box-shadow 0.4s ease;
+}
+
+.gauge__cells i.on {
+  background: var(--card-accent, #ff7a2f);
+  box-shadow: 0 0 7px color-mix(in srgb, var(--card-accent, #ff7a2f) 60%, transparent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .machine__rig,
+  .tread__ticks,
+  .machine__rotor,
+  .machine__dust {
+    animation: none !important;
+  }
 }
 
 .repo-card__title {
   position: relative;
   z-index: 1;
-  margin-top: 12px;
+  margin-top: 16px;
   padding: 0;
   border: 0;
   background: none;
