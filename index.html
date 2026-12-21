@@ -681,17 +681,42 @@
     <div class="game-danger" id="g-danger">WORM CLOSING IN</div>
     <div class="game-hint">WASD / arrows steer · Shift boost · click or T drops a thumper · stand still on spice to harvest</div>
   </div>
-  <div class="game-over" id="game-over" hidden role="dialog" aria-label="Harvest report">
-    <div class="game-over__card">
-      <p class="game-over__kicker" id="go-kicker">HARVESTER LOST</p>
-      <h3 id="go-title">The desert took it.</h3>
-      <dl>
+  <div class="game-brief" id="game-brief" hidden role="dialog" aria-modal="true" aria-labelledby="gb-title">
+    <div class="gcard">
+      <i class="gcard__c gcard__c--tl"></i><i class="gcard__c gcard__c--tr"></i><i class="gcard__c gcard__c--bl"></i><i class="gcard__c gcard__c--br"></i>
+      <p class="gcard__kicker">GUILD FIELD ORDER · SECTOR 4-7</p>
+      <h3 id="gb-title" class="gcard__title">Last Crawler</h3>
+      <p class="gcard__lead">The Carryalls are lifting every harvester out. One stays. Keep it alive, keep it quiet, and take what the desert will give you.</p>
+      <ul class="gbrief">
+        <li><kbd>W A S D</kbd><span><b>Drive.</b> Arrow keys work too. On touch, drag to steer.</span></li>
+        <li><kbd>Shift</kbd><span><b>Boost.</b> A short, very loud burst of speed.</span></li>
+        <li><kbd>T</kbd><span><b>Thumper.</b> Click the sand or press T to draw worms away. Spice earns more.</span></li>
+        <li><kbd>Park</kbd><span><b>Harvest.</b> Stop on a spice bloom to fill your reserve and your score.</span></li>
+        <li><kbd>Ring</kbd><span><b>Noise.</b> The dashed ring is how far worms can hear you. Rhythm kills.</span></li>
+        <li><kbd>Dusk</kbd><span><b>Weather.</b> Night and sandstorms swallow your sight. The worms do not need eyes.</span></li>
+      </ul>
+      <p class="gcard__quote">“Walk without rhythm. The sand is listening.”</p>
+      <div class="gcard__btns">
+        <button type="button" id="gb-go" class="game-btn game-btn--hot">Take the controls</button>
+        <button type="button" id="gb-cancel" class="game-btn">Not today</button>
+      </div>
+    </div>
+  </div>
+  <div class="game-over" id="game-over" hidden role="dialog" aria-modal="true" aria-labelledby="go-title">
+    <div class="gcard gcard--over">
+      <i class="gcard__c gcard__c--tl"></i><i class="gcard__c gcard__c--tr"></i><i class="gcard__c gcard__c--bl"></i><i class="gcard__c gcard__c--br"></i>
+      <svg class="gcard__maw" viewBox="0 0 100 100" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.2"><circle cx="50" cy="50" r="44"/><circle cx="50" cy="50" r="30"/><circle cx="50" cy="50" r="16"/><path d="M50 6v88M6 50h88M19 19l62 62M81 19 19 81"/></g></svg>
+      <p class="gcard__kicker" id="go-kicker">HARVESTER LOST</p>
+      <h3 class="gcard__title" id="go-title">The desert took it.</h3>
+      <p class="gcard__lead" id="go-line"></p>
+      <dl class="gstats">
         <div><dt>SURVIVED</dt><dd id="go-time">0:00</dd></div>
         <div><dt>SPICE</dt><dd id="go-spice">0</dd></div>
         <div><dt>BEST</dt><dd id="go-best">0</dd></div>
       </dl>
-      <div class="game-over__btns">
-        <button type="button" id="go-retry" class="game-btn game-btn--hot">Retry</button>
+      <p class="gcard__badge" id="go-badge" hidden>NEW RECORD</p>
+      <div class="gcard__btns">
+        <button type="button" id="go-retry" class="game-btn game-btn--hot">Send another crawler</button>
         <button type="button" id="go-exit" class="game-btn">Back to the dunes</button>
       </div>
     </div>

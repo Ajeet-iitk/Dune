@@ -334,9 +334,17 @@ function setSurviving(on) {
   if (on) gOver.hidden = true;
 }
 
+const gBrief = $('game-brief');
+
 function startSurvival() {
   if (surviving) return;
   gOver.hidden = true;
+  gBrief.hidden = false;
+  window.setTimeout(() => $('gb-go').focus(), 30);
+}
+
+function launchSurvival() {
+  gBrief.hidden = true;
   if (!duneMode) {
     setDuneMode(true, { announce: false });
     window.setTimeout(() => { if (duneMode && engine) engine.startGame(); }, 1300);
@@ -372,7 +380,11 @@ function handleGameEnd(result) {
   const fresh = score > best;
   if (fresh) { best = score; try { localStorage.setItem('arrakis:best', String(best)); } catch (e) { /* ignore */ } }
   $('go-kicker').textContent = result.reason === 'devoured' ? 'DEVOURED BY SHAI-HULUD' : 'RESERVES EXHAUSTED';
-  $('go-title').textContent = fresh && score > 0 ? 'A new record for the Guild.' : 'The desert took it.';
+  $('go-title').textContent = result.reason === 'devoured' ? 'Shai-Hulud claims the crawler' : 'Dry tanks, silent engines';
+  $('go-line').textContent = result.reason === 'devoured'
+    ? 'The sand rolled, the maw opened, and the Guild lost another machine.'
+    : 'The reserve ran out far from any bloom. The sand keeps what it is given.';
+  $('go-badge').hidden = !(fresh && score > 0);
   $('go-time').textContent = fmtTime(result.time);
   $('go-spice').textContent = String(score);
   $('go-best').textContent = String(best);
@@ -719,6 +731,7 @@ window.addEventListener('keydown', (event) => {
       harvest.closeDrawer();
       return;
     }
+    if (!gBrief.hidden) { event.preventDefault(); gBrief.hidden = true; return; }
     if (!gOver.hidden) { event.preventDefault(); gOver.hidden = true; return; }
     if (surviving) { event.preventDefault(); if (engine) engine.endGame(); return; }
     if (duneMode) {
@@ -810,6 +823,8 @@ document.addEventListener('click', (event) => {
   if (event.target.closest('#dune-survive')) { startSurvival(); return; }
   if (event.target.closest('#game-thumper')) { if (engine) engine.gameArm(); return; }
   if (event.target.closest('#game-quit')) { if (engine) engine.endGame(); return; }
+  if (event.target.closest('#gb-go')) { launchSurvival(); return; }
+  if (event.target.closest('#gb-cancel')) { gBrief.hidden = true; return; }
   if (event.target.closest('#go-retry')) { gOver.hidden = true; if (engine) engine.startGame(); return; }
   if (event.target.closest('#go-exit')) { gOver.hidden = true; return; }
 
