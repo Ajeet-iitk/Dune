@@ -109,8 +109,9 @@
       <a class="nav__link is-active" href="#desert" data-nav="desert"><span>01</span>Desert</a>
       <a class="nav__link" href="#harvest" data-nav="harvest"><span>02</span>Harvest</a>
       <a class="nav__link" href="#explore" data-nav="explore"><span>03</span>Explore</a>
-      <a class="nav__link" href="#transmission" data-nav="transmission"><span>04</span>Transmission</a>
-      <button class="nav__link nav__link--dune" id="dune-toggle" type="button" data-dune-toggle aria-pressed="false" title="Dune mode (D)"><span>05</span>Dune</button>
+      <a class="nav__link" href="#orbit" data-nav="orbit"><span>04</span>Orbit</a>
+      <a class="nav__link" href="#transmission" data-nav="transmission"><span>05</span>Transmission</a>
+      <button class="nav__link nav__link--dune" id="dune-toggle" type="button" data-dune-toggle aria-pressed="false" title="Dune mode (D)"><span>06</span>Dune</button>
     </nav>
 
     <div class="nav__actions">
@@ -411,12 +412,56 @@
       </div>
     </section>
 
+    <!-- ============ ORBIT ============ -->
+    <section class="section section--orbit" id="orbit" aria-label="Arrakis orbit: the Spice Guild">
+      <div class="section__inner">
+        <header class="section__head reveal">
+          <div class="section__head-main">
+            <p class="section__index"><span>04</span> THE SPACING GUILD</p>
+            <h2 class="section__title">ORBIT OF <span class="title-outline">ARRAKIS</span></h2>
+          </div>
+          <div class="section__head-side">
+            <p class="section__lede">
+              No navigator can fold space without the spice, and the only spice in the universe is below.
+              Above the planet hangs a Guild Heighliner, and every repository you own is a ship
+              ferrying melange up to its holds. Hover a ship, click it to open its repo, or order the fold.
+            </p>
+          </div>
+        </header>
+
+        <div class="orbit reveal">
+          <div class="orbit__stage" id="orbit-stage">
+            <canvas id="orbit-canvas" class="orbit__canvas" aria-label="Animated view of Arrakis from orbit with repository ships and a Guild Heighliner"></canvas>
+            <div class="orbit__tip" id="orbit-tip" hidden></div>
+
+            <div class="orbit__hud">
+              <div class="orbit__stats">
+                <div><b id="orbit-ships">00</b><span>SHIPS ABOARD</span></div>
+                <div><b id="orbit-spice">00</b><span>SPICE IN HOLD</span></div>
+                <div><b id="orbit-folds">00</b><span>FOLDS</span></div>
+              </div>
+              <div class="orbit__gauge" aria-hidden="true"><i id="orbit-fill"></i></div>
+              <p class="orbit__status"><span class="orbit__dot"></span><span id="orbit-status">SPICE LOADING</span></p>
+            </div>
+
+            <ul class="orbit__manifest" id="orbit-manifest" aria-label="Ship manifest"></ul>
+
+            <div class="orbit__actions">
+              <button class="btn btn--primary btn--sm" type="button" id="orbit-fold"><svg class="icon"><use href="#i-spice" /></svg>Fold space</button>
+              <button class="btn btn--ghost btn--sm" type="button" id="orbit-dispatch"><svg class="icon"><use href="#i-ship" /></svg>Dispatch shuttles</button>
+            </div>
+            <p class="orbit__cap">THE SPICE MUST FLOW · HEIGHLINER 07 · ARRAKIS ORBIT</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <!-- ============ TRANSMISSION ============ -->
     <section class="section section--transmission" id="transmission">
       <div class="section__inner">
         <header class="section__head reveal">
           <div class="section__head-main">
-            <p class="section__index"><span>04</span> TRANSMISSION</p>
+            <p class="section__index"><span>05</span> TRANSMISSION</p>
             <h2 class="section__title">SOUND OF <span class="title-outline">THE SANDS</span></h2>
           </div>
           <div class="section__head-side">
@@ -863,7 +908,8 @@
         <a href="#desert" data-menu-link><span>01</span>Desert</a>
         <a href="#harvest" data-menu-link><span>02</span>Harvest</a>
         <a href="#explore" data-menu-link><span>03</span>Explore</a>
-        <a href="#transmission" data-menu-link><span>04</span>Transmission</a>
+        <a href="#orbit" data-menu-link><span>04</span>Orbit</a>
+        <a href="#transmission" data-menu-link><span>05</span>Transmission</a>
       </nav>
       <div class="mobile-menu__actions">
         <button class="btn btn--ghost" type="button" id="menu-arm">

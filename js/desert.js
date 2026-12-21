@@ -19,6 +19,7 @@ const angleDiff = (a, b) => {
   return d;
 };
 const rgba = (c, a = 1) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
+const rgbShadow = (p) => p.shadow;
 
 const DAY = {
   skyTop: [246, 229, 194],
@@ -98,6 +99,8 @@ export class DesertEngine {
     this.onModeChange = options.onModeChange || (() => {});
     this.onWormSign = options.onWormSign || (() => {});
     this.onDig = options.onDig || (() => {});
+    this.onWarn = options.onWarn || (() => {});
+    this.rhythm = { dist: 0, ang: null, last: 0, warned: false, lureUntil: 0, x: 0, y: 0 };
     this.audio = options.audio || null;
 
     this.w = 0;
@@ -230,6 +233,7 @@ export class DesertEngine {
           p.speed = Math.min(90, p.speed * 0.72 + p.moved * 0.9);
           this._stir(e.clientX, e.clientY, dx, dy);
           if (this.opts.grooves) this._addGroove(e.clientX, e.clientY);
+          this._trackRhythm(e.clientX, e.clientY, dx, dy);
           const c = this._pitCand;
           if (c && !this.pit && Math.hypot(e.clientX - c.x, e.clientY - c.y) > 36) this._pitCand = null;
         } else {
@@ -352,6 +356,8 @@ export class DesertEngine {
     this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     this.sceneVisible = this.duneActive || window.scrollY < this.h * 0.82;
 
+    this._buildWall();
+    this._buildRocks();
     this._buildDunes();
     this._buildRelief();
     this._seedSandStreaks();
@@ -375,6 +381,362 @@ export class DesertEngine {
       t.x = clamp(t.x, margin, this.w - margin);
       t.y = clamp(t.y, margin, this.h - margin);
     });
+  }
+
+  /* ------------------------------------------------------------
+     rock outcroppings, cliffs and the Harkonnen settlement under the Shield Wall
+     ------------------------------------------------------------ */
+
+  _buildRocks() {
+    const rocks = [];
+    const circles = [];
+    const seedBoulder = (rx, ry, hgt) => {
+      const n = 9;
+      const base = [];
+      const top = [];
+      for (let i = 0; i < n; i += 1) {
+        const a = (i / n) * TAU + rand(-0.12, 0.12);
+        const k = rand(0.78, 1.22);
+        base.push([Math.cos(a) * rx * k, Math.sin(a) * ry * k, a]);
+      }
+      for (let i = 0; i < n; i += 1) {
+        const b = base[i];
+        top.push([b[0] * 0.66 + rand(-3, 3), b[1] * 0.66 - hgt + rand(-3, 3)]);
+      }
+      return { base, top, hgt, cracks: [(Math.random() * n) | 0, (Math.random() * n) | 0] };
+    };
+    const reserve = this.wall.w + 60;
+    const spots = [];
+    const tryPlace = (minGap) => {
+      for (let n = 0; n < 40; n += 1) {
+        const x = rand(this.w * 0.05, this.w - reserve);
+        const y = rand(this.h * 0.22, this.h * 0.93);
+        // keep the hero headline area (upper left) free of big rocks
+        if (this.w > 760 && x < this.w * 0.52 && y < this.h * 0.86) continue;
+        if (spots.every((s) => dist(s.x, s.y, x, y) > minGap)) {
+          spots.push({ x, y });
+          return { x, y };
+        }
+      }
+      return null;
+    };
+    const small = this.w < 760 ? 0.6 : 1;
+    // long cliffs: a chain of tall slabs along a ridge line
+    for (let c = 0; c < 3; c += 1) {
+      const at = tryPlace(260);
+      if (!at) continue;
+      const ang = rand(-0.5, 0.5);
+      const boulders = [];
+      const len = (3 + ((Math.random() * 3) | 0));
+      for (let i = 0; i < len; i += 1) {
+        const t = (i - len / 2) * 38 * small;
+        boulders.push({
+          ox: Math.cos(ang) * t + rand(-6, 6),
+          oy: Math.sin(ang) * t + rand(-8, 8),
+          b: seedBoulder(rand(20, 32) * small, rand(11, 17) * small, rand(26, 44) * small),
+        });
+        circles.push({ x: at.x + Math.cos(ang) * t, y: at.y + Math.sin(ang) * t, r: 28 * small });
+      }
+      rocks.push({ x: at.x, y: at.y, boulders, cliff: true });
+    }
+    // scattered outcroppings
+    for (let c = 0; c < 6; c += 1) {
+      const at = tryPlace(170);
+      if (!at) continue;
+      const boulders = [];
+      const cnt = 2 + ((Math.random() * 3) | 0);
+      for (let i = 0; i < cnt; i += 1) {
+        boulders.push({
+          ox: rand(-26, 26) * small,
+          oy: rand(-12, 14) * small,
+          b: seedBoulder(rand(11, 22) * small, rand(7, 12) * small, rand(10, 24) * small),
+        });
+      }
+      rocks.push({ x: at.x, y: at.y, boulders, cliff: false });
+      circles.push({ x: at.x, y: at.y, r: 34 * small });
+    }
+    rocks.sort((a, b) => a.y - b.y);
+    this.rocks = rocks;
+    this.rockCircles = circles;
+  }
+
+  _drawRocks(ctx) {
+    if (!this.rocks) return;
+    const p = this.pal;
+    const night = this.nightT;
+    const dark = mix(mix([74, 56, 44], [30, 26, 40], night), p.shadow, 0.25);
+    const light = mix(mix([176, 138, 98], [92, 86, 120], night), p.duneLight, 0.2);
+    const Lx = -0.72;
+    const Ly = -0.69;
+    for (const r of this.rocks) {
+      // shadows first (light from the upper left, so they fall lower right)
+      ctx.fillStyle = rgba(p.shadow, 0.26);
+      for (const bl of r.boulders) {
+        const { base, hgt } = bl.b;
+        ctx.beginPath();
+        base.forEach((pt, i) => {
+          const x = r.x + bl.ox + pt[0] * 1.08 + hgt * 0.95;
+          const y = r.y + bl.oy + pt[1] * 1.08 + hgt * 0.55;
+          if (i === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        });
+        ctx.closePath();
+        ctx.fill();
+      }
+      const list = r.boulders.slice().sort((a, b) => a.oy - b.oy);
+      for (const bl of list) {
+        const cx = r.x + bl.ox;
+        const cy = r.y + bl.oy;
+        const { base, top } = bl.b;
+        const n = base.length;
+        // side walls: lit by how much they face the light
+        for (let i = 0; i < n; i += 1) {
+          const j = (i + 1) % n;
+          const a = base[i][2];
+          const b2 = base[j][2];
+          const mid = (a + (b2 < a ? b2 + TAU : b2)) / 2;
+          const nx = Math.cos(mid);
+          const ny = Math.sin(mid);
+          if (ny < -0.35) continue; // back faces hide behind the top
+          const lam = clamp((nx * Lx + ny * Ly) * 0.5 + 0.5, 0, 1);
+          ctx.fillStyle = rgba(mix(dark, light, lam * 0.85), 1);
+          ctx.beginPath();
+          ctx.moveTo(cx + base[i][0], cy + base[i][1]);
+          ctx.lineTo(cx + base[j][0], cy + base[j][1]);
+          ctx.lineTo(cx + top[j][0], cy + top[j][1]);
+          ctx.lineTo(cx + top[i][0], cy + top[i][1]);
+          ctx.closePath();
+          ctx.fill();
+        }
+        // sunlit top plateau
+        ctx.beginPath();
+        top.forEach((pt, i) => {
+          if (i === 0) ctx.moveTo(cx + pt[0], cy + pt[1]);
+          else ctx.lineTo(cx + pt[0], cy + pt[1]);
+        });
+        ctx.closePath();
+        ctx.fillStyle = rgba(mix(light, p.duneLight, 0.35), 1);
+        ctx.fill();
+        ctx.strokeStyle = rgba(dark, 0.7);
+        ctx.lineWidth = 0.8;
+        ctx.stroke();
+        // a few cracks
+        ctx.beginPath();
+        for (const k of bl.b.cracks) {
+          ctx.moveTo(cx + top[k][0] * 0.3, cy + top[k][1] * 0.3 - 2);
+          ctx.lineTo(cx + top[k][0], cy + top[k][1]);
+        }
+        ctx.strokeStyle = rgba(dark, 0.55);
+        ctx.stroke();
+        // wind-blown sand piled against the base
+        ctx.fillStyle = rgba(p.duneLight, 0.32);
+        ctx.beginPath();
+        ctx.ellipse(cx + base[0][0] * 0.4 - 6, cy + base[0][1] * 0.5 + 8, base[0][0] * 0.6 + 8, 4, 0, 0, TAU);
+        ctx.fill();
+      }
+    }
+  }
+
+  _buildWall() {
+    const narrow = this.w < 760;
+    const ww = narrow ? 46 : clamp(this.w * 0.085, 96, 150);
+    const pts = [];
+    for (let y = -30; y <= this.h + 30; y += 24) pts.push([Math.sin(y * 0.021) * 9 + Math.sin(y * 0.063 + 1) * 5 + rand(-4, 4), y]);
+    const blds = [];
+    for (let y = 10; y < this.h - 20; y += rand(42, 86)) {
+      const w = rand(narrow ? 14 : 22, narrow ? 24 : 46);
+      blds.push({ y, w, h: rand(24, 64), x: rand(10, Math.max(12, ww - w - 18)), tower: Math.random() < 0.25, seed: Math.random() });
+    }
+    this.wall = { w: ww, pts, blds, padY: this.h * 0.52, cache: null, key: '' };
+  }
+
+  _wallRender() {
+    const wl = this.wall;
+    const p = this.pal;
+    const night = this.nightT;
+    const ww = wl.w;
+    const c = document.createElement('canvas');
+    c.width = Math.ceil(ww + 40);
+    c.height = Math.ceil(this.h);
+    const g = c.getContext('2d');
+    const x0 = 40; // room on the left for the rim light and soft shadow
+    const rock0 = mix(mix([96, 72, 54], [40, 36, 54], night), p.shadow, 0.2);
+    const rock1 = mix(mix([46, 34, 26], [16, 14, 26], night), p.shadow, 0.3);
+    // cliff body
+    const body = g.createLinearGradient(x0, 0, x0 + ww, 0);
+    body.addColorStop(0, rgba(rock0));
+    body.addColorStop(1, rgba(rock1));
+    g.beginPath();
+    g.moveTo(x0 + wl.pts[0][0], wl.pts[0][1]);
+    for (const q of wl.pts) g.lineTo(x0 + q[0], q[1]);
+    g.lineTo(x0 + ww + 20, this.h + 30);
+    g.lineTo(x0 + ww + 20, -30);
+    g.closePath();
+    g.fillStyle = body;
+    g.fill();
+    // strata and fissures across the rock face
+    g.save();
+    g.clip();
+    for (let i = 0; i < 46; i += 1) {
+      const y = rand(0, this.h);
+      g.strokeStyle = Math.random() < 0.5 ? rgba(p.duneLight, 0.1) : rgba(p.shadow, 0.28);
+      g.lineWidth = rand(0.8, 2.4);
+      g.beginPath();
+      g.moveTo(x0 + rand(-4, 20), y);
+      g.bezierCurveTo(x0 + ww * 0.3, y + rand(-8, 8), x0 + ww * 0.6, y + rand(-10, 10), x0 + ww + 10, y + rand(-12, 12));
+      g.stroke();
+    }
+    g.restore();
+    // sunlit rim on the cliff edge and the shadow it throws back toward the wall
+    g.beginPath();
+    for (let i = 0; i < wl.pts.length; i += 1) {
+      const q = wl.pts[i];
+      if (i === 0) g.moveTo(x0 + q[0], q[1]);
+      else g.lineTo(x0 + q[0], q[1]);
+    }
+    g.strokeStyle = rgba(p.duneLight, 0.75);
+    g.lineWidth = 2.4;
+    g.stroke();
+    g.strokeStyle = rgba(p.shadow, 0.35);
+    g.lineWidth = 7;
+    g.translate(5, 0);
+    g.stroke();
+    g.translate(-5, 0);
+
+    // the settlement: a curtain wall with crenellations and brutalist blocks
+    const steel = mix([58, 60, 68], [22, 24, 34], night);
+    const steelLit = mix([112, 114, 124], [58, 62, 82], night);
+    const wallX = x0 + 14;
+    g.fillStyle = rgba(mix(steel, p.shadow, 0.3));
+    g.fillRect(wallX - 4, 0, 6, this.h);
+    g.fillStyle = rgba(steelLit, 0.8);
+    for (let y = 4; y < this.h; y += 14) g.fillRect(wallX - 6, y, 4, 7); // battlements
+    for (const b of wl.blds) {
+      const bx = x0 + 18 + b.x;
+      g.fillStyle = rgba(rgbShadow(p), 0.35);
+      g.fillRect(bx + 5, b.y + 5, b.w, b.h);
+      g.fillStyle = rgba(steel);
+      g.fillRect(bx, b.y, b.w, b.h);
+      g.fillStyle = rgba(steelLit, 0.9);
+      g.fillRect(bx, b.y, b.w, 3);
+      g.fillRect(bx, b.y, 2.5, b.h);
+      if (b.tower) {
+        g.fillStyle = rgba(mix(steel, steelLit, 0.4));
+        g.fillRect(bx + b.w * 0.25, b.y - 12, b.w * 0.5, 12);
+        g.fillStyle = 'rgba(255,60,40,0.9)';
+        g.fillRect(bx + b.w * 0.45, b.y - 15, 3, 3);
+      }
+      // windows: small warm slits
+      const cols = Math.max(2, Math.floor(b.w / 8));
+      const rows = Math.max(2, Math.floor(b.h / 10));
+      for (let cx = 0; cx < cols; cx += 1) {
+        for (let cy = 0; cy < rows; cy += 1) {
+          if (((cx * 7 + cy * 13 + Math.floor(b.seed * 100)) % 5) === 0) continue;
+          g.fillStyle = `rgba(255,${170 + ((cx + cy) % 3) * 20},96,${0.28 + night * 0.62})`;
+          g.fillRect(bx + 4 + cx * 8, b.y + 8 + cy * 10, 4, 2.2);
+        }
+      }
+    }
+    // red Harkonnen standard strips
+    g.fillStyle = 'rgba(160,26,18,0.8)';
+    for (let y = 90; y < this.h; y += 260) g.fillRect(wallX - 2, y, 3, 34);
+    return c;
+  }
+
+  _drawWall(ctx) {
+    const wl = this.wall;
+    if (!wl) return;
+    const key = `${this.w}x${this.h}:${Math.round(this.nightT * 24)}`;
+    if (wl.key !== key) {
+      wl.key = key;
+      wl.cache = this._wallRender();
+    }
+    const x = this.w - wl.w - 40;
+    ctx.drawImage(wl.cache, x, 0);
+    const p = this.pal;
+    const night = this.nightT;
+    const t = this.time;
+    const padX = this.w - wl.w * 0.42;
+    const padY = wl.padY;
+
+    // landing pad with a pulsing ring of lights
+    ctx.save();
+    ctx.translate(padX, padY);
+    ctx.fillStyle = 'rgba(20,20,26,0.92)';
+    ctx.beginPath();
+    ctx.arc(0, 0, 30, 0, TAU);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(190,60,40,0.9)';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(190,60,40,0.9)';
+    ctx.fillRect(-9, -8, 3, 16);
+    ctx.fillRect(6, -8, 3, 16);
+    ctx.fillRect(-7, -1.5, 14, 3);
+    for (let i = 0; i < 12; i += 1) {
+      const a = (i / 12) * TAU;
+      const on = (Math.floor(t * 4) + i) % 12 < 3;
+      ctx.fillStyle = on ? 'rgba(255,200,120,1)' : 'rgba(255,120,70,0.35)';
+      ctx.fillRect(Math.cos(a) * 30 - 1.2, Math.sin(a) * 30 - 1.2, 2.4, 2.4);
+    }
+    ctx.restore();
+
+    // sweeping searchlights fan out over the sand (stronger after dark)
+    ctx.save();
+    ctx.globalCompositeOperation = night > 0.4 ? 'lighter' : 'source-over';
+    for (let i = 0; i < 2; i += 1) {
+      const ox = x + 56;
+      const oy = this.h * (0.22 + i * 0.5);
+      const a = Math.PI + Math.sin(t * 0.35 + i * 2.1) * 0.55;
+      const len = 380;
+      const g = ctx.createLinearGradient(ox, oy, ox + Math.cos(a) * len, oy + Math.sin(a) * len);
+      g.addColorStop(0, `rgba(255,236,200,${0.14 + night * 0.2})`);
+      g.addColorStop(1, 'rgba(255,236,200,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.moveTo(ox, oy);
+      ctx.lineTo(ox + Math.cos(a - 0.09) * len, oy + Math.sin(a - 0.09) * len);
+      ctx.lineTo(ox + Math.cos(a + 0.09) * len, oy + Math.sin(a + 0.09) * len);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+
+    // blinking warning lights and a patrol vehicle on the wall road
+    for (let y = 60; y < this.h; y += 120) {
+      const on = Math.sin(t * 2.4 + y) > 0.3;
+      ctx.fillStyle = on ? 'rgba(255,70,50,0.95)' : 'rgba(120,30,24,0.6)';
+      ctx.fillRect(x + 52, y, 3, 3);
+    }
+    const vy = ((t * 18) % (this.h + 60)) - 30;
+    ctx.fillStyle = 'rgba(255,230,170,0.9)';
+    ctx.fillRect(x + 66, vy, 2, 2);
+    ctx.fillStyle = 'rgba(255,60,40,0.8)';
+    ctx.fillRect(x + 66, vy + 6, 2, 2);
+    void p;
+  }
+
+  _avoidObstacles(x, y, desired) {
+    let dx = Math.cos(desired);
+    let dy = Math.sin(desired);
+    let hit = false;
+    if (this.rockCircles) {
+      for (const c of this.rockCircles) {
+        const d = dist(x, y, c.x, c.y);
+        if (d < c.r + 34) {
+          const k = (c.r + 34 - d) / (c.r + 34);
+          dx += ((x - c.x) / (d || 1)) * k * 2.4;
+          dy += ((y - c.y) / (d || 1)) * k * 2.4;
+          hit = true;
+        }
+      }
+    }
+    const lim = this.w - this.wall.w - 60;
+    if (x > lim) {
+      dx -= ((x - lim) / 60) * 2.2;
+      hit = true;
+    }
+    return hit ? Math.atan2(dy, dx) : desired;
   }
 
   _buildDunes() {
@@ -611,7 +973,7 @@ export class DesertEngine {
     return {
       repo,
       index: Number.isInteger(repo.rosterIndex) ? repo.rosterIndex : i,
-      x: prev ? prev.x : rand(startX, this.w * 0.94),
+      x: prev ? prev.x : rand(startX, this.w - this.wall.w - 40),
       y: prev ? prev.y : rand(this.h * 0.16, this.h * 0.9),
       heading: prev ? prev.heading : rand(0, TAU),
       speed: prev ? prev.speed : 0,
@@ -672,13 +1034,12 @@ export class DesertEngine {
       h.y = ty;
       h.fade = 0;
     } else {
-      const fromLeft = Math.random() < 0.5;
-      const ang = rand(-0.32, 0.32);
-      const heading = fromLeft ? ang : Math.PI - ang;
-      const D = Math.max(tx, this.w - tx) + 340;
+      // every Carryall flies out of the Harkonnen settlement on the right edge
+      const sy = clamp(this.wall.padY + rand(-60, 60), 40, this.h - 40);
+      const heading = Math.atan2(ty - sy, tx - (this.w + 120));
       const c = {
-        x: tx - Math.cos(heading) * D,
-        y: ty - Math.sin(heading) * D,
+        x: this.w + 120,
+        y: sy,
         heading,
         tx,
         ty,
@@ -980,9 +1341,12 @@ export class DesertEngine {
       } else {
         c.alt = Math.min(1, c.t / 2.6);
         const sp = 40 + c.t * 120;
+        // always head home: out over the Harkonnen wall on the right
+        const home = Math.atan2(this.wall.padY - c.y, this.w + 460 - c.x);
+        c.heading += clamp(angleDiff(c.heading, home), -1.6 * dt, 1.6 * dt);
         c.x += Math.cos(c.heading) * sp * dt;
         c.y += Math.sin(c.heading) * sp * dt;
-        if (c.x < -420 || c.x > this.w + 420 || c.y < -420 || c.y > this.h + 420) {
+        if (c.x > this.w + 420 || c.y < -420 || c.y > this.h + 420 || c.x < -420) {
           this.carryalls.splice(i, 1);
         }
       }
@@ -1462,6 +1826,40 @@ export class DesertEngine {
     // a long gap starts a fresh stroke so we never draw a line across a jump
     g.push({ x, y, age: 0, brk: !last || Math.hypot(x - last.x, y - last.y) > 120 });
     if (g.length > 110) g.shift();
+  }
+
+  /* Long, steady, straight pointer strokes sound like a thumper: the worms notice. */
+  _trackRhythm(x, y, dx, dy) {
+    const r = this.rhythm;
+    const m = Math.hypot(dx, dy);
+    if (m < 2) return;
+    const a = Math.atan2(dy, dx);
+    if (r.ang === null) r.ang = a;
+    const diff = Math.abs(angleDiff(r.ang, a));
+    r.ang += angleDiff(r.ang, a) * 0.12;
+    if (diff > 0.7) r.dist *= 0.35;
+    else r.dist += m;
+    r.last = this.time;
+    r.x = x;
+    r.y = y;
+    if (r.dist > 650 && !r.warned) {
+      r.warned = true;
+      this.onWarn(true);
+      this.onWormSign('RHYTHM DETECTED');
+      this.onToast('WARNING · STEADY MOVEMENT SOUNDS LIKE A THUMPER · THE WORMS ARE COMING', 'danger');
+      if (this.audio) this.audio.sfx('rumble');
+    }
+    if (r.dist > 650) r.lureUntil = this.time + 6;
+  }
+
+  _updateRhythm() {
+    const r = this.rhythm;
+    // standing still, or leaving the window, quietens the sand
+    if (r.dist > 0 && this.time - r.last > 0.6) r.dist = Math.max(0, r.dist - 30);
+    if (r.warned && r.dist < 250 && this.time > r.lureUntil) {
+      r.warned = false;
+      this.onWarn(false);
+    }
   }
 
   _updateGrooves(dt) {
@@ -2097,9 +2495,9 @@ export class DesertEngine {
       [h.x, -1],
       [this.w - h.x, 1],
     ];
-    const toLeft = h.x < this.w - h.x;
-    const sx = toLeft ? -340 : this.w + 340;
-    const sy = clamp(h.y + rand(-160, 160), 40, this.h - 40);
+    void (h.x < this.w - h.x);
+    const sx = this.w + 340;
+    const sy = clamp(this.wall.padY + rand(-120, 120), 40, this.h - 40);
     void edges;
     const speed = 340;
     const D = dist(sx, sy, h.x, h.y);
@@ -2394,6 +2792,7 @@ export class DesertEngine {
         if (h.y > this.h - 70) desired = lerp(desired, -Math.PI / 2, 0.08);
       }
 
+      desired = this._avoidObstacles(h.x, h.y, desired);
       const diff = angleDiff(h.heading, desired);
       h.heading += clamp(diff, -1.15 * dt, 1.15 * dt);
       h.speed = lerp(h.speed, targetSpeed * this.opts.harvSpeed, 1 - Math.pow(0.02, dt));
@@ -2457,6 +2856,24 @@ export class DesertEngine {
           Math.sin(this.time * 0.33 + w.seed) * 2.4 * dt +
           Math.sin(this.time * 0.14 + w.seed * 3.1) * 1.4 * dt;
         targetSpeed = w.baseSpeed * (0.86 + 0.3 * Math.sin(this.time * 0.6 + w.seed * 1.7));
+
+        // the cursor has been drumming a steady rhythm: roaming worms turn toward it
+        if (this.time < this.rhythm.lureUntil) {
+          const rx = this.rhythm.x - w.x;
+          const ry = this.rhythm.y - w.y;
+          const rd = Math.hypot(rx, ry);
+          desired = Math.atan2(ry, rx);
+          targetSpeed *= 1.7;
+          if (rd < 90 && w.cooldown <= 0) {
+            w.state = 'surface';
+            w.stateT = 0;
+            w.cooldown = 6;
+            w.mawTarget = 1;
+            this.shake = Math.max(this.shake, 6);
+            this.onWormSign('SHAI-HULUD AT THE CURSOR');
+            if (this.audio) this.audio.sfx('rumble');
+          }
+        }
 
         // every so often a roaming worm decides to surface on its own
         if (w.cooldown <= 0 && Math.random() < dt * (this.duneActive ? 0.13 : 0.045)) {
@@ -2803,7 +3220,9 @@ export class DesertEngine {
 
     ctx.save();
     if (this.shake > 0.1) {
-      ctx.translate(rand(-this.shake, this.shake), rand(-this.shake, this.shake));
+      // gentle: impacts nudge the view rather than rattle it
+      const sk = Math.min(this.shake, 14) * 0.22;
+      ctx.translate(rand(-sk, sk), rand(-sk, sk));
     }
 
     const gradKey = w + 'x' + h + ':' + Math.round(this.nightT * 80);
@@ -2828,6 +3247,8 @@ export class DesertEngine {
     this._drawDunes(ctx);
     this._drawSandStreaks(ctx);
     this._drawGrooves(ctx);
+    this._drawRocks(ctx);
+    this._drawWall(ctx);
     this._drawGrains(ctx);
     this._drawSpice(ctx);
     this._drawPit(ctx);
@@ -4392,6 +4813,7 @@ export class DesertEngine {
     this._updateRaids(dt);
     this._updateWorms(dt);
     this._updateThumpers(dt);
+    this._updateRhythm();
     this._updateCamera(dt);
     this._draw();
     this._emitStats();

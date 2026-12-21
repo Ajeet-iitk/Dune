@@ -765,6 +765,26 @@ html.dune-mode .dune-exit {
   opacity: 1;
 }
 
+.cursor.is-warn .cursor__ring {
+  left: -16px;
+  top: -16px;
+  width: 32px;
+  height: 32px;
+  border-color: #ff4a2c;
+  background: rgba(255, 60, 30, 0.22);
+  animation: warnPulse 0.7s ease-in-out infinite;
+}
+
+.cursor.is-warn .cursor__label {
+  opacity: 1;
+  color: #ff6a4a;
+}
+
+@keyframes warnPulse {
+  0%, 100% { transform: scale(0.9); box-shadow: 0 0 0 0 rgba(255, 74, 44, 0.55); }
+  50% { transform: scale(1.12); box-shadow: 0 0 0 12px rgba(255, 74, 44, 0); }
+}
+
 .cursor.is-hover .cursor__ring {
   left: -23px;
   top: -23px;

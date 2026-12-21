@@ -6,6 +6,7 @@ import { initConsole } from './console.js';
 import { initHarvest } from './harvest.js';
 import { initFlares } from './flares.js';
 import { initShip } from './ship.js';
+import { initOrbit } from './orbit.js';
 
 /* ============================================================
    ARRAKIS FIELD TERMINAL — interface controller
@@ -429,6 +430,12 @@ function handleModeChange(armed) {
   if (heroArmLabel) heroArmLabel.textContent = on ? 'Armed · click the dunes' : 'Plant a thumper';
 }
 
+function handleWarn(on) {
+  cursorEl.classList.toggle('is-warn', Boolean(on));
+  const label = cursorEl.querySelector('.cursor__label');
+  if (label && !cursorEl.classList.contains('is-digging')) label.textContent = on ? 'WORMS NEAR' : 'PLANT';
+}
+
 function handleDig(on) {
   cursorEl.classList.toggle('is-digging', Boolean(on));
   const label = cursorEl.querySelector('.cursor__label');
@@ -520,7 +527,7 @@ function closeMenu(restore = true) {
 
 /* ---------------- navigation + scrollspy ---------------- */
 
-const SECTION_IDS = ['desert', 'harvest', 'explore', 'transmission'];
+const SECTION_IDS = ['desert', 'harvest', 'explore', 'orbit', 'transmission'];
 const navLinks = new Map(
   SECTION_IDS.map((id) => [id, document.querySelector(`.nav__link[data-nav="${id}"]`)])
 );
@@ -854,6 +861,7 @@ engine = new DesertEngine($('desert-canvas'), {
   onModeChange: handleModeChange,
   onWormSign: showWormSign,
   onDig: handleDig,
+  onWarn: handleWarn,
 });
 spiceField = new SpiceField($('spice-canvas'), { engine });
 
@@ -872,6 +880,23 @@ harvest = initHarvest({
 
 function init() {
   yearEl.textContent = String(new Date().getFullYear());
+
+  const orbit = initOrbit({
+    canvas: $('orbit-canvas'),
+    getRepos: () => (engine && engine.repos) || [],
+    onSelect: handleSelectRepo,
+    hud: {
+      ships: $('orbit-ships'),
+      spice: $('orbit-spice'),
+      folds: $('orbit-folds'),
+      status: $('orbit-status'),
+      fill: $('orbit-fill'),
+      manifest: $('orbit-manifest'),
+      tip: $('orbit-tip'),
+    },
+  });
+  $('orbit-fold')?.addEventListener('click', () => { sfx('tick'); if (orbit) orbit.fold(); });
+  $('orbit-dispatch')?.addEventListener('click', () => { sfx('tick'); if (orbit) orbit.dispatch(); });
 
   initShip({
     root,
