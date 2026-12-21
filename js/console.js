@@ -289,6 +289,24 @@ export function initConsole(audio, { toast }) {
     }
   });
 
+  // Collapsible player: remembers its state between visits.
+  const dockEl = document.getElementById('audio-dock');
+  const dockCollapse = document.getElementById('dock-collapse');
+  if (dockEl && dockCollapse) {
+    const setDockCollapsed = (collapsed, persist = true) => {
+      dockEl.classList.toggle('is-collapsed', collapsed);
+      dockCollapse.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+      dockCollapse.setAttribute('aria-label', collapsed ? 'Expand audio player' : 'Collapse audio player');
+      if (persist) {
+        try { localStorage.setItem('arrakis:dock', collapsed ? '1' : '0'); } catch { /* ignore */ }
+      }
+    };
+    let savedCollapsed = false;
+    try { savedCollapsed = localStorage.getItem('arrakis:dock') === '1'; } catch { /* ignore */ }
+    setDockCollapsed(savedCollapsed, false);
+    dockCollapse.addEventListener('click', () => setDockCollapsed(!dockEl.classList.contains('is-collapsed')));
+  }
+
   els.dockOpen.addEventListener('click', () => {
     const target = $('transmission');
     if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });

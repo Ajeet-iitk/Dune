@@ -323,6 +323,71 @@ html:not([data-theme='night']) .worm-sign__line:last-child {
   transition: background-color 2.6s ease, border-color 2.6s ease, transform 0.4s var(--ease);
 }
 
+/* collapsible: shrinks to just the play button */
+.audio-dock {
+  overflow: visible;
+  transition: background-color 2.6s ease, border-color 2.6s ease, transform 0.4s var(--ease),
+    width 0.5s var(--ease), padding 0.4s var(--ease), gap 0.4s var(--ease);
+}
+
+.dock__body,
+.dock__controls {
+  overflow: hidden;
+  transition: opacity 0.3s ease, max-width 0.5s var(--ease);
+  max-width: 320px;
+}
+
+.dock__collapse {
+  position: absolute;
+  top: -10px;
+  right: 14px;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 20px;
+  padding: 0;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: rgba(15, 10, 7, 0.92);
+  color: var(--ui-dim);
+  cursor: pointer;
+  transition: color 0.25s ease, border-color 0.25s ease, right 0.4s var(--ease);
+}
+
+.dock__collapse:hover,
+.dock__collapse:focus-visible {
+  color: var(--spice-soft);
+  border-color: var(--spice-soft);
+}
+
+.dock__collapse .icon {
+  width: 12px;
+  height: 12px;
+  transition: transform 0.4s var(--ease);
+}
+
+.audio-dock.is-collapsed {
+  width: 64px;
+  gap: 0;
+  padding: 9px;
+}
+
+.audio-dock.is-collapsed .dock__body,
+.audio-dock.is-collapsed .dock__controls {
+  max-width: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.audio-dock.is-collapsed .dock__collapse {
+  right: -8px;
+}
+
+.audio-dock.is-collapsed .dock__collapse .icon {
+  transform: rotate(-90deg);
+}
+
 html[data-theme='night'] .audio-dock {
   background: rgba(9, 8, 15, 0.84);
 }

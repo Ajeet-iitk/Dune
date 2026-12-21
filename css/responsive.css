@@ -443,6 +443,11 @@
     height: 40px;
   }
 
+  .audio-dock.is-collapsed {
+    right: auto;
+    width: 58px;
+  }
+
   .toasts {
     right: 12px;
     bottom: 92px;
