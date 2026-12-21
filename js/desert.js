@@ -118,6 +118,7 @@ export class DesertEngine {
     this.duneActive = false;
     this.carryalls = [];
     this.fremen = [];
+    this.cam = { mode: 'top', rx: 0, rz: 0, s: 1, fx: 0, fy: 0, str: '', inv: null, org: '', ready: false };
     this.raidTimer = 12;
     this.grooves = [];
     this.game = null;
@@ -230,21 +231,21 @@ export class DesertEngine {
       'pointermove',
       (e) => {
         const p = this.pointer;
-        const dx = e.clientX - p.x;
-        const dy = e.clientY - p.y;
+        const dx = this._camPt(e).x - p.x;
+        const dy = this._camPt(e).y - p.y;
         p.moved = Math.hypot(dx, dy);
         if (p.inside) {
           p.speed = Math.min(90, p.speed * 0.72 + p.moved * 0.9);
-          this._stir(e.clientX, e.clientY, dx, dy);
-          if (this.opts.grooves) this._addGroove(e.clientX, e.clientY);
-          this._trackRhythm(e.clientX, e.clientY, dx, dy);
+          this._stir(this._camPt(e).x, this._camPt(e).y, dx, dy);
+          if (this.opts.grooves) this._addGroove(this._camPt(e).x, this._camPt(e).y);
+          this._trackRhythm(this._camPt(e).x, this._camPt(e).y, dx, dy);
           const c = this._pitCand;
-          if (c && !this.pit && Math.hypot(e.clientX - c.x, e.clientY - c.y) > 36) this._pitCand = null;
+          if (c && !this.pit && Math.hypot(this._camPt(e).x - c.x, this._camPt(e).y - c.y) > 36) this._pitCand = null;
         } else {
           p.speed = 0;
         }
-        p.x = e.clientX;
-        p.y = e.clientY;
+        p.x = this._camPt(e).x;
+        p.y = this._camPt(e).y;
         p.inside = true;
         this.tooltipCooldown = 0.05;
       },
@@ -253,12 +254,12 @@ export class DesertEngine {
 
     window.addEventListener('pointerdown', (e) => {
       const p = this.pointer;
-      p.downX = e.clientX;
-      p.downY = e.clientY;
+      p.downX = this._camPt(e).x;
+      p.downY = this._camPt(e).y;
       p.moved = 0;
       p.inside = true;
-      p.x = e.clientX;
-      p.y = e.clientY;
+      p.x = this._camPt(e).x;
+      p.y = this._camPt(e).y;
       if (this.audio) this.audio.unlock();
       this._pitCand = null;
       if ((e.button === undefined || e.button === 0) && !this.armed && this.sceneVisible) {
@@ -269,7 +270,7 @@ export class DesertEngine {
           t.closest(
             'a,button,input,select,textarea,label,[role="button"],.repo-card,.modal,.repo-drawer,.nav,.audio-dock,.arm-banner,.mobile-menu,.dune-exit,.dune-tools,.telemetry'
           );
-        if (!onUi && !this.game) this._pitCand = { x: e.clientX, y: e.clientY, t0: performance.now() };
+        if (!onUi && !this.game) this._pitCand = { x: this._camPt(e).x, y: this._camPt(e).y, t0: performance.now() };
       }
     });
 
@@ -282,7 +283,7 @@ export class DesertEngine {
           this._releasePit(true);
           return;
         }
-        const moved = Math.hypot(e.clientX - this.pointer.downX, e.clientY - this.pointer.downY);
+        const moved = Math.hypot(this._camPt(e).x - this.pointer.downX, this._camPt(e).y - this.pointer.downY);
         if (moved > 16) return;
         if (performance.now() - this._pitDug < 250) return;
         const target = e.target;
@@ -298,7 +299,7 @@ export class DesertEngine {
 
         if (this.game) {
           const g = this.game;
-          if (!g.over && (e.pointerType !== 'touch' || g.armed)) this.gamePlant(e.clientX, e.clientY);
+          if (!g.over && (e.pointerType !== 'touch' || g.armed)) this.gamePlant(this._camPt(e).x, this._camPt(e).y);
           return;
         }
 
@@ -308,12 +309,12 @@ export class DesertEngine {
             this.onToast('Return to the desert to plant a thumper.', 'warn');
             return;
           }
-          this.placeThumper(e.clientX, e.clientY);
+          this.placeThumper(this._camPt(e).x, this._camPt(e).y);
           return;
         }
 
         if (window.scrollY < this.h * 0.85) {
-          const hit = this._hitHarvester(e.clientX, e.clientY);
+          const hit = this._hitHarvester(this._camPt(e).x, this._camPt(e).y);
           if (hit) this.onSelectRepo(hit.repo);
         }
       },
@@ -343,7 +344,7 @@ export class DesertEngine {
       const t = e.target;
       if (t && t.closest && t.closest('a,button,input,.dune-exit,.game-hud,.game-over')) return;
       if (g.armed) return;
-      g.steer = { x: e.clientX, y: e.clientY };
+      g.steer = { x: this._camPt(e).x, y: this._camPt(e).y };
     };
     window.addEventListener('pointerdown', steer, { passive: true });
     window.addEventListener('pointermove', (e) => { if (this.game && this.game.steer) steer(e); }, { passive: true });
@@ -1201,6 +1202,109 @@ export class DesertEngine {
   }
 
   /* Fremen raids and rider-directed worm hunts, in both the main desert and Dune mode. */
+  /* ---------------- camera: CSS 3D over the canvases, pointer mapped back through the inverse ---------------- */
+
+  cameraModes() {
+    return this.game && !this.game.over ? ['top', 'tilt', 'chase', 'cine'] : ['top', 'tilt', 'cine'];
+  }
+
+  setCamera(mode) {
+    const c = this.cam;
+    if (!this.cameraModes().includes(mode)) mode = 'tilt';
+    c.mode = mode;
+    return mode;
+  }
+
+  cycleCamera() {
+    const list = this.cameraModes();
+    const at = list.indexOf(this.cam.mode);
+    return this.setCamera(list[(at + 1) % list.length]);
+  }
+
+  _camPt(e) {
+    const inv = this.cam.inv;
+    if (!inv) return { x: e.clientX, y: e.clientY };
+    const x = e.clientX;
+    const y = e.clientY;
+    const X = inv[0] * x + inv[1] * y + inv[2];
+    const Y = inv[3] * x + inv[4] * y + inv[5];
+    const W = inv[6] * x + inv[7] * y + inv[8];
+    return W ? { x: X / W, y: Y / W } : { x, y };
+  }
+
+  _updateView(dt) {
+    const c = this.cam;
+    const g = this.game;
+    if (!this.duneActive && c.mode !== 'top') c.mode = 'top';
+    if (c.mode === 'chase' && !(g && !g.over)) c.mode = 'tilt';
+    const t = this.time;
+    const W = this.w;
+    const H = this.h;
+    let rx = 0;
+    let rz = 0;
+    let sc = 1;
+    let fx = W / 2;
+    let fy = H / 2;
+    if (c.mode === 'tilt') {
+      rx = 48; sc = 1.9; fy = H * 0.6;
+    } else if (c.mode === 'chase') {
+      const p = g && g.player;
+      rx = 38; sc = 2.1;
+      if (p) { fx = p.x; fy = p.y; }
+    } else if (c.mode === 'cine') {
+      rx = 42 + 8 * Math.sin(t * 0.13);
+      rz = 6 * Math.sin(t * 0.08);
+      sc = 1.95;
+      fx = W / 2 + Math.sin(t * 0.07) * W * 0.2;
+      fy = H * 0.58 + Math.cos(t * 0.05) * H * 0.1;
+    }
+    if (!c.ready) { c.rx = rx; c.rz = rz; c.s = sc; c.fx = fx; c.fy = fy; c.ready = true; }
+    const k = 1 - Math.pow(c.mode === 'chase' ? 0.004 : 0.03, dt);
+    c.rx = lerp(c.rx, rx, k);
+    c.rz = lerp(c.rz, rz, k);
+    c.s = lerp(c.s, sc, k);
+    c.fx = lerp(c.fx, fx, c.mode === 'chase' ? 1 - Math.pow(0.0008, dt) : k);
+    c.fy = lerp(c.fy, fy, c.mode === 'chase' ? 1 - Math.pow(0.0008, dt) : k);
+    const active = c.mode !== 'top' || c.rx > 0.2 || Math.abs(c.s - 1) > 0.003;
+    if (!active) {
+      if (c.str) {
+        c.str = '';
+        c.inv = null;
+        this._camApply('', '');
+      }
+      return;
+    }
+    const org = `${c.fx.toFixed(1)}px ${c.fy.toFixed(1)}px`;
+    const str = `translate(${(W / 2 - c.fx).toFixed(1)}px,${(H / 2 - c.fy).toFixed(1)}px) perspective(1100px) rotateX(${c.rx.toFixed(2)}deg) rotateZ(${c.rz.toFixed(2)}deg) scale(${c.s.toFixed(3)})`;
+    if (str === c.str) return;
+    c.str = str;
+    this._camApply(str, org);
+    try {
+      const m = new DOMMatrix().translate(c.fx, c.fy).multiply(new DOMMatrix(str)).translate(-c.fx, -c.fy);
+      const h = [m.m11, m.m21, m.m41, m.m12, m.m22, m.m42, m.m14, m.m24, m.m44];
+      const [a, b, cc, d, e, f, gg, hh, ii] = h;
+      const det = a * (e * ii - f * hh) - b * (d * ii - f * gg) + cc * (d * hh - e * gg);
+      if (Math.abs(det) > 1e-12) {
+        c.inv = [
+          (e * ii - f * hh) / det, (cc * hh - b * ii) / det, (b * f - cc * e) / det,
+          (f * gg - d * ii) / det, (a * ii - cc * gg) / det, (cc * d - a * f) / det,
+          (d * hh - e * gg) / det, (b * gg - a * hh) / det, (a * e - b * d) / det,
+        ];
+      }
+    } catch {
+      c.inv = null;
+    }
+  }
+
+  _camApply(str, org) {
+    if (!this._camEls) this._camEls = [this.canvas, document.getElementById('spice-canvas')].filter(Boolean);
+    for (const el of this._camEls) {
+      el.style.transform = str;
+      el.style.transformOrigin = org;
+    }
+    document.documentElement.classList.toggle('cam-on', !!str);
+  }
+
   /* harvester engine bed: loud and pitch-following for your crawler, a distant chug in Dune mode */
   _updateEngineAudio(dt) {
     const a = this.audio;
@@ -5738,6 +5842,7 @@ export class DesertEngine {
     this._updateCarryalls(dt);
     this._updateRaids(dt);
     this._updateEngineAudio(dt);
+    this._updateView(dt);
     this._updateWorms(dt);
     this._updateThumpers(dt);
     this._updateRhythm();

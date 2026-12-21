@@ -433,6 +433,13 @@ function handleGameEnd(result) {
   gOver.hidden = false;
 }
 
+const CAM_NAMES = { top: 'OVERVIEW', tilt: 'TILTED VIEW', chase: 'CHASE CAM', cine: 'CINEMATIC' };
+function cycleCamera() {
+  if (!engine || !duneMode) return;
+  const m = engine.cycleCamera();
+  toast(`CAMERA · ${CAM_NAMES[m] || m}`, 'info');
+}
+
 function toggleDune() {
   setDuneMode(!duneMode);
 }
@@ -816,6 +823,10 @@ window.addEventListener('keydown', (event) => {
   }
 
   switch (key.toLowerCase()) {
+    case 'v':
+      event.preventDefault();
+      cycleCamera();
+      break;
     case 'c':
       event.preventDefault();
       document.getElementById('ship-open')?.click();
@@ -862,6 +873,7 @@ document.addEventListener('click', (event) => {
     return;
   }
 
+  if (event.target.closest('#dune-cam')) { cycleCamera(); return; }
   if (event.target.closest('#dune-survive')) { startSurvival(); return; }
   if (event.target.closest('#game-thumper')) { if (engine) engine.gameArm(); return; }
   if (event.target.closest('#game-quit')) { if (engine) engine.endGame(); return; }

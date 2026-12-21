@@ -100,3 +100,7 @@ html.is-surviving .dune-tools,html.is-surviving .dune-score{display:none!importa
 .dune-tool#dune-thumper .dune-tool__label{display:none}
 .dune-tool#dune-thumper .icon{width:20px;height:20px}
 .dune-tool#dune-thumper .dune-tool__count{position:absolute;top:-6px;right:-6px;padding:2px 6px;font-size:9.5px;background:var(--spice,#d9822b);color:#1a0d05;border-radius:99px}
+
+/* Dune camera: the canvases are tilted in 3D, so give the edges something to fade into */
+#desert-canvas,#spice-canvas{will-change:transform}
+html.cam-on,html.cam-on body{background:#b8895a}
