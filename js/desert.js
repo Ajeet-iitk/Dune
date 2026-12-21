@@ -1747,6 +1747,20 @@ export class DesertEngine {
       this.pal = this._palette(this.nightT);
       if (raw >= 1) this.nightT = this.nightTarget;
     }
+    // occasional shooting stars on deep-night skies
+    if (!REDUCED && this.nightT > 0.75 && Math.random() < dt * 0.12 && (this.meteors || (this.meteors = [])).length < 2) {
+      const a = rand(0.35, 0.6);
+      this.meteors.push({ x: rand(0.1, 0.8) * this.w, y: rand(0.02, 0.3) * this.h, vx: Math.cos(a) * 620, vy: Math.sin(a) * 620, life: 0, dur: rand(0.7, 1.1) });
+    }
+    if (this.meteors) {
+      for (let i = this.meteors.length - 1; i >= 0; i -= 1) {
+        const m = this.meteors[i];
+        m.life += dt;
+        m.x += m.vx * dt;
+        m.y += m.vy * dt;
+        if (m.life > m.dur) this.meteors.splice(i, 1);
+      }
+    }
     this.wind = 10 + Math.sin(this.time * 0.17) * 5 + Math.sin(this.time * 0.041 + 1.2) * 4;
   }
 
@@ -2757,6 +2771,15 @@ export class DesertEngine {
 
     ctx.restore();
 
+    // night grade: cool moonlit blue wash that deepens toward the bottom of the screen
+    if (this.nightT > 0.05) {
+      const ng = ctx.createLinearGradient(0, 0, 0, h);
+      ng.addColorStop(0, rgba([70, 90, 160], 0.05 * this.nightT));
+      ng.addColorStop(1, rgba([20, 30, 70], 0.16 * this.nightT));
+      ctx.fillStyle = ng;
+      ctx.fillRect(0, 0, w, h);
+    }
+
     // subtle edge light (screen-space, unaffected by shake)
     ctx.fillStyle = this._vignetteGrad;
     ctx.fillRect(0, 0, w, h);
@@ -2799,10 +2822,49 @@ export class DesertEngine {
       ctx.fillStyle = sun;
       ctx.fillRect(0, 0, w, h);
 
+      // sun disc: whitens at noon, reddens as it sinks; soft corona halo
+      const sr = minDim * 0.048;
+      const sunCol = mix([255, 249, 230], [255, 150, 70], Math.min(1, sunK * 1.6));
+      const corona = ctx.createRadialGradient(sunX, sunY, sr * 0.6, sunX, sunY, sr * 3.4);
+      corona.addColorStop(0, rgba(sunCol, 0.35 * dayGlow));
+      corona.addColorStop(1, rgba(sunCol, 0));
+      ctx.fillStyle = corona;
+      ctx.fillRect(sunX - sr * 3.4, sunY - sr * 3.4, sr * 6.8, sr * 6.8);
       ctx.beginPath();
-      ctx.arc(sunX, sunY, minDim * 0.048, 0, TAU);
-      ctx.fillStyle = rgba([255, 249, 230], 0.62 * dayGlow);
+      ctx.arc(sunX, sunY, sr, 0, TAU);
+      ctx.fillStyle = rgba(sunCol, 0.7 * dayGlow);
       ctx.fill();
+    }
+
+    // dusk / dawn: a warm band of light hugging the horizon while the sky changes over
+    const dusk = Math.sin(Math.PI * nt);
+    if (dusk > 0.04) {
+      const dg = ctx.createLinearGradient(0, 0, 0, h);
+      dg.addColorStop(0, rgba([120, 70, 110], 0));
+      dg.addColorStop(0.45, rgba([232, 120, 70], 0.1 * dusk));
+      dg.addColorStop(0.85, rgba([255, 150, 70], 0.24 * dusk));
+      dg.addColorStop(1, rgba([255, 120, 60], 0.12 * dusk));
+      ctx.fillStyle = dg;
+      ctx.fillRect(0, 0, w, h);
+    }
+
+    // shooting stars
+    if (this.meteors) {
+      for (const m of this.meteors) {
+        const k = 1 - m.life / m.dur;
+        const mag = Math.hypot(m.vx, m.vy);
+        const tx = m.x - (m.vx / mag) * 90;
+        const ty = m.y - (m.vy / mag) * 90;
+        const mg = ctx.createLinearGradient(m.x, m.y, tx, ty);
+        mg.addColorStop(0, rgba(p.moon, 0.9 * k));
+        mg.addColorStop(1, rgba(p.moon, 0));
+        ctx.strokeStyle = mg;
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(m.x, m.y);
+        ctx.lineTo(tx, ty);
+        ctx.stroke();
+      }
     }
 
     if (nt > 0.01) {
@@ -2827,6 +2889,21 @@ export class DesertEngine {
       ctx.beginPath();
       ctx.arc(moonX, moonY, minDim * 0.042, 0, TAU);
       ctx.fillStyle = rgba(p.moon, 0.82 * moonA);
+      ctx.fill();
+      // maria and craters, plus a soft terminator shadow on the lower right
+      const mr = minDim * 0.042;
+      ctx.fillStyle = rgba(p.shadow, 0.16 * moonA);
+      for (const [cx, cy, cr] of [[-0.3, -0.2, 0.28], [0.25, 0.1, 0.2], [-0.1, 0.35, 0.16], [0.35, -0.35, 0.12]]) {
+        ctx.beginPath();
+        ctx.arc(moonX + cx * mr, moonY + cy * mr, cr * mr, 0, TAU);
+        ctx.fill();
+      }
+      const term = ctx.createRadialGradient(moonX - mr * 0.4, moonY - mr * 0.4, mr * 0.3, moonX, moonY, mr);
+      term.addColorStop(0, rgba(p.moon, 0));
+      term.addColorStop(1, rgba(p.shadow, 0.35 * moonA));
+      ctx.fillStyle = term;
+      ctx.beginPath();
+      ctx.arc(moonX, moonY, mr, 0, TAU);
       ctx.fill();
 
       ctx.beginPath();
