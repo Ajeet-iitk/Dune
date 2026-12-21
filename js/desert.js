@@ -533,7 +533,7 @@ export class DesertEngine {
         heading,
         speed: rand(56, 96),
         baseSpeed: rand(56, 96),
-        radius: rand(8, 11),
+        radius: rand(10, 13),
         seed: rand(0, 100),
         state: 'roam',
         stateT: 0,
@@ -1806,6 +1806,29 @@ export class DesertEngine {
           if (this.duneActive && Math.random() < dt * 2.4) {
             this._emitSpiceEvent(target.x, target.y, 4, 0.8);
           }
+          // working crawlers pour up a billowing plume of spice smoke
+          h.smokeT = (h.smokeT || 0) - dt;
+          if (h.smokeT <= 0 && !REDUCED && this.particles.length < 950) {
+            h.smokeT = rand(0.05, 0.1);
+            const fx = h.x + Math.cos(h.heading) * 20 * h.size;
+            const fy = h.y + Math.sin(h.heading) * 20 * h.size;
+            for (let n = 0; n < 2; n += 1) {
+              this.particles.push({
+                x: fx + rand(-6, 6),
+                y: fy + rand(-6, 6),
+                vx: rand(-8, 8) + this.wind * 0.12,
+                vy: rand(-30, -13),
+                life: rand(1.8, 3.2),
+                maxLife: 3.2,
+                size: rand(4, 8) * (0.8 + h.size * 0.4),
+                color: Math.random() < 0.5 ? this.pal.accent : this.pal.accentSoft,
+                drag: 0.975,
+                glow: false,
+                smoke: true,
+              });
+            }
+          }
+          if (Math.random() < dt * 3) this._emitSpiceEvent(h.x, h.y - 10, 1, 0.55);
           // (no ambient ping here: repeating blips from working harvesters were removed on request)
           if (h.pingT <= 0) h.pingT = rand(1.8, 3.8);
           if (target.amount <= 0) {
@@ -3000,6 +3023,20 @@ export class DesertEngine {
       ctx.arc(headPt.x, headPt.y, headR, 0, TAU);
       ctx.fill();
 
+      // banded hide: alternating plated segments give the body a ribbed, leathery look
+      for (let pass = 0; pass < 2; pass += 1) {
+        ctx.beginPath();
+        for (let i = pass; i < len - 1; i += 2) {
+          ctx.moveTo(left[i].x, left[i].y);
+          ctx.lineTo(left[i + 1].x, left[i + 1].y);
+          ctx.lineTo(right[i + 1].x, right[i + 1].y);
+          ctx.lineTo(right[i].x, right[i].y);
+          ctx.closePath();
+        }
+        ctx.fillStyle = pass === 0 ? rgba(p.shadow, 0.13) : rgba(p.duneLight, 0.08);
+        ctx.fill();
+      }
+
       // shaded flank
       traceRibbon(bellyL, bellyR, len);
       ctx.fillStyle = rgba(p.shadow, 0.16);
@@ -3045,11 +3082,29 @@ export class DesertEngine {
       ctx.lineWidth = 1.6;
       ctx.lineCap = 'round';
       ctx.stroke();
+      // crest: three overlapping armour plates on the brow
+      for (let k = -1; k <= 1; k += 1) {
+        ctx.beginPath();
+        ctx.ellipse(-headR * 0.12 - Math.abs(k) * headR * 0.1, k * headR * 0.46, headR * 0.5, headR * 0.19, k * 0.3, 0, TAU);
+        ctx.fillStyle = rgba(mix(p.duneMid, p.shadow, 0.45), 0.8);
+        ctx.fill();
+        ctx.strokeStyle = rgba(p.duneLight, 0.22);
+        ctx.lineWidth = 0.7;
+        ctx.stroke();
+      }
       if (w.maw < 0.08) {
         ctx.beginPath();
         ctx.ellipse(headR * 0.5, 0, headR * 0.16, headR * 0.5, 0, 0, TAU);
-        ctx.fillStyle = rgba(p.shadow, 0.32);
+        ctx.fillStyle = rgba(p.shadow, 0.45);
         ctx.fill();
+        // tooth tips just showing through the closed lips
+        ctx.fillStyle = rgba(p.duneLight, 0.9);
+        for (let i = 0; i < 9; i += 1) {
+          const a = (i / 9) * TAU;
+          ctx.beginPath();
+          ctx.arc(headR * 0.5 + Math.cos(a) * headR * 0.15, Math.sin(a) * headR * 0.49, 0.8, 0, TAU);
+          ctx.fill();
+        }
       }
       ctx.restore();
 
@@ -3068,7 +3123,7 @@ export class DesertEngine {
       // maw
       if (w.maw > 0.02) {
         const open = Math.max(0, Math.min(1, w.maw));
-        const r = 17 * open;
+        const r = 24 * open;
         ctx.save();
         ctx.translate(head.x, head.y);
         ctx.rotate(angle);
@@ -3083,34 +3138,102 @@ export class DesertEngine {
         ctx.arc(0, 0, r * 1.8, 0, TAU);
         ctx.fill();
 
-        // throat
+        // wet, fleshy lip ring with a glint
+        ctx.beginPath();
+        ctx.arc(0, 0, r * 1.07, 0, TAU);
+        ctx.lineWidth = Math.max(1.5, r * 0.17);
+        ctx.strokeStyle = rgba(mix(p.accent, p.shadow, 0.6), 0.92);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(0, 0, r * 1.07, -2.7, -1.5);
+        ctx.lineWidth = 1;
+        ctx.strokeStyle = rgba(p.accentSoft, 0.7);
+        ctx.stroke();
+
+        // deep throat with slow spiral rifling that pulls the eye inward
         const throat = ctx.createRadialGradient(0, 0, 0, 0, 0, r);
-        throat.addColorStop(0, 'rgba(8,3,1,0.98)');
-        throat.addColorStop(0.55, 'rgba(30,11,3,0.96)');
-        throat.addColorStop(1, rgba(p.accent, 0.35));
+        throat.addColorStop(0, 'rgba(6,2,1,1)');
+        throat.addColorStop(0.55, 'rgba(34,12,4,0.97)');
+        throat.addColorStop(1, rgba(p.accent, 0.4));
         ctx.fillStyle = throat;
         ctx.beginPath();
         ctx.arc(0, 0, r, 0, TAU);
         ctx.fill();
-
-        // teeth
-        ctx.rotate(this.time * 0.5);
-        ctx.fillStyle = rgba(p.duneLight, 0.92);
-        for (let i = 0; i < 16; i += 1) {
-          const a = (i / 16) * TAU;
-          const inner = r * (0.52 + 0.08 * Math.sin(this.time * 3 + i));
+        ctx.save();
+        ctx.rotate(-this.time * 0.9);
+        ctx.strokeStyle = rgba(p.accent, 0.22);
+        ctx.lineWidth = 0.8;
+        for (let k = 0; k < 5; k += 1) {
           ctx.beginPath();
-          ctx.moveTo(Math.cos(a - 0.09) * r * 1.02, Math.sin(a - 0.09) * r * 1.02);
-          ctx.lineTo(Math.cos(a + 0.09) * r * 1.02, Math.sin(a + 0.09) * r * 1.02);
-          ctx.lineTo(Math.cos(a) * inner, Math.sin(a) * inner);
-          ctx.closePath();
-          ctx.fill();
+          for (let st = 0; st <= 10; st += 1) {
+            const f = st / 10;
+            const ang = (k / 5) * TAU + f * 2.2;
+            const rad = r * (0.92 - f * 0.78);
+            if (st === 0) ctx.moveTo(Math.cos(ang) * rad, Math.sin(ang) * rad);
+            else ctx.lineTo(Math.cos(ang) * rad, Math.sin(ang) * rad);
+          }
+          ctx.stroke();
         }
+        ctx.restore();
+
+        // concentric rings of curved crystalline teeth, counter-rotating like a grinder
+        const ivory = mix(p.duneLight, [255, 250, 238], 0.45);
+        const teethRing = (count, R0, toothLen, half, rot, tone, tipGlint) => {
+          ctx.save();
+          ctx.rotate(rot);
+          for (let pass = 0; pass < 2; pass += 1) {
+            if (pass === 0) {
+              ctx.translate(0.8, 1.1);
+              ctx.fillStyle = 'rgba(12,4,1,0.5)';
+            } else {
+              ctx.translate(-0.8, -1.1);
+              ctx.fillStyle = tone;
+            }
+            ctx.beginPath();
+            for (let i = 0; i < count; i += 1) {
+              const a = (i / count) * TAU;
+              const lenK = toothLen * (1 + 0.1 * Math.sin(this.time * 3 + i * 1.7));
+              const tipA = a + 0.2;
+              const tipR = R0 - lenK;
+              ctx.moveTo(Math.cos(a - half) * R0, Math.sin(a - half) * R0);
+              ctx.quadraticCurveTo(
+                Math.cos(a - half * 0.2) * (R0 - lenK * 0.55),
+                Math.sin(a - half * 0.2) * (R0 - lenK * 0.55),
+                Math.cos(tipA) * tipR,
+                Math.sin(tipA) * tipR
+              );
+              ctx.quadraticCurveTo(
+                Math.cos(a + half * 0.9) * (R0 - lenK * 0.4),
+                Math.sin(a + half * 0.9) * (R0 - lenK * 0.4),
+                Math.cos(a + half) * R0,
+                Math.sin(a + half) * R0
+              );
+              ctx.closePath();
+            }
+            ctx.fill();
+          }
+          if (tipGlint) {
+            ctx.fillStyle = 'rgba(255,255,255,0.85)';
+            ctx.beginPath();
+            for (let i = 0; i < count; i += 1) {
+              const a = (i / count) * TAU + 0.2;
+              const tx = Math.cos(a) * (R0 - toothLen * 0.92);
+              const ty = Math.sin(a) * (R0 - toothLen * 0.92);
+              ctx.moveTo(tx + 0.7, ty);
+              ctx.arc(tx, ty, 0.7, 0, TAU);
+            }
+            ctx.fill();
+          }
+          ctx.restore();
+        };
+        teethRing(18, r * 1.02, r * 0.5, 0.125, this.time * 0.35, rgba(ivory, 0.96), true);
+        teethRing(12, r * 0.68, r * 0.34, 0.18, -this.time * 0.6, rgba(mix(ivory, p.duneMid, 0.3), 0.94), false);
+        teethRing(7, r * 0.4, r * 0.22, 0.3, this.time * 0.95, rgba(mix(p.accentSoft, ivory, 0.35), 0.95), false);
 
         // inner glow
         ctx.beginPath();
-        ctx.arc(0, 0, r * 0.34, 0, TAU);
-        ctx.fillStyle = rgba(p.accent, 0.38 + 0.2 * Math.sin(this.time * 6));
+        ctx.arc(0, 0, r * 0.2, 0, TAU);
+        ctx.fillStyle = rgba(p.accent, 0.5 + 0.25 * Math.sin(this.time * 6));
         ctx.fill();
 
         // outer pressure ring
@@ -3222,7 +3345,19 @@ export class DesertEngine {
     ctx.save();
     for (const particle of this.particles) {
       const alpha = Math.max(0, particle.life / particle.maxLife);
-      if (particle.puff) {
+      if (particle.smoke) {
+        // soft, expanding spice smoke: a wide faint cloud with a warmer core
+        const grow = 1 + (1 - alpha) * 3.2;
+        ctx.globalCompositeOperation = this.nightT > 0.4 ? 'lighter' : 'source-over';
+        ctx.fillStyle = rgba(particle.color, alpha * 0.22);
+        ctx.beginPath();
+        ctx.arc(particle.x, particle.y, particle.size * grow, 0, TAU);
+        ctx.fill();
+        ctx.fillStyle = rgba(this.pal.accentSoft, alpha * 0.2);
+        ctx.beginPath();
+        ctx.arc(particle.x, particle.y - particle.size * 0.4, particle.size * grow * 0.55, 0, TAU);
+        ctx.fill();
+      } else if (particle.puff) {
         ctx.globalCompositeOperation = 'source-over';
         ctx.fillStyle = rgba(particle.color, alpha * 0.2);
         ctx.beginPath();
