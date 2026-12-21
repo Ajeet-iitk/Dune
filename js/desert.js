@@ -114,6 +114,8 @@ export class DesertEngine {
     this.rotateTimer = rand(7, 13);
     this.duneActive = false;
     this.carryalls = [];
+    this.fremen = [];
+    this.raidTimer = 12;
     this.grooves = [];
     this.pit = null;
     this._pitCand = null;
@@ -585,6 +587,7 @@ export class DesertEngine {
         index: i,
         warned: false,
         diveHeading: heading,
+        rider: i % 2 === 0 ? { seed: rand(0, 100) } : null,
       };
       for (let j = 0; j < 38; j += 1) {
         worm.history.push({
@@ -697,6 +700,150 @@ export class DesertEngine {
     if (!this.repos.some((r) => r.name === repo.name)) this.repos.push(repo);
     this._emitStats(true);
     return h;
+  }
+
+  /* Fremen raids and rider-directed worm hunts, in both the main desert and Dune mode. */
+  _updateRaids(dt) {
+    this.huntTimer -= dt;
+    if (this.huntTimer <= 0) {
+      this.huntTimer = this.duneActive ? rand(8, 13) : rand(26, 40);
+      this._startHunt();
+    }
+    this.raidTimer -= dt;
+    if (this.raidTimer <= 0) {
+      this.raidTimer = this.duneActive ? rand(9, 15) : rand(20, 32);
+      this._spawnRaid();
+    }
+    this._updateFremen(dt);
+  }
+
+  _spawnRaid() {
+    if (REDUCED || this.harvesters.length < 3 || this.fremen.length > 8) return;
+    const free = this.harvesters.filter(
+      (h) => !h.leaving && !h.arriving && !h.carried && !h.hunted && !h.charge && h.fade > 0.9
+    );
+    if (!free.length) return;
+    const h = pick(free);
+    const edge = (Math.random() * 4) | 0;
+    const m = 24;
+    let x;
+    let y;
+    if (edge === 0) { x = rand(this.w * 0.15, this.w * 0.85); y = 70; }
+    else if (edge === 1) { x = this.w - m; y = rand(130, this.h - 60); }
+    else if (edge === 2) { x = rand(this.w * 0.15, this.w * 0.85); y = this.h - 20; }
+    else { x = m; y = rand(130, this.h - 60); }
+    const party = { h, planted: false, id: (this._partySeq = (this._partySeq || 0) + 1) };
+    const n = 3 + ((Math.random() * 2) | 0);
+    for (let i = 0; i < n; i += 1) {
+      this.fremen.push({
+        x: x + rand(-18, 18),
+        y: y + rand(-18, 18),
+        heading: 0,
+        speed: rand(34, 46),
+        phase: rand(0, TAU),
+        state: 'approach',
+        t: 0,
+        party,
+        lead: i === 0,
+        fade: 1,
+        seed: rand(0, 100),
+      });
+    }
+    this.onWormSign('FREMEN RAID');
+    this.onToast(`FREMEN RAIDERS CLOSE ON ${h.repo.name.toUpperCase()}`, 'warn');
+  }
+
+  _updateFremen(dt) {
+    for (let i = this.fremen.length - 1; i >= 0; i -= 1) {
+      const f = this.fremen[i];
+      const party = f.party;
+      const h = party.h;
+      f.t += dt;
+      f.phase += dt * (f.state === 'flee' ? 1.6 : 1);
+
+      if (f.state === 'approach') {
+        if (!h || !this.harvesters.includes(h) || h.leaving) {
+          f.state = 'flee';
+          f.t = 0;
+          continue;
+        }
+        const dx = h.x - f.x + Math.cos(f.seed) * 14;
+        const dy = h.y - f.y + Math.sin(f.seed) * 14;
+        const d = Math.hypot(dx, dy) || 1;
+        f.heading += clamp(angleDiff(f.heading, Math.atan2(dy, dx)), -5 * dt, 5 * dt);
+        f.x += Math.cos(f.heading) * f.speed * dt;
+        f.y += Math.sin(f.heading) * f.speed * dt;
+        if (d < 24 * h.size + 10) {
+          f.state = 'plant';
+          f.t = 0;
+        }
+      } else if (f.state === 'plant') {
+        if (f.lead && f.t > 1.3 && !party.planted && h && this.harvesters.includes(h)) {
+          party.planted = true;
+          h.charge = { t: 0, dur: 2.8 };
+          this.onWormSign('CHARGE PLANTED');
+          this.onToast(`CHARGE PLANTED ON ${h.repo.name.toUpperCase()}`, 'danger');
+          this._ring(h.x, h.y, 70, this.pal.accent, 0.9, 1.4);
+          if (this.duneActive && Math.random() < 0.55) this._dispatchRescue(h, 2.6);
+        }
+        if (f.t > 1.7) {
+          f.state = 'flee';
+          f.t = 0;
+        }
+      } else {
+        // run for the nearest edge and vanish into the dunes
+        if (f.fleeAng === undefined) {
+          const dl = f.x;
+          const dr = this.w - f.x;
+          const dt2 = f.y;
+          const db = this.h - f.y;
+          const m = Math.min(dl, dr, dt2, db);
+          f.fleeAng = m === dl ? Math.PI : m === dr ? 0 : m === dt2 ? -Math.PI / 2 : Math.PI / 2;
+          f.fleeAng += rand(-0.35, 0.35);
+        }
+        f.heading += clamp(angleDiff(f.heading, f.fleeAng), -6 * dt, 6 * dt);
+        f.x += Math.cos(f.heading) * 78 * dt;
+        f.y += Math.sin(f.heading) * 78 * dt;
+        f.fade = clamp(1 - Math.max(0, f.t - 4) / 3, 0, 1);
+        if (f.t > 7 || f.x < -30 || f.x > this.w + 30 || f.y < -30 || f.y > this.h + 30) {
+          this.fremen.splice(i, 1);
+        }
+      }
+    }
+
+    // planted charges tick down on their harvesters
+    for (const h of this.harvesters) {
+      if (!h.charge) continue;
+      h.charge.t += dt;
+      if (h.carried) {
+        // the Carryall lifted it clear: the charge is shaken loose and blows on the sand
+        h.charge = null;
+        this._burst(h.x, h.y, 30, [this.pal.accent, this.pal.accentSoft], 150);
+        this._ring(h.x, h.y, 120, this.pal.accent, 1, 1.6);
+        this.onWormSign('CHARGE DROPPED');
+        continue;
+      }
+      if (h.charge.t >= h.charge.dur) this._raidExplode(h);
+    }
+  }
+
+  _raidExplode(h) {
+    const x = h.x;
+    const y = h.y;
+    h.charge = null;
+    this.shake = Math.max(this.shake, 12);
+    this.flash = Math.max(this.flash, 0.6);
+    this._burst(x, y, 70, [this.pal.duneLight, this.pal.accent, this.pal.accentSoft, this.pal.duneMid], 230);
+    this._ring(x, y, 220, this.pal.accent, 1.5, 2);
+    this._emitSpiceEvent(x, y, 10, 1.2);
+    if (this.audio) this.audio.sfx('breach');
+    if (this.duneActive) {
+      this._devourHarvester(h, { x, y });
+    } else {
+      h.stunT = 8;
+      this.onWormSign('HARVESTER DISABLED');
+      this.onToast(`${h.repo.name.toUpperCase()} DISABLED BY FREMEN · REPAIRS UNDERWAY`, 'danger');
+    }
   }
 
   _updateCarryalls(dt) {
@@ -982,7 +1129,7 @@ export class DesertEngine {
     const live = this.harvesters.filter((h) => !h.leaving);
     const pickLeaver = () => {
       const candidates = live.filter(
-        (h) => !h.carried && !h.hunted && !(this.highlight.name === h.repo.name && now < this.highlight.until)
+        (h) => !h.carried && !h.hunted && !h.charge && !(this.highlight.name === h.repo.name && now < this.highlight.until)
       );
       return candidates.length ? pick(candidates) : null;
     };
@@ -1820,14 +1967,15 @@ export class DesertEngine {
   _startHunt() {
     if (this.worms.filter((w) => w.state === 'hunt' || (w.state === 'rise' && w.targetHarvester)).length >= 2) return;
     const free = this.harvesters.filter(
-      (h) => !h.leaving && !h.arriving && !h.carried && !h.hunted && h.fade > 0.9
+      (h) => !h.leaving && !h.arriving && !h.carried && !h.hunted && !h.charge && h.fade > 0.9
     );
-    if (!free.length) return;
+    if (free.length < 2) return;
     const h = pick(free);
     let worm = null;
     let wd = Infinity;
     for (const w of this.worms) {
       if (w.state !== 'roam') continue;
+      if (!this.duneActive && !w.rider) continue; // in the main desert only ridden worms hunt
       const d = dist(w.x, w.y, h.x, h.y);
       if (d < 300) continue; // keep the chase fair: the prey needs a head start
       if (d < wd) {
@@ -1842,8 +1990,13 @@ export class DesertEngine {
     worm.lure = null;
     h.hunted = worm;
     h.panic = Math.max(h.panic, 3);
-    this.onWormSign('SHAI-HULUD IS HUNTING');
-    this.onToast(`HUNT · SHAI-HULUD CLOSES ON ${h.repo.name.toUpperCase()}`, 'danger');
+    this.onWormSign(worm.rider ? 'A RIDER TURNS THE WORM' : 'SHAI-HULUD IS HUNTING');
+    this.onToast(
+      worm.rider
+        ? `FREMEN RIDER DIRECTS SHAI-HULUD AT ${h.repo.name.toUpperCase()}`
+        : `HUNT · SHAI-HULUD CLOSES ON ${h.repo.name.toUpperCase()}`,
+      'danger'
+    );
     if (this.audio) this.audio.sfx('rumble');
     this.shake = Math.max(this.shake, 4);
 
@@ -1943,13 +2096,6 @@ export class DesertEngine {
     }
     if (this.duneMix < 0.02) return;
 
-    // Worm vs harvester drama: a worm hunts a crawler, a Carryall may snatch it away.
-    this.huntTimer -= dt;
-    if (this.huntTimer <= 0) {
-      this.huntTimer = rand(8, 13);
-      this._startHunt();
-    }
-
     // A worm erupts beside a harvester every few seconds.
     this.duneClashTimer -= dt;
     if (this.duneClashTimer <= 0) {
@@ -2015,6 +2161,30 @@ export class DesertEngine {
         continue;
       }
       if (!h.carried && h.fade < 1 && !h.arriving && !h.leaving) h.fade = Math.min(1, h.fade + dt * 2);
+      if (h.stunT > 0) {
+        // disabled by a Fremen charge: dead in the sand, belching smoke until repaired
+        h.stunT -= dt;
+        h.speed = lerp(h.speed, 0, 1 - Math.pow(0.01, dt));
+        h.phase += dt;
+        h.smokeT2 = (h.smokeT2 || 0) - dt;
+        if (h.smokeT2 <= 0 && !REDUCED && this.particles.length < 950) {
+          h.smokeT2 = 0.12;
+          this.particles.push({
+            x: h.x + rand(-5, 5),
+            y: h.y + rand(-4, 4),
+            vx: rand(-6, 8) + this.wind * 0.1,
+            vy: rand(-26, -12),
+            life: rand(1.6, 2.8),
+            maxLife: 2.8,
+            size: rand(4, 8),
+            color: this.pal.shadow,
+            drag: 0.975,
+            glow: false,
+            smoke: true,
+          });
+        }
+        continue;
+      }
       if (h.carried) {
         // slung under a Carryall: it only follows the aircraft
         h.x = h.carried.x;
@@ -2094,10 +2264,10 @@ export class DesertEngine {
           // working crawlers pour up a billowing plume of spice smoke
           h.smokeT = (h.smokeT || 0) - dt;
           if (h.smokeT <= 0 && !REDUCED && this.particles.length < 950) {
-            h.smokeT = rand(0.05, 0.1);
+            h.smokeT = rand(0.08, 0.14);
             const fx = h.x + Math.cos(h.heading) * 20 * h.size;
-            const fy = h.y + Math.sin(h.heading) * 20 * h.size;
-            for (let n = 0; n < 2; n += 1) {
+            const fy = h.y + Math.sin(h.heading) * 20 * h.size - 12;
+            for (let n = 0; n < 1; n += 1) {
               this.particles.push({
                 x: fx + rand(-6, 6),
                 y: fy + rand(-6, 6),
@@ -2244,7 +2414,7 @@ export class DesertEngine {
         if (w.y > this.h - 100) desired = lerp(desired, -Math.PI / 2, 0.22);
       } else if (w.state === 'hunt') {
         const prey = w.prey;
-        if (!prey || !this.harvesters.includes(prey) || prey.carried || prey.leaving || !this.duneActive) {
+        if (!prey || !this.harvesters.includes(prey) || prey.carried || prey.leaving) {
           if (prey) prey.hunted = null;
           w.prey = null;
           w.state = 'roam';
@@ -2571,6 +2741,7 @@ export class DesertEngine {
     this._drawThumperGround(ctx);
     this._drawCarryallShadows(ctx);
     this._drawHarvesters(ctx);
+    this._drawFremen(ctx);
     this._drawWorms(ctx);
     this._drawThumpers(ctx);
     this._drawParticles(ctx);
@@ -3407,6 +3578,20 @@ export class DesertEngine {
         ctx.setLineDash([]);
       }
 
+      // a Fremen rider standing on the worm's back, hook-rope to the snout
+      if (w.rider && len > 10) {
+        const rp = hist[Math.min(9, len - 1)];
+        const rp2 = hist[Math.min(7, len - 1)];
+        const rang = Math.atan2(rp2.y - rp.y, rp2.x - rp.x);
+        ctx.strokeStyle = rgba(p.ink, 0.55);
+        ctx.lineWidth = 0.8;
+        ctx.beginPath();
+        ctx.moveTo(rp.x, rp.y);
+        ctx.quadraticCurveTo((rp.x + head.x) / 2 + Math.sin(this.time * 3 + w.seed) * 2, (rp.y + head.y) / 2 - 3, head.x - Math.cos(angle) * headR * 0.4, head.y - Math.sin(angle) * headR * 0.4);
+        ctx.stroke();
+        this._drawFremenFigure(ctx, rp.x, rp.y - 1, rang, this.time + w.rider.seed, 1, 'ride', 1.35);
+      }
+
       // maw
       if (w.maw > 0.02) {
         const open = Math.max(0, Math.min(1, w.maw));
@@ -3537,77 +3722,150 @@ export class DesertEngine {
 
   _drawThumpers(ctx) {
     const p = this.pal;
+    const steel = mix(p.duneDark, p.shadow, 0.55);
+    const steelLit = mix(p.duneLight, p.duneMid, 0.5);
     for (const t of this.thumpers) {
-      const bob = Math.sin(t.phase * TAU) * 2.4;
+      // hammer cycle: slow wind-up, then a fast slam that lands exactly on the beat
+      const ph = t.phase;
+      const lift = ph < 0.82 ? (ph / 0.82) * (ph / 0.82) * (3 - 2 * (ph / 0.82)) : 1 - Math.pow((ph - 0.82) / 0.18, 2);
+      const hit = ph < 0.1 ? 1 - ph / 0.1 : 0;
       ctx.save();
       ctx.translate(t.x, t.y);
 
       // shadow
       ctx.fillStyle = rgba(p.shadow, 0.28);
       ctx.beginPath();
-      ctx.ellipse(6, 9, 20, 8, 0, 0, TAU);
+      ctx.ellipse(8, 8, 22, 7, 0, 0, TAU);
       ctx.fill();
 
-      // base plate
+      // crater + berm where the stake bites the sand, cracking outward on impact
       ctx.beginPath();
-      ctx.ellipse(0, 3, 15, 6.5, 0, 0, TAU);
-      ctx.fillStyle = rgba(mix(p.duneDark, p.shadow, 0.45));
+      ctx.ellipse(0, 3, 14 + hit * 3, 5.4 + hit, 0, 0, TAU);
+      ctx.fillStyle = rgba(p.shadow, 0.35);
       ctx.fill();
-      ctx.strokeStyle = rgba(p.accentSoft, 0.6);
+      ctx.strokeStyle = rgba(p.duneLight, 0.4);
       ctx.lineWidth = 1;
       ctx.stroke();
-
-      // bolts
-      ctx.fillStyle = rgba(p.duneLight, 0.5);
-      for (let i = 0; i < 6; i += 1) {
-        const a = (i / 6) * TAU;
-        ctx.fillRect(Math.cos(a) * 11 - 0.7, 3 + Math.sin(a) * 4.6 - 0.7, 1.4, 1.4);
+      if (hit > 0.05) {
+        ctx.strokeStyle = rgba(p.accentSoft, hit * 0.7);
+        ctx.lineWidth = 0.9;
+        ctx.beginPath();
+        for (let i = 0; i < 7; i += 1) {
+          const a = (i / 7) * TAU + 0.3;
+          ctx.moveTo(Math.cos(a) * 9, 3 + Math.sin(a) * 3.6);
+          ctx.lineTo(Math.cos(a) * (18 + hit * 8), 3 + Math.sin(a) * (7 + hit * 3));
+        }
+        ctx.stroke();
       }
 
-      // pole + shadow
-      ctx.strokeStyle = rgba(p.shadow, 0.35);
-      ctx.lineWidth = 3;
+      // stabiliser fins splayed into the sand
+      ctx.fillStyle = rgba(steel);
+      ctx.strokeStyle = rgba(steelLit, 0.55);
+      ctx.lineWidth = 0.8;
+      for (const sd of [-1, 1]) {
+        ctx.beginPath();
+        ctx.moveTo(sd * 2.5, -5);
+        ctx.lineTo(sd * 15, 5);
+        ctx.lineTo(sd * 3, 3);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      }
       ctx.beginPath();
-      ctx.moveTo(5, 3);
-      ctx.lineTo(8, -31 + bob);
-      ctx.stroke();
+      ctx.moveTo(-2, 1);
+      ctx.lineTo(0, 9);
+      ctx.lineTo(2, 1);
+      ctx.closePath();
+      ctx.fill();
 
-      ctx.strokeStyle = rgba(mix(p.duneDark, p.shadow, 0.7));
-      ctx.lineWidth = 2.4;
+      // tapered spiked column, lit from the left
+      const col = ctx.createLinearGradient(-5, 0, 5, 0);
+      col.addColorStop(0, rgba(steelLit, 0.95));
+      col.addColorStop(0.45, rgba(steel));
+      col.addColorStop(1, rgba(mix(steel, p.shadow, 0.6)));
+      ctx.fillStyle = col;
       ctx.beginPath();
-      ctx.moveTo(0, 2);
-      ctx.lineTo(0, -31 + bob);
-      ctx.stroke();
-
-      ctx.strokeStyle = rgba(p.duneLight, 0.4);
+      ctx.moveTo(-4.2, 2);
+      ctx.lineTo(-2.6, -34);
+      ctx.lineTo(2.6, -34);
+      ctx.lineTo(4.2, 2);
+      ctx.closePath();
+      ctx.fill();
+      // segment ribs
+      ctx.strokeStyle = rgba(p.shadow, 0.45);
       ctx.lineWidth = 0.8;
       ctx.beginPath();
-      ctx.moveTo(-0.8, 0);
-      ctx.lineTo(-0.8, -30 + bob);
+      for (let y = -4; y > -33; y -= 5) {
+        const half = 4 - ((-y) / 36) * 1.6;
+        ctx.moveTo(-half, y);
+        ctx.lineTo(half, y);
+      }
+      ctx.stroke();
+      // copper power band
+      ctx.fillStyle = rgba(mix(p.accent, p.duneMid, 0.35), 0.95);
+      ctx.fillRect(-3.7, -19, 7.4, 3);
+      ctx.fillStyle = rgba(p.accentSoft, 0.6 + hit * 0.4);
+      ctx.fillRect(-3.7, -19, 7.4, 0.9);
+      // anvil collar the hammer lands on
+      ctx.fillStyle = rgba(steelLit, 0.9);
+      roundRect(ctx, -6.5, -30, 13, 3.4, 1.4);
+      ctx.fill();
+
+      // recoil spring between the collar and the hammer
+      const hy = -34 - lift * 13;
+      ctx.strokeStyle = rgba(p.duneLight, 0.8);
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      const turns = 6;
+      const top = hy + 6;
+      const bot = -30;
+      ctx.moveTo(0, bot);
+      for (let i = 1; i <= turns; i += 1) {
+        ctx.lineTo(i % 2 ? 4 : -4, bot + ((top - bot) * i) / turns);
+      }
       ctx.stroke();
 
-      // hammer head
-      const hy = -38 + bob;
-      ctx.fillStyle = rgba(mix(p.duneDark, p.shadow, 0.5));
-      roundRect(ctx, -8, hy, 16, 10, 3);
+      // hammer: weighted head on a piston rod
+      ctx.strokeStyle = rgba(steelLit, 0.9);
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(0, hy);
+      ctx.lineTo(0, hy - 8);
+      ctx.stroke();
+      ctx.fillStyle = rgba(steel);
+      roundRect(ctx, -8, hy - 1, 16, 8.5, 2.4);
       ctx.fill();
       ctx.strokeStyle = rgba(p.accentSoft, 0.7);
-      ctx.lineWidth = 1;
+      ctx.lineWidth = 0.9;
       ctx.stroke();
-      ctx.fillStyle = rgba(p.accent, 0.85);
-      ctx.fillRect(-6, hy + 2, 12, 1.6);
-      ctx.fillStyle = rgba(p.duneLight, 0.5);
-      ctx.fillRect(-5, hy + 6, 10, 1);
+      ctx.fillStyle = rgba(steelLit, 0.65);
+      ctx.fillRect(-6.5, hy + 0.4, 5, 1.2);
+      ctx.fillStyle = rgba(p.accent, 0.9);
+      ctx.fillRect(-6, hy + 5, 12, 1.4);
 
-      // antenna pulse light
-      const pulse = 0.4 + 0.6 * Math.max(0, Math.sin(t.phase * TAU));
+      // impact flash on the collar
+      if (hit > 0.02) {
+        ctx.beginPath();
+        ctx.arc(0, -29, 5 + hit * 12, 0, TAU);
+        ctx.fillStyle = rgba(p.accentSoft, hit * 0.45);
+        ctx.fill();
+      }
+
+      // beacon on the antenna tip
+      const pulse = 0.35 + 0.65 * Math.max(0, Math.sin(ph * TAU * 1));
+      ctx.strokeStyle = rgba(steelLit, 0.8);
+      ctx.lineWidth = 0.8;
       ctx.beginPath();
-      ctx.arc(0, hy - 4, 2, 0, TAU);
-      ctx.fillStyle = rgba(p.accentSoft, pulse);
+      ctx.moveTo(0, hy - 8);
+      ctx.lineTo(0, hy - 14);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(0, hy - 15, 1.9, 0, TAU);
+      ctx.fillStyle = rgba(p.accentSoft, 0.4 + pulse * 0.6);
       ctx.fill();
       ctx.beginPath();
-      ctx.arc(0, hy - 4, 5 + pulse * 3, 0, TAU);
-      ctx.strokeStyle = rgba(p.accent, 0.18 * pulse);
+      ctx.arc(0, hy - 15, 5 + pulse * 3, 0, TAU);
+      ctx.strokeStyle = rgba(p.accent, 0.2 * pulse);
       ctx.lineWidth = 1;
       ctx.stroke();
 
@@ -3627,23 +3885,113 @@ export class DesertEngine {
     }
   }
 
+  /* ---- Fremen: small raiders on foot, plus riders standing on the worms ---- */
+
+  _drawFremenFigure(ctx, x, y, heading, phase, alpha, mode, scale = 1) {
+    const p = this.pal;
+    const night = this.nightT;
+    const cloak = mix([108, 84, 58], [58, 66, 92], night);
+    const hood = mix([78, 60, 42], [40, 46, 70], night);
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.translate(x, y);
+    ctx.rotate(heading);
+    ctx.scale(scale, scale);
+    ctx.fillStyle = rgba(p.shadow, 0.28);
+    ctx.beginPath();
+    ctx.ellipse(1.2, 2.6, 5, 2.4, 0, 0, TAU);
+    ctx.fill();
+    if (mode !== 'ride') {
+      const step = Math.sin(phase * 10) * 1.8;
+      ctx.strokeStyle = rgba(hood);
+      ctx.lineWidth = 1.3;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(-1, -1.6);
+      ctx.lineTo(-1 + step, -2.4);
+      ctx.moveTo(-1, 1.6);
+      ctx.lineTo(-1 - step, 2.4);
+      ctx.stroke();
+    }
+    // flowing cloak
+    const flap = Math.sin(phase * 7) * 1.2;
+    ctx.fillStyle = rgba(cloak);
+    ctx.beginPath();
+    ctx.moveTo(1.5, -3);
+    ctx.lineTo(-7 - (mode === 'ride' ? 2 : 0), flap);
+    ctx.lineTo(1.5, 3);
+    ctx.closePath();
+    ctx.fill();
+    ctx.beginPath();
+    ctx.ellipse(0, 0, mode === 'plant' ? 3.4 : 4, 3.1, 0, 0, TAU);
+    ctx.fill();
+    ctx.strokeStyle = rgba(p.shadow, 0.5);
+    ctx.lineWidth = 0.6;
+    ctx.stroke();
+    // hooded head with the famous blue-in-blue eyes
+    ctx.beginPath();
+    ctx.arc(1.9, 0, 2, 0, TAU);
+    ctx.fillStyle = rgba(hood);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(3.2, 0, 0.7, 0, TAU);
+    ctx.fillStyle = 'rgba(110,190,255,0.95)';
+    ctx.fill();
+    ctx.restore();
+  }
+
+  _drawFremen(ctx) {
+    const p = this.pal;
+    for (const f of this.fremen) {
+      this._drawFremenFigure(ctx, f.x, f.y, f.heading, f.phase, f.fade, f.state === 'plant' ? 'plant' : 'walk', 1.25);
+    }
+    // charges strapped to harvesters: a blinking red beacon that quickens toward the blast
+    for (const h of this.harvesters) {
+      if (!h.charge) continue;
+      const k = h.charge.t / h.charge.dur;
+      const rate = 3 + k * 14;
+      const on = Math.sin(h.charge.t * rate) > 0;
+      ctx.save();
+      ctx.translate(h.x, h.y);
+      ctx.rotate(h.heading);
+      ctx.scale(h.size, h.size);
+      ctx.fillStyle = rgba(p.shadow, 0.9);
+      roundRect(ctx, -6, -4, 9, 8, 2);
+      ctx.fill();
+      ctx.fillStyle = on ? 'rgba(255,70,50,1)' : 'rgba(120,30,24,0.9)';
+      ctx.beginPath();
+      ctx.arc(-1.5, 0, 1.8, 0, TAU);
+      ctx.fill();
+      if (on) {
+        ctx.beginPath();
+        ctx.arc(-1.5, 0, 7 + k * 6, 0, TAU);
+        ctx.strokeStyle = 'rgba(255,90,60,0.4)';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+  }
+
   _drawParticles(ctx) {
     const p = this.pal;
     ctx.save();
     for (const particle of this.particles) {
       const alpha = Math.max(0, particle.life / particle.maxLife);
       if (particle.smoke) {
-        // soft, expanding spice smoke: a wide faint cloud with a warmer core
-        const grow = 1 + (1 - alpha) * 3.2;
+        // blurred, expanding spice smoke: radial-gradient puffs that fade in from nothing,
+        // so the plume never sits as a solid blob on top of the machine
+        const age = 1 - alpha;
+        const grow = 1 + age * 3.6;
+        const r = particle.size * grow * 1.5;
+        const fade = Math.min(1, age * 5) * alpha;
         ctx.globalCompositeOperation = this.nightT > 0.4 ? 'lighter' : 'source-over';
-        ctx.fillStyle = rgba(particle.color, alpha * 0.22);
-        ctx.beginPath();
-        ctx.arc(particle.x, particle.y, particle.size * grow, 0, TAU);
-        ctx.fill();
-        ctx.fillStyle = rgba(this.pal.accentSoft, alpha * 0.2);
-        ctx.beginPath();
-        ctx.arc(particle.x, particle.y - particle.size * 0.4, particle.size * grow * 0.55, 0, TAU);
-        ctx.fill();
+        const g = ctx.createRadialGradient(particle.x, particle.y, 0, particle.x, particle.y, r);
+        g.addColorStop(0, rgba(particle.color, fade * 0.1));
+        g.addColorStop(0.5, rgba(particle.color, fade * 0.05));
+        g.addColorStop(1, rgba(particle.color, 0));
+        ctx.fillStyle = g;
+        ctx.fillRect(particle.x - r, particle.y - r, r * 2, r * 2);
       } else if (particle.puff) {
         ctx.globalCompositeOperation = 'source-over';
         ctx.fillStyle = rgba(particle.color, alpha * 0.2);
@@ -3788,6 +4136,7 @@ export class DesertEngine {
     this._updateSpice(dt);
     this._updateHarvesters(dt);
     this._updateCarryalls(dt);
+    this._updateRaids(dt);
     this._updateWorms(dt);
     this._updateThumpers(dt);
     this._updateCamera(dt);

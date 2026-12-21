@@ -868,6 +868,10 @@ html[data-theme='night'] .btn--ghost:hover {
   background: rgba(255, 122, 47, 0.1);
 }
 
+.btn--dune .icon {
+  color: var(--spice);
+}
+
 .btn--sm {
   padding: 11px 17px;
   font-size: 12px;
