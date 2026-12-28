@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-27T10:25:27Z",
+  "generatedAt": "2026-12-28T11:42:40Z",
   "username": "Ajeet-iitk",
   "repos": [
     {
@@ -8,8 +8,8 @@
       "language": "JavaScript",
       "stargazers_count": 0,
       "forks_count": 0,
-      "size": 17097,
-      "pushed_at": "2026-12-27T10:02:03Z",
+      "size": 17102,
+      "pushed_at": "2026-12-28T11:05:06Z",
       "updated_at": "2026-11-21T05:14:01Z",
       "html_url": "https://github.com/Ajeet-iitk/duo1",
       "homepage": "https://ajeet-iitk.github.io/duo1/",
@@ -27,8 +27,8 @@
       "language": "JavaScript",
       "stargazers_count": 1,
       "forks_count": 0,
-      "size": 22929,
-      "pushed_at": "2026-12-26T23:52:54Z",
+      "size": 23101,
+      "pushed_at": "2026-12-28T00:07:52Z",
       "updated_at": "2026-11-16T10:11:57Z",
       "html_url": "https://github.com/Ajeet-iitk/SelfProjects",
       "homepage": "https://ajeet-iitk.github.io/SelfProjects/",
@@ -41,13 +41,42 @@
       }
     },
     {
+      "name": "meridian",
+      "description": "A free, private, browser-only global meeting planner. Find a time that works everywhere.",
+      "language": "TypeScript",
+      "stargazers_count": 0,
+      "forks_count": 0,
+      "size": 1239,
+      "pushed_at": "2026-12-27T16:03:07Z",
+      "updated_at": "2026-12-27T16:06:39Z",
+      "html_url": "https://github.com/Ajeet-iitk/meridian",
+      "homepage": "https://ajeet-iitk.github.io/meridian/",
+      "has_pages": true,
+      "fork": false,
+      "archived": false,
+      "topics": [
+        "meeting-planner",
+        "open-source",
+        "privacy",
+        "productivity",
+        "react",
+        "time-zones",
+        "timezone-converter",
+        "typescript",
+        "vite"
+      ],
+      "owner": {
+        "login": "Ajeet-iitk"
+      }
+    },
+    {
       "name": "Dune",
       "description": "ARRAKIS - a Dune-inspired living desert of code: your GitHub repos crawl as spice harvesters, the pointer stirs real sand, six Shai-Hulud roam the dunes, day/night, generative drone + soundtrack slot.",
       "language": "JavaScript",
       "stargazers_count": 1,
       "forks_count": 0,
-      "size": 23169,
-      "pushed_at": "2026-12-26T10:10:53Z",
+      "size": 23170,
+      "pushed_at": "2026-12-27T10:25:30Z",
       "updated_at": "2026-12-21T04:54:05Z",
       "html_url": "https://github.com/Ajeet-iitk/Dune",
       "homepage": "https://ajeet-iitk.github.io/Dune/",
