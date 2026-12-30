@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-29T11:12:00Z",
+  "generatedAt": "2026-12-30T10:52:39Z",
   "username": "Ajeet-iitk",
   "repos": [
     {
@@ -8,8 +8,8 @@
       "language": "JavaScript",
       "stargazers_count": 0,
       "forks_count": 0,
-      "size": 17108,
-      "pushed_at": "2026-12-29T10:42:44Z",
+      "size": 17112,
+      "pushed_at": "2026-12-30T10:31:49Z",
       "updated_at": "2026-11-21T05:14:01Z",
       "html_url": "https://github.com/Ajeet-iitk/duo1",
       "homepage": "https://ajeet-iitk.github.io/duo1/",
@@ -27,11 +27,30 @@
       "language": "JavaScript",
       "stargazers_count": 1,
       "forks_count": 0,
-      "size": 23121,
-      "pushed_at": "2026-12-29T03:07:54Z",
+      "size": 23122,
+      "pushed_at": "2026-12-30T01:27:43Z",
       "updated_at": "2026-11-16T10:11:57Z",
       "html_url": "https://github.com/Ajeet-iitk/SelfProjects",
       "homepage": "https://ajeet-iitk.github.io/SelfProjects/",
+      "has_pages": true,
+      "fork": false,
+      "archived": false,
+      "topics": [],
+      "owner": {
+        "login": "Ajeet-iitk"
+      }
+    },
+    {
+      "name": "Dune",
+      "description": "ARRAKIS - a Dune-inspired living desert of code: your GitHub repos crawl as spice harvesters, the pointer stirs real sand, six Shai-Hulud roam the dunes, day/night, generative drone + soundtrack slot.",
+      "language": "JavaScript",
+      "stargazers_count": 1,
+      "forks_count": 0,
+      "size": 23172,
+      "pushed_at": "2026-12-29T11:12:03Z",
+      "updated_at": "2026-12-21T04:54:05Z",
+      "html_url": "https://github.com/Ajeet-iitk/Dune",
+      "homepage": "https://ajeet-iitk.github.io/Dune/",
       "has_pages": true,
       "fork": false,
       "archived": false,
@@ -52,25 +71,6 @@
       "html_url": "https://github.com/Ajeet-iitk/ghazipur-health-burden",
       "homepage": null,
       "has_pages": false,
-      "fork": false,
-      "archived": false,
-      "topics": [],
-      "owner": {
-        "login": "Ajeet-iitk"
-      }
-    },
-    {
-      "name": "Dune",
-      "description": "ARRAKIS - a Dune-inspired living desert of code: your GitHub repos crawl as spice harvesters, the pointer stirs real sand, six Shai-Hulud roam the dunes, day/night, generative drone + soundtrack slot.",
-      "language": "JavaScript",
-      "stargazers_count": 1,
-      "forks_count": 0,
-      "size": 23171,
-      "pushed_at": "2026-12-28T11:42:44Z",
-      "updated_at": "2026-12-21T04:54:05Z",
-      "html_url": "https://github.com/Ajeet-iitk/Dune",
-      "homepage": "https://ajeet-iitk.github.io/Dune/",
-      "has_pages": true,
       "fork": false,
       "archived": false,
       "topics": [],
