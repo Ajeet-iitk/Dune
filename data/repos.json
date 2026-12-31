@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-30T10:52:39Z",
+  "generatedAt": "2026-12-31T11:08:57Z",
   "username": "Ajeet-iitk",
   "repos": [
     {
@@ -8,8 +8,8 @@
       "language": "JavaScript",
       "stargazers_count": 0,
       "forks_count": 0,
-      "size": 17112,
-      "pushed_at": "2026-12-30T10:31:49Z",
+      "size": 17117,
+      "pushed_at": "2026-12-31T10:29:28Z",
       "updated_at": "2026-11-21T05:14:01Z",
       "html_url": "https://github.com/Ajeet-iitk/duo1",
       "homepage": "https://ajeet-iitk.github.io/duo1/",
@@ -27,8 +27,8 @@
       "language": "JavaScript",
       "stargazers_count": 1,
       "forks_count": 0,
-      "size": 23122,
-      "pushed_at": "2026-12-30T01:27:43Z",
+      "size": 23176,
+      "pushed_at": "2026-12-31T01:12:59Z",
       "updated_at": "2026-11-16T10:11:57Z",
       "html_url": "https://github.com/Ajeet-iitk/SelfProjects",
       "homepage": "https://ajeet-iitk.github.io/SelfProjects/",
@@ -41,13 +41,42 @@
       }
     },
     {
+      "name": "ghazipur-3d",
+      "description": "Ghazipur 3D — The Living Map: an interactive 3D city diorama and citizen services directory for Ghazipur, Uttar Pradesh.",
+      "language": "JavaScript",
+      "stargazers_count": 0,
+      "forks_count": 0,
+      "size": 7007,
+      "pushed_at": "2026-12-30T23:54:02Z",
+      "updated_at": "2026-12-30T23:56:24Z",
+      "html_url": "https://github.com/Ajeet-iitk/ghazipur-3d",
+      "homepage": "https://ajeet-iitk.github.io/ghazipur-3d/",
+      "has_pages": true,
+      "fork": false,
+      "archived": false,
+      "topics": [
+        "3d-map",
+        "citizen-services",
+        "ghazipur",
+        "hindi",
+        "interactive-map",
+        "openstreetmap",
+        "threejs",
+        "uttar-pradesh",
+        "vite"
+      ],
+      "owner": {
+        "login": "Ajeet-iitk"
+      }
+    },
+    {
       "name": "Dune",
       "description": "ARRAKIS - a Dune-inspired living desert of code: your GitHub repos crawl as spice harvesters, the pointer stirs real sand, six Shai-Hulud roam the dunes, day/night, generative drone + soundtrack slot.",
       "language": "JavaScript",
       "stargazers_count": 1,
       "forks_count": 0,
       "size": 23172,
-      "pushed_at": "2026-12-29T11:12:03Z",
+      "pushed_at": "2026-12-30T10:52:42Z",
       "updated_at": "2026-12-21T04:54:05Z",
       "html_url": "https://github.com/Ajeet-iitk/Dune",
       "homepage": "https://ajeet-iitk.github.io/Dune/",
