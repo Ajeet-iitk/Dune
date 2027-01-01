@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-31T11:08:57Z",
+  "generatedAt": "2027-01-01T11:15:27Z",
   "username": "Ajeet-iitk",
   "repos": [
     {
@@ -8,11 +8,30 @@
       "language": "JavaScript",
       "stargazers_count": 0,
       "forks_count": 0,
-      "size": 17117,
-      "pushed_at": "2026-12-31T10:29:28Z",
+      "size": 17122,
+      "pushed_at": "2027-01-01T10:54:51Z",
       "updated_at": "2026-11-21T05:14:01Z",
       "html_url": "https://github.com/Ajeet-iitk/duo1",
       "homepage": "https://ajeet-iitk.github.io/duo1/",
+      "has_pages": true,
+      "fork": false,
+      "archived": false,
+      "topics": [],
+      "owner": {
+        "login": "Ajeet-iitk"
+      }
+    },
+    {
+      "name": "upsc-mentor",
+      "description": "UPSC Mentor - Operation April 27: a brutal 122-day war room for Mathematics Optional, GS answer writing and essays.",
+      "language": "TypeScript",
+      "stargazers_count": 0,
+      "forks_count": 0,
+      "size": 221,
+      "pushed_at": "2027-01-01T05:45:43Z",
+      "updated_at": "2027-01-01T03:48:10Z",
+      "html_url": "https://github.com/Ajeet-iitk/upsc-mentor",
+      "homepage": null,
       "has_pages": true,
       "fork": false,
       "archived": false,
@@ -28,10 +47,29 @@
       "stargazers_count": 1,
       "forks_count": 0,
       "size": 23176,
-      "pushed_at": "2026-12-31T01:12:59Z",
+      "pushed_at": "2027-01-01T01:30:38Z",
       "updated_at": "2026-11-16T10:11:57Z",
       "html_url": "https://github.com/Ajeet-iitk/SelfProjects",
       "homepage": "https://ajeet-iitk.github.io/SelfProjects/",
+      "has_pages": true,
+      "fork": false,
+      "archived": false,
+      "topics": [],
+      "owner": {
+        "login": "Ajeet-iitk"
+      }
+    },
+    {
+      "name": "Dune",
+      "description": "ARRAKIS - a Dune-inspired living desert of code: your GitHub repos crawl as spice harvesters, the pointer stirs real sand, six Shai-Hulud roam the dunes, day/night, generative drone + soundtrack slot.",
+      "language": "JavaScript",
+      "stargazers_count": 1,
+      "forks_count": 0,
+      "size": 23173,
+      "pushed_at": "2026-12-31T11:09:00Z",
+      "updated_at": "2026-12-21T04:54:05Z",
+      "html_url": "https://github.com/Ajeet-iitk/Dune",
+      "homepage": "https://ajeet-iitk.github.io/Dune/",
       "has_pages": true,
       "fork": false,
       "archived": false,
@@ -65,25 +103,6 @@
         "uttar-pradesh",
         "vite"
       ],
-      "owner": {
-        "login": "Ajeet-iitk"
-      }
-    },
-    {
-      "name": "Dune",
-      "description": "ARRAKIS - a Dune-inspired living desert of code: your GitHub repos crawl as spice harvesters, the pointer stirs real sand, six Shai-Hulud roam the dunes, day/night, generative drone + soundtrack slot.",
-      "language": "JavaScript",
-      "stargazers_count": 1,
-      "forks_count": 0,
-      "size": 23172,
-      "pushed_at": "2026-12-30T10:52:42Z",
-      "updated_at": "2026-12-21T04:54:05Z",
-      "html_url": "https://github.com/Ajeet-iitk/Dune",
-      "homepage": "https://ajeet-iitk.github.io/Dune/",
-      "has_pages": true,
-      "fork": false,
-      "archived": false,
-      "topics": [],
       "owner": {
         "login": "Ajeet-iitk"
       }
